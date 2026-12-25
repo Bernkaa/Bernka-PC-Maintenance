@@ -33,11 +33,15 @@ jobs:
           $p = Start-Process .\RinganPC-uji.exe -ArgumentList '--selftest',"$pwd\hasil" -PassThru
           if (-not $p.WaitForExit(600000)) { $p.Kill(); Write-Host 'Macet' }
           Get-Content hasil\hasil.txt -Encoding utf8
+          # Ringkasan sebagai anotasi supaya terbaca tanpa membuka log
+          $t = (Get-Content hasil\hasil.txt -Encoding utf8 -Raw) -replace '%','%25' -replace "`r",'' -replace "`n",'%0A'
+          Write-Host "::notice title=Hasil uji ${{ matrix.os }}::$t"
           if ($p.ExitCode -ne 0) { exit 1 }
       - name: Uji installer, pembaruan diam-diam, dan uninstall
         if: always()
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'; trap { Write-Host "::error title=Installer::$_"; exit 1 }
           $d = "$env:ProgramFiles\RinganPC"
           Start-Process .\RinganPC-Setup.exe '/S' -Wait
           if (-not (Test-Path "$d\RinganPC.exe")) { throw 'Tidak terpasang' }
@@ -56,3 +60,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "hasil-${{ matrix.os }}", path: hasil }
+  tampilan:
+    # Screenshot tiap halaman disimpan di branch "tampilan"
+    needs: windows
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: hasil-windows-2025, path: /tmp/hasil }
+      - run: |
+          git checkout --orphan tampilan && git rm -rfq . && cp /tmp/hasil/*.png . && git add *.png
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screenshot dari ${GITHUB_SHA::7}" && git push -f origin tampilan
