@@ -11,7 +11,7 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-// Pengaturan dan catatan perubahan, disimpan di %APPDATA%\RinganPC\config.json.
+// Pengaturan dan catatan perubahan, disimpan di %APPDATA%\Bernka PC Maintenance\config.json.
 // File ini bisa ditulis tanpa hak admin, jadi isinya hanya kunci dan nilai:
 // path registry, nama layanan, dan alamat pembaruan selalu berasal dari kode.
 class Config
@@ -24,11 +24,12 @@ class Config
     public Dictionary<string, List<string>> Backup = new Dictionary<string, List<string>>();
     public string LastTune = ""; public long LastFreed = 0, TotalFreed = 0;
     public string LastCheck = "", LastSeen = "", SkipVersion = "";
+    public string LastDrive = ""; public Dictionary<string, string> Drives = new Dictionary<string, string>();   // hasil pemeriksaan drive terakhir
     // Keadaan sebelum Mode Game aktif. Tetap tersimpan bila aplikasi mati mendadak, lalu dipulihkan saat dibuka lagi.
     public bool GameActive = false; public string OldPlan = ""; public List<string> StoppedServices = new List<string>();
 
     static readonly object gate = new object();
-    public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RinganPC");
+    public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bernka PC Maintenance");
     static string FilePath { get { return Path.Combine(Dir, "config.json"); } }
     static Config cur;
     public static Config Cur
@@ -38,11 +39,14 @@ class Config
             lock (gate)
             {
                 if (cur != null) return cur;
+                // Versi 1.0.0 bernama RinganPC: bawa pengaturan dan catatan nilai aslinya
+                var old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"RinganPC\config.json");
+                try { if (!File.Exists(FilePath) && File.Exists(old)) { Directory.CreateDirectory(Dir); File.Copy(old, FilePath); } } catch { }
                 try { cur = new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(FilePath)); } catch { }
                 if (cur == null) cur = new Config();
                 cur.Games = cur.Games ?? new List<string>(); cur.CloseApps = cur.CloseApps ?? new List<string>();
                 cur.Clean = cur.Clean ?? new Dictionary<string, bool>(); cur.Backup = cur.Backup ?? new Dictionary<string, List<string>>();
-                cur.StoppedServices = cur.StoppedServices ?? new List<string>();
+                cur.Drives = cur.Drives ?? new Dictionary<string, string>(); cur.StoppedServices = cur.StoppedServices ?? new List<string>();
                 cur.AutoRamPercent = Math.Max(50, Math.Min(95, cur.AutoRamPercent));
                 return cur;
             }
@@ -66,7 +70,7 @@ class Config
 static class Log
 {
     static readonly object gate = new object();
-    public static string FilePath { get { return Path.Combine(Config.Dir, "ringanpc.log"); } }
+    public static string FilePath { get { return Path.Combine(Config.Dir, "catatan.log"); } }
     public static void Write(string s)
     {
         lock (gate) try
@@ -115,10 +119,10 @@ static class Sys
     public static string WinDir { get { return Environment.GetFolderPath(Environment.SpecialFolder.Windows); } }
     public static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
     public static string Exe { get { return System.Reflection.Assembly.GetExecutingAssembly().Location; } }
-    // Folder di samping .exe (Program Files) hanya bisa ditulis admin, jadi aman untuk file yang nanti dijalankan sebagai admin
+    // Folder di Program Files hanya bisa ditulis admin, jadi aman untuk file yang nanti dijalankan sebagai admin
     public static string SafeDir()
     {
-        var d = Path.Combine(Path.GetDirectoryName(Exe), "data"); Directory.CreateDirectory(d); return d;
+        var d = Path.Combine(Setup.Dir, "data"); Directory.CreateDirectory(d); return d;
     }
     public static int Run(string exe, string args, int timeoutMs = 60000)
     {

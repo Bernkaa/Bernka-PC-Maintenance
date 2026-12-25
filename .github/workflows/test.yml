@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete nsis binutils-mingw-w64-x86-64 gcc
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete binutils-mingw-w64-x86-64 gcc
       - run: |
-          ./build.sh TEST && mkdir out && mv build/RinganPC.exe out/RinganPC-uji.exe
-          ./build.sh && cp build/RinganPC-Setup.exe out/
+          ./build.sh TEST && mkdir out && mv build/BernkaPC.exe out/BernkaPC-uji.exe
+          ./build.sh && cp build/Bernka-PC-Maintenance-Setup.exe out/
       - uses: actions/upload-artifact@v4
         with: { name: uji, path: out }
   windows:
@@ -30,33 +30,49 @@ jobs:
       - name: Uji fungsi
         shell: pwsh
         run: |
-          $p = Start-Process .\RinganPC-uji.exe -ArgumentList '--selftest',"$pwd\hasil" -PassThru
+          $p = Start-Process .\BernkaPC-uji.exe -ArgumentList '--selftest',"$pwd\hasil" -PassThru
           if (-not $p.WaitForExit(600000)) { $p.Kill(); Write-Host 'Macet' }
           Get-Content hasil\hasil.txt -Encoding utf8
           # Ringkasan sebagai anotasi supaya terbaca tanpa membuka log
           $t = (Get-Content hasil\hasil.txt -Encoding utf8 -Raw) -replace '%','%25' -replace "`r",'' -replace "`n",'%0A'
           Write-Host "::notice title=Hasil uji ${{ matrix.os }}::$t"
           if ($p.ExitCode -ne 0) { exit 1 }
-      - name: Uji installer, pembaruan diam-diam, dan uninstall
+      - name: Bandingkan data drive dengan smartctl
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          choco install smartmontools -y --no-progress | Out-Null
+          $c = "$env:ProgramFiles\smartmontools\bin\smartctl.exe"
+          $t = (& $c --scan) + (Get-PhysicalDisk | ForEach-Object { "$($_.DeviceId) $($_.FriendlyName) $($_.BusType) $($_.HealthStatus)" })
+          foreach ($d in (& $c --scan)) { $t += (& $c -A -i ($d -split ' ')[0]) }
+          Write-Host "::notice title=smartctl ${{ matrix.os }}::$(($t -join "`n") -replace '%','%25' -replace "`n",'%0A')"
+      - name: Uji pemasangan, pembaruan, pindahan dari RinganPC, dan penghapusan
         if: always()
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'; trap { Write-Host "::error title=Installer::$_"; exit 1 }
-          $d = "$env:ProgramFiles\RinganPC"
-          Start-Process .\RinganPC-Setup.exe '/S' -Wait
-          if (-not (Test-Path "$d\RinganPC.exe")) { throw 'Tidak terpasang' }
-          $a = Start-Process "$d\RinganPC.exe" -PassThru; Start-Sleep 6
-          if ($a.HasExited) { throw 'Aplikasi tertutup sendiri' }
-          # Pembaruan saat aplikasi terbuka: installer harus menunggu, menimpa, lalu membuka lagi
-          $s = Start-Process .\RinganPC-Setup.exe '/S /BUKA' -PassThru; Start-Sleep 4
-          if ($s.HasExited) { throw 'Installer tidak menunggu aplikasi tertutup' }
-          Stop-Process $a.Id -Force; $s.WaitForExit(60000) | Out-Null; Start-Sleep 5
-          $b = Get-Process RinganPC -ErrorAction SilentlyContinue
-          if (-not $b) { throw 'Aplikasi tidak dibuka lagi setelah pembaruan' }
-          $b | Stop-Process -Force; Start-Sleep 1
-          Start-Process "$d\Uninstall.exe" "/S _?=$d" -Wait
-          if (Test-Path "$d\RinganPC.exe") { throw 'Uninstall tidak bersih' }
-          Write-Host 'Installer, pembaruan, dan uninstall: LULUS'
+          $n = 'Bernka - PC Maintenance'; $d = "$env:ProgramFiles\$n"; $e = "$d\BernkaPC.exe"; $setup = '.\Bernka-PC-Maintenance-Setup.exe'
+          function Jalan { @(Get-Process BernkaPC -ErrorAction SilentlyContinue) }
+          # Tiruan pemasangan RinganPC 1.0.0
+          $o = "$env:ProgramFiles\RinganPC"; New-Item -ItemType Directory $o, "$env:APPDATA\RinganPC" -Force | Out-Null
+          Copy-Item "$env:windir\System32\ping.exe" "$o\RinganPC.exe"; '{"AutoRamPercent":70,"Games":["C:\\G\\x.exe"]}' | Set-Content "$env:APPDATA\RinganPC\config.json"
+          New-Item 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RinganPC' -Force | Out-Null; schtasks /create /f /tn RinganPC /tr notepad /sc onlogon | Out-Null
+          $p = Start-Process $setup '--pasang --desktop --diam' -Wait -PassThru; if ($p.ExitCode) { throw 'Pemasangan gagal' }
+          if (-not (Test-Path $e)) { throw 'Tidak terpasang' }
+          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\$n.lnk")) { throw 'Pintasan tidak ada' }
+          if (Test-Path $o) { throw 'RinganPC lama tidak dibersihkan' }
+          schtasks /query /tn $n | Out-Null; if ($LASTEXITCODE) { throw 'Mulai bersama Windows tidak dipindahkan' }
+          $a = Start-Process $e -PassThru; Start-Sleep 8; if ($a.HasExited) { throw 'Aplikasi tertutup sendiri' }
+          $c = Get-Content "$env:APPDATA\Bernka PC Maintenance\config.json" -Raw | ConvertFrom-Json; if ($c.AutoRamPercent -ne 70 -or $c.Games.Count -ne 1) { throw 'Pengaturan lama tidak terbawa' }
+          # Pembaruan saat aplikasi terbuka: menutup dengan rapi, menimpa, lalu membuka lagi
+          $s = Start-Process $setup '--pasang --buka --diam' -Wait -PassThru; if ($s.ExitCode) { throw 'Pembaruan gagal' }
+          if (-not $a.HasExited) { throw 'Aplikasi lama tidak menutup' }; Start-Sleep 5; if ((Jalan).Count -ne 1) { throw 'Tidak dibuka lagi setelah pembaruan' }
+          $p = Start-Process $e '--hapus --diam' -Wait -PassThru; if ($p.ExitCode) { throw 'Penghapusan gagal' }; Start-Sleep 8
+          if ((Jalan).Count) { throw 'Aplikasi masih berjalan setelah dihapus' }; if (Test-Path $d) { throw "Folder tersisa: $(Get-ChildItem $d -Recurse)" }
+          if (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BernkaPCMaintenance') { throw 'Registry tersisa' }
+          cmd /c "schtasks /query /tn `"$n`" 2>nul" | Out-Null; if (-not $LASTEXITCODE) { throw 'Tugas terjadwal tersisa' }
+          Write-Host '::notice title=Installer::Pemasangan, pindahan dari RinganPC, pembaruan, dan penghapusan: LULUS'; exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "hasil-${{ matrix.os }}", path: hasil }

@@ -80,7 +80,7 @@ static class Tweaks
                 Vals = new[] { U(cdm, "SilentInstalledAppsEnabled", 0, 1), U(cdm, "SystemPaneSuggestionsEnabled", 0, 1), U(cdm, "SoftLandingEnabled", 0, 1), U(cdm, "SubscribedContent-338388Enabled", 0, 1), U(cdm, "SubscribedContent-338389Enabled", 0, 1) } },
         };
     }
-    // Mengembalikan semua setelan yang pernah diubah RinganPC ke nilai aslinya
+    // Mengembalikan semua setelan yang pernah diubah aplikasi ini ke nilai aslinya
     public static int RestoreAll() { int n = 0; foreach (var t in All()) if (Config.Cur.Backup.ContainsKey(t.Id)) { t.Revert(); n++; } return n; }
 }
 
@@ -139,17 +139,17 @@ static class Startup
         return l.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    // RinganPC butuh hak admin, jadi mulai otomatisnya lewat Task Scheduler (tanpa jendela UAC setiap login)
-    const string Task = "RinganPC";
+    // Aplikasi ini butuh hak admin, jadi mulai otomatisnya lewat Task Scheduler (tanpa jendela UAC setiap login)
+    const string Task = "\"Bernka PC Maintenance\"";
     public static bool SelfOn { get { try { return Sys.Run("schtasks.exe", "/query /tn " + Task) == 0; } catch { return false; } } }
-    public static void SelfSet(bool on)
+    public static void SelfSet(bool on, string exe = null)
     {
-        if (!on) { Sys.Run("schtasks.exe", "/delete /f /tn " + Task); return; }
+        if (!on) { if (SelfOn) Sys.Run("schtasks.exe", "/delete /f /tn " + Task); return; }
         var u = System.Security.SecurityElement.Escape(System.Security.Principal.WindowsIdentity.GetCurrent().User.Value);
         var xml = "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><Triggers><LogonTrigger><Enabled>true</Enabled><UserId>" + u + "</UserId></LogonTrigger></Triggers>"
             + "<Principals><Principal id=\"A\"><UserId>" + u + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>"
             + "<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>7</Priority></Settings>"
-            + "<Actions Context=\"A\"><Exec><Command>" + System.Security.SecurityElement.Escape(Sys.Exe) + "</Command><Arguments>--tray</Arguments></Exec></Actions></Task>";
+            + "<Actions Context=\"A\"><Exec><Command>" + System.Security.SecurityElement.Escape(exe ?? Sys.Exe) + "</Command><Arguments>--tray</Arguments></Exec></Actions></Task>";
         var f = Path.Combine(Sys.SafeDir(), "task.xml"); File.WriteAllText(f, xml, Encoding.Unicode);
         try { string o; if (Sys.Run("schtasks.exe", "/create /f /tn " + Task + " /xml \"" + f + "\"", 60000, out o) != 0) throw new Exception("Task Scheduler menolak: " + o.Trim()); } finally { File.Delete(f); }
     }

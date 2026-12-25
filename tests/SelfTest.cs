@@ -20,6 +20,14 @@ static class SelfTest
     static string Snap() { return string.Join("|", Tweaks.All().SelectMany(t => t.Vals).Select(v => RegVal.Pack(v.Get()))); }
     static string Svc() { return string.Join(",", GameMode.ServiceList.Select(n => { try { using (var s = new ServiceController(n)) return n + "=" + s.Status; } catch { return n + "=tidak ada"; } })); }
 
+    // Data contoh untuk gambar layar
+    static List<Drive> Sample()
+    {
+        var a = new Drive { Number = 0, Model = "Contoh SSD NVMe 1TB", Nvme = true, Ssd = true, HasSmart = true, BusType = 17, Size = 1000204886016, Letters = "C:", Temp = 43, UsedPercent = 6, Spare = 100, SpareLimit = 10, Critical = 0, Hours = 5120, Cycles = 874, Written = 21400000000000, MediaErrors = 0, Unsafe = 31, WindowsHealth = 0 };
+        var b = new Drive { Number = 1, Model = "Contoh Hard Disk 2TB", Ssd = false, HasSmart = true, BusType = 11, Size = 2000398934016, Letters = "D: E:", Temp = 38, Hours = 31240, Cycles = 2210, Reallocated = 8, Pending = 2, Uncorrectable = 0, WindowsHealth = 0 };
+        var l = new List<Drive> { a, b }; foreach (var d in l) Smart.Judge(d); return l;
+    }
+
     public static int Run(string dir)
     {
         Directory.CreateDirectory(dir); Config.Dir = Path.Combine(dir, "config");
@@ -39,6 +47,23 @@ static class SelfTest
             Is(Cleaner.Delete(new[] { a + @"\tautan" }, TimeSpan.Zero, () => false, out sk) == 0 && File.Exists(luar + @"\penting.txt"), "akar junction ditelusuri"); return "";
         });
         T("Jenis drive", () => { var s = Cleaner.IsSsd(); return s == null ? "tidak diketahui" : s.Value ? "SSD" : "HDD"; });
+        T("Drive: log NVMe contoh", () =>
+        {
+            var b = new byte[512]; b[1] = 0x3B; b[2] = 0x01; b[3] = 100; b[4] = 10; b[5] = 7; BitConverter.GetBytes(20000000L).CopyTo(b, 32); BitConverter.GetBytes(10000000L).CopyTo(b, 48); BitConverter.GetBytes(321L).CopyTo(b, 112); BitConverter.GetBytes(4321L).CopyTo(b, 128); BitConverter.GetBytes(12L).CopyTo(b, 144);
+            var d = new Drive { BusType = 17, WindowsHealth = 0 }; Is(Smart.Nvme(d, b), "ditolak"); Smart.Judge(d); Is(d.Temp == 42 && d.UsedPercent == 7 && d.Spare == 100 && d.Written == 5120000000000L && d.Read == 10240000000000L && d.Cycles == 321 && d.Hours == 4321 && d.Unsafe == 12 && d.MediaErrors == 0, "nilai salah"); Is(d.Status == Health.Good, "status " + d.Status);
+            b[160] = 3; d = new Drive(); Smart.Nvme(d, b); Smart.Judge(d); Is(d.Status == Health.Watch, "media error"); b[0] = 4; d = new Drive(); Smart.Nvme(d, b); Smart.Judge(d); Is(d.Status == Health.Bad, "critical warning"); Is(!Smart.Nvme(new Drive(), new byte[512]), "log kosong diterima"); return "";
+        });
+        T("Drive: SMART ATA contoh", () =>
+        {
+            Func<int[][], bool, byte[]> mk = (rows, lim) => { var b = new byte[512]; b[0] = 16; int o = 2; foreach (var r in rows) { b[o] = (byte)r[0]; if (lim) b[o + 1] = (byte)r[1]; else { b[o + 1] = (byte)r[1]; b[o + 3] = (byte)r[2]; b[o + 4] = (byte)r[2]; BitConverter.GetBytes(r[3]).CopyTo(b, o + 5); } o += 12; } int s = 0; for (int i = 0; i < 511; i++) s += b[i]; b[511] = (byte)(256 - s % 256); return b; };
+            var th = mk(new[] { new[] { 5, 36 }, new[] { 9, 0 }, new[] { 194, 0 }, new[] { 197, 0 }, new[] { 199, 0 } }, true); Func<int, int, int, Drive> run = (val, realloc, pend) => { var d = new Drive { Ssd = false }; Is(Smart.Attributes(d, mk(new[] { new[] { 5, 0x33, val, realloc }, new[] { 9, 0x32, 90, 9876 }, new[] { 194, 0x22, 36, 36 | 21 << 16 }, new[] { 197, 0x12, 100, pend }, new[] { 199, 0x3E, 200, 2 } }, false), th), "ditolak"); Smart.Judge(d); return d; };
+            var a = run(100, 0, 0); Is(a.Status == Health.Good && a.Hours == 9876 && a.Temp == 36 && a.Attrs.Count == 5 && a.Attrs[0].Threshold == 36, "drive baik salah"); Is(a.Infos.Count == 1, "info CRC"); Is(run(98, 8, 0).Status == Health.Watch, "realokasi"); Is(run(100, 0, 1).Status == Health.Watch, "pending"); Is(run(30, 2000, 0).Status == Health.Bad, "ambang prefail");
+            var x = mk(new[] { new[] { 5, 0x33, 100, 0 } }, false); x[20] ^= 1; var e = new Drive(); Is(!Smart.Attributes(e, x, th) && e.BadChecksum, "checksum rusak diterima"); Smart.Judge(e); Is(e.Status == Health.Unknown, "checksum rusak dinilai");
+            var p = new byte[512]; p[2] = 7; p[8] = 93; p[15] = 0xC0; a.Ssd = true; Smart.Statistics(a, 7, p, 512); Smart.Judge(a); Is(a.UsedPercent == 93 && a.Status == Health.Watch, "statistik umur"); p[15] = 0x80; var q = new Drive(); Smart.Statistics(q, 7, p, 512); Is(q.UsedPercent == null, "statistik tidak sah diterima");
+            var s1 = new Drive { Ssd = true, Model = "Samsung SSD 870" }; Smart.Attributes(s1, mk(new[] { new[] { 177, 0x13, 88, 200 } }, false), null); Smart.VendorWear(s1); Is(s1.UsedPercent == 12, "Samsung"); s1 = new Drive { Ssd = true, Model = "Merek Lain" }; Smart.Attributes(s1, mk(new[] { new[] { 177, 0x13, 88, 200 } }, false), null); Smart.VendorWear(s1); Is(s1.UsedPercent == null, "merek tak dikenal ditebak"); return "";
+        });
+        T("Drive: baca perangkat asli", () => { var l = Disks.All(); Is(l.Count > 0, "tidak ada drive"); Is(l.Any(d => d.Letters.Contains("C:")), "drive C: tidak dikenali"); Is(l.All(d => d.HasSmart || d.Status == Health.Unknown || d.WindowsHealth > 0), "drive tanpa SMART dinilai baik"); Disks.Compare(l); Is(Disks.Compare(l).Count == 0, "kabar berulang"); return string.Join("; ", l.Select(d => "[" + d.Number + "] " + d.Model + ", " + d.Kind + " " + d.Bus + ", " + Disks.Big(d.Size) + ", " + d.Letters + ", " + Disks.StatusText(d.Status) + ", " + string.Join(", ", Disks.Stats(d).Select(x => x[0] + "=" + x[1])))); });
+        T("Drive: uji baca", () => { var d = Disks.All().First(x => x.Letters.Contains("C:")); var r = Disks.ReadTest(d, 200, x => { }, () => false); Is(r.Done == 200 && r.Errors == 0, r.Done + " titik, " + r.Errors + " error"); return r.Avg.ToString("0.0") + " ms per MB"; });
         foreach (var t in Cleaner.All().Where(x => x.Default || x.Id == "wu" || x.Id == "bin")) { var tt = t; T("Perawatan " + t.Id, () => { long m = tt.Measure == null ? 0 : tt.Measure(); var s = tt.Run(() => false); Is(!s.StartsWith("Tidak berhasil"), s); return (tt.Measure == null ? "" : "terukur " + Sys.Size(m) + ", ") + s; }); }
 
         T("Setelan: terapkan lalu kembalikan", () =>
@@ -68,19 +93,20 @@ static class SelfTest
         T("Mulai bersama Windows", () => { Is(!Startup.SelfOn, "sudah ada"); Startup.SelfSet(true); Is(Startup.SelfOn, "tidak terdaftar"); Startup.SelfSet(false); Is(!Startup.SelfOn, "tidak terhapus"); return ""; });
         T("Pembaruan: baca rilis", () =>
         {
-            var h = new string('a', 64); var r = Updater.Read("{\"tag_name\":\"v9.1.0\",\"body\":\"## Baru\\n- **A**\",\"assets\":[{\"name\":\"RinganPC-Setup.exe\",\"size\":5,\"digest\":\"sha256:" + h + "\",\"browser_download_url\":\"https://contoh.test/x.exe\"}]}");
+            var h = new string('a', 64); var r = Updater.Read("{\"tag_name\":\"v9.1.0\",\"body\":\"## Baru\\n- **A**\",\"assets\":[{\"name\":\"Bernka-PC-Maintenance-Setup.exe\",\"size\":5,\"digest\":\"sha256:" + h + "\",\"browser_download_url\":\"https://contoh.test/x.exe\"}]}");
             Is(r.Version == "9.1.0" && r.Sha256 == h && Updater.Newer(r) && r.Notes == "Baru\n  •  A", "terbaca salah"); try { Updater.Download(r, x => { }); } catch (Exception e) { Is(e.Message.Contains("repo resmi"), e.Message); return "alamat asing ditolak"; } throw new Exception("alamat asing diterima");
         });
         T("Pembaruan: hubungi GitHub", () => { var r = Updater.Latest(); return r == null ? "belum ada rilis" : r.Version + (r.Sha256 != null ? ", ada hash" : ", tanpa hash"); });
         T("Tampilan semua halaman", () =>
         {
-            Application.EnableVisualStyles(); Ui.Init(Main_.W, Main_.H); Ui.K = 1; Config.Cur.LastCheck = DateTime.Today.ToString("yyyy-MM-dd"); Config.Cur.LastSeen = AppInfo.Version; Config.Cur.Games.Add(@"C:\Games\Contoh Game.exe");
-            using (var ev = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var f = new Main_(false, ev))
+            Ui.K = 1; Config.Cur.LastCheck = DateTime.Today.ToString("yyyy-MM-dd"); Config.Cur.LastSeen = AppInfo.Version; Config.Cur.Games.Add(@"C:\Games\Contoh Game.exe");
+            using (var ev2 = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var ev = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var f = new Main_(false, ev, ev2))
             {
-                f.Show(); for (int i = 0; i < 7; i++) { f.Go(i); var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
+                f.Show(); for (int i = 0; i < 8; i++) { f.Go(i); if (i == 2) f.ShowDrives(Sample()); var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
                 Is(f.Controls.OfType<Panel>().SelectMany(x => x.Controls.OfType<Toggle>()).All(x => x.Enabled), "ada tombol geser yang macet nonaktif"); Config.Cur.Tray = false; f.Close();
             }
-            return "7 halaman";
+            using (var s = new SetupForm()) { s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "pasang.png")); } }
+            return "8 halaman";
         });
         o.AppendLine(bad == 0 ? "SEMUA LULUS" : bad + " GAGAL"); File.WriteAllText(Path.Combine(dir, "hasil.txt"), o.ToString(), new UTF8Encoding(false)); return bad;
     }

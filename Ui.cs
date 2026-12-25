@@ -10,7 +10,7 @@ using System.Windows.Forms;
 static class Ui
 {
     public static readonly Color Bg = Color.FromArgb(24, 27, 31), Side = Color.FromArgb(18, 20, 24), Card = Color.FromArgb(34, 38, 44), Line = Color.FromArgb(56, 62, 71), Hover = Color.FromArgb(47, 52, 60),
-        Text = Color.FromArgb(238, 236, 231), Muted = Color.FromArgb(164, 169, 177), Accent = Color.FromArgb(255, 138, 76), Ink = Color.FromArgb(38, 18, 6), Good = Color.FromArgb(126, 205, 150), Bad = Color.FromArgb(255, 128, 118), Cache = Color.FromArgb(108, 132, 168);
+        Text = Color.FromArgb(238, 236, 231), Muted = Color.FromArgb(164, 169, 177), Accent = Color.FromArgb(255, 138, 76), Warn = Color.FromArgb(245, 200, 96), Ink = Color.FromArgb(38, 18, 6), Good = Color.FromArgb(126, 205, 150), Bad = Color.FromArgb(255, 128, 118), Cache = Color.FromArgb(108, 132, 168);
     public static float K = 1;
     [DllImport("dwmapi")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int l);
     [DllImport("uxtheme", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string a, string b);
@@ -39,8 +39,8 @@ static class Ui
     public static GraphicsPath Round(RectangleF r, float d)
     { var p = new GraphicsPath(); d = Math.Min(d, Math.Min(r.Width, r.Height)); if (d < 1) { p.AddRectangle(r); return p; } p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p; }
     public static void Fill(Graphics g, RectangleF r, float d, Color c) { using (var p = Round(r, d)) using (var b = new SolidBrush(c)) g.FillPath(b, p); }
-    public static bool Ask(Form f, string t) { return MessageBox.Show(f, t, "RinganPC", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes; }
-    public static void Info(Form f, string t) { MessageBox.Show(f, t, "RinganPC", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+    public static bool Ask(Form f, string t) { return MessageBox.Show(f, t, AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes; }
+    public static void Info(Form f, string t) { MessageBox.Show(f, t, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); }
     public static TextBox Reader(Control p, string t, int x, int y, int w, int h)
     { var b = At(new TextBox { Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Card, ForeColor = Text, Font = F(10), ScrollBars = ScrollBars.Vertical, Text = t.Replace("\r", "").Replace("\n", "\r\n") }, x, y, w, h); Dark(b); p.Controls.Add(b); b.Select(0, 0); return b; }
 }
@@ -109,7 +109,7 @@ class NotesForm : Form
 {
     public NotesForm(string title, string text, string ok = "Tutup", string cancel = null)
     {
-        Text = "RinganPC"; BackColor = Ui.Bg; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedDialog; MinimizeBox = MaximizeBox = false; StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; ClientSize = new Size(Ui.S(540), Ui.S(450)); Ui.DarkTitle(this);
+        Text = AppInfo.Name; BackColor = Ui.Bg; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedDialog; MinimizeBox = MaximizeBox = false; StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; ClientSize = new Size(Ui.S(540), Ui.S(450)); Ui.DarkTitle(this);
         Ui.Lbl(this, title, 24, 18, 490, 32, 14, true); Ui.Reader(this, text, 24, 62, 492, 316);
         AcceptButton = Ui.Button(this, ok, 346, 396, 170, () => DialogResult = DialogResult.OK, true);
         if (cancel != null) CancelButton = Ui.Button(this, cancel, 206, 396, 130, () => DialogResult = DialogResult.Cancel); else CancelButton = AcceptButton;
@@ -121,7 +121,7 @@ class PickForm : Form
     public List<string> Picked = new List<string>();
     public PickForm(string title, string note, List<string> names, ICollection<string> on)
     {
-        Text = "RinganPC"; BackColor = Ui.Bg; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedDialog; MinimizeBox = MaximizeBox = false; StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; ClientSize = new Size(Ui.S(460), Ui.S(470)); Ui.DarkTitle(this);
+        Text = AppInfo.Name; BackColor = Ui.Bg; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedDialog; MinimizeBox = MaximizeBox = false; StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; ClientSize = new Size(Ui.S(460), Ui.S(470)); Ui.DarkTitle(this);
         Ui.Lbl(this, title, 24, 18, 410, 32, 14, true); Ui.Lbl(this, note, 24, 52, 412, 42, 9.5, false, Ui.Muted);
         var l = Ui.At(new CheckedListBox { BackColor = Ui.Card, ForeColor = Ui.Text, BorderStyle = BorderStyle.None, Font = Ui.F(10.5), CheckOnClick = true, IntegralHeight = false }, 24, 102, 412, 296); Ui.Dark(l); Controls.Add(l);
         foreach (var n in names) l.Items.Add(n, on.Contains(n));

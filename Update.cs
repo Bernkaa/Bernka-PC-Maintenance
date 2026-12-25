@@ -15,11 +15,18 @@ using Dict = System.Collections.Generic.Dictionary<string, object>;
 // Satu-satunya tempat nomor versi. build.sh dan workflow rilis membacanya dari sini.
 static class AppInfo
 {
-    public const string Version = "1.0.0";
-    public const string Repo = "Bernkaa/RinganPC";
+    public const string Version = "1.1.0";
+    public const string Name = "Bernka - PC Maintenance";
+    public const string Repo = "Bernkaa/Bernka-PC-Maintenance";
     public const string License = "MIT License\n\nCopyright (c) 2026 Alvian William Yudhistira\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n";
+    public static string LicenseText { get { return Regex.Replace(License, @"(?<!\n)\n(?!\n)", " "); } }
     public static readonly string[][] Notes =
     {
+        new[] { "1.1.0", "26 Desember 2026",
+            "Nama baru: Bernka - PC Maintenance (sebelumnya RinganPC). Pengaturan lama tetap dipakai.",
+            "Kesehatan Drive: membaca SMART hard disk dan SSD langsung dari drive, termasuk NVMe dan sebagian drive USB.",
+            "Uji baca drive dan pemberitahuan bila kondisi drive memburuk.",
+            "Installer dan uninstaller buatan sendiri, tanpa program pihak ketiga." },
         new[] { "1.0.0", "26 Desember 2026",
             "Pembersih RAM manual dan otomatis.",
             "Tune up 1 klik: file sementara, cache browser, laporan error, DNS, TRIM SSD, dan RAM.",
@@ -49,7 +56,7 @@ static class Updater
     static HttpWebRequest Req(string url)
     {
         var r = (HttpWebRequest)WebRequest.Create(url);
-        r.UserAgent = "RinganPC/" + AppInfo.Version; r.Accept = "application/vnd.github+json"; r.Timeout = r.ReadWriteTimeout = 30000; return r;
+        r.UserAgent = "BernkaPC/" + AppInfo.Version; r.Accept = "application/vnd.github+json"; r.Timeout = r.ReadWriteTimeout = 30000; return r;
     }
     // null = repo belum punya rilis
     public static Release Latest(string repo = AppInfo.Repo)
@@ -69,7 +76,7 @@ static class Updater
         var d = new JavaScriptSerializer { MaxJsonLength = 8 << 20 }.DeserializeObject(json) as Dict; if (d == null) throw new Exception("Jawaban GitHub tidak terbaca.");
         var rel = new Release { Version = AppInfo.Parse(S(d, "tag_name")).ToString(3), Notes = Plain(S(d, "body")) };
         var assets = d.ContainsKey("assets") && d["assets"] is IEnumerable ? ((IEnumerable)d["assets"]).OfType<Dict>() : new Dict[0];
-        var a = assets.FirstOrDefault(x => Regex.IsMatch(S(x, "name"), @"^RinganPC-Setup.*\.exe$", RegexOptions.IgnoreCase));
+        var a = assets.FirstOrDefault(x => Regex.IsMatch(S(x, "name"), @"^Bernka-PC-Maintenance-Setup.*\.exe$", RegexOptions.IgnoreCase));
         if (a != null)
         {
             rel.Url = S(a, "browser_download_url"); rel.Size = a.ContainsKey("size") ? Convert.ToInt64(a["size"]) : 0;
@@ -85,7 +92,7 @@ static class Updater
     {
         if (!Regex.IsMatch(r.Url ?? "", "^https://github\\.com/" + Regex.Escape(AppInfo.Repo) + "/releases/download/", RegexOptions.IgnoreCase)) throw new Exception("Alamat unduhan tidak berasal dari repo resmi, jadi dibatalkan.");
         if (r.Sha256 == null) throw new Exception("GitHub tidak memberikan hash SHA-256 untuk rilis ini, jadi keasliannya tidak bisa diperiksa.");
-        var file = Path.Combine(Sys.SafeDir(), "RinganPC-Setup.exe");
+        var file = Path.Combine(Sys.SafeDir(), "Bernka-PC-Maintenance-Setup.exe");
         using (var resp = Req(r.Url).GetResponse()) using (var src = resp.GetResponseStream()) using (var dst = File.Create(file))
         {
             long total = resp.ContentLength > 0 ? resp.ContentLength : r.Size, done = 0; var buf = new byte[81920]; int n, last = -1;

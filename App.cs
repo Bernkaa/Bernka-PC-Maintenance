@@ -13,24 +13,26 @@ using System.Windows.Forms;
 
 static class Program
 {
+    public const string CloseEvent = "BernkaPC.Tutup";
     [STAThread]
     static int Main(string[] args)
     {
 #if TEST
         if (args.Length > 1 && args[0] == "--selftest") return SelfTest.Run(args[1]);
 #endif
-        bool mine; using (var mx = new Mutex(true, "RinganPC.Satu", out mine)) using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "RinganPC.Tampilkan"))
+        Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Ui.Init(Main_.W, Main_.H);
+        try
         {
-            if (args.Contains("--pulihkan"))
-            {
-                // Dipanggil uninstaller: kembalikan semua yang pernah diubah
-                try { GameMode.Stop(); Tweaks.RestoreAll(); } catch (Exception e) { Log.Write(e.ToString()); return 1; } return 0;
-            }
+            if (args.Contains("--hapus")) return Setup.Uninstall(args.Contains("--diam"));
+            if (args.Contains("--pasang")) { Setup.Install(args.Contains("--desktop")); if (args.Contains("--buka")) Setup.Launch(); return 0; }
+        }
+        catch (Exception e) { Log.Write(e.ToString()); if (!args.Contains("--diam")) MessageBox.Show(e.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return 1; }
+        if (Setup.IsSetupFile) { Application.Run(new SetupForm()); return 0; }
+        bool mine; using (var mx = new Mutex(true, "BernkaPC.Satu", out mine)) using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "BernkaPC.Tampilkan")) using (var close = new EventWaitHandle(false, EventResetMode.AutoReset, CloseEvent))
+        {
             if (!mine) { show.Set(); return 0; }
-            Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-            Application.ThreadException += (s, e) => { Log.Write(e.Exception.ToString()); MessageBox.Show("Terjadi kesalahan: " + e.Exception.Message + "\n\nRinciannya dicatat di " + Log.FilePath, "RinganPC", MessageBoxButtons.OK, MessageBoxIcon.Warning); };
-            Ui.Init(Main_.W, Main_.H);
-            var f = new Main_(args.Contains("--tray"), show);
+            Application.ThreadException += (s, e) => { Log.Write(e.Exception.ToString()); MessageBox.Show("Terjadi kesalahan: " + e.Exception.Message + "\n\nRinciannya dicatat di " + Log.FilePath, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); };
+            var f = new Main_(args.Contains("--tray"), show, close);
             Application.Run(f); GC.KeepAlive(mx); return 0;
         }
     }
@@ -40,9 +42,9 @@ class Main_ : Form
 {
     public const int W = 940, H = 640;
     readonly Panel[] pages; readonly Btn[] nav; readonly NotifyIcon tray; readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer { Interval = 2000 };
-    bool hidden, quit, ramBusy, tuneBusy, gameBusy, updBusy, autoStarted, watching; int gone; DateTime lastAuto = DateTime.MinValue;
+    bool hidden, quit, forced, ramBusy, tuneBusy, gameBusy, updBusy, autoStarted, watching; int gone; DateTime lastAuto = DateTime.MinValue;
     // Beranda
-    RamBar bar; Label ramBig, ramSub, legUsed, legCache, legFree, ramResult, tuneInfo, gameInfo, cpu, disk; Label[] topN, topV; Btn bRam, bGame, bTune;
+    RamBar bar; Label ramBig, ramSub, legUsed, legCache, legFree, ramResult, tuneInfo, gameInfo, cpu, disk; Label[] topN, topV; Label driveInfo, dInfo; Panel dList; Btn dCheck; bool dBusy; volatile bool dStop; Btn bRam, bGame, bTune;
     // Perawatan
     List<CleanTask> tasks; readonly Dictionary<string, Label> tState = new Dictionary<string, Label>(); readonly List<Toggle> tTog = new List<Toggle>(); Btn bRun, bScan; Label runInfo; volatile bool cancel;
     // Mode Game
@@ -50,35 +52,35 @@ class Main_ : Form
     Panel sList; Label sInfo; bool sLoaded;
     Label uState; Btn uCheck, uInstall; ProgressBar uBar; Release found; Label warn;
 
-    public Main_(bool startHidden, EventWaitHandle show)
+    public Main_(bool startHidden, EventWaitHandle show, EventWaitHandle close)
     {
-        hidden = startHidden; Text = "RinganPC"; BackColor = Ui.Bg; ForeColor = Ui.Text; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(W), Ui.S(H)); Font = Ui.F(10); Ui.DarkTitle(this);
+        hidden = startHidden; Text = AppInfo.Name; BackColor = Ui.Bg; ForeColor = Ui.Text; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(W), Ui.S(H)); Font = Ui.F(10); Ui.DarkTitle(this);
         try { Icon = Icon.ExtractAssociatedIcon(Sys.Exe); } catch { }
         var h = Handle;   // hasil pekerjaan latar hanya bisa diterima setelah handle ada
         var side = Ui.At(new Panel { BackColor = Ui.Side }, 0, 0, 200, H);
-        Ui.Lbl(side, "RinganPC", 20, 22, 170, 34, 16, true);
-        var names = new[] { "Beranda", "Perawatan", "Mode Game", "Setelan Windows", "Startup", "Pembaruan", "Pengaturan" };
+        Ui.Lbl(side, "Bernka", 20, 16, 170, 32, 16, true); Ui.Lbl(side, "PC Maintenance", 21, 46, 170, 22, 9.5, false, Ui.Muted);
+        var names = new[] { "Beranda", "Perawatan", "Kesehatan Drive", "Mode Game", "Setelan Windows", "Startup", "Pembaruan", "Pengaturan" };
         pages = new Panel[names.Length]; nav = new Btn[names.Length];
         for (int i = 0; i < names.Length; i++)
         {
-            int n = i; nav[i] = Ui.Button(side, names[i], 12, 76 + i * 44, 176, () => Go(n), false, 40); nav[i].Nav = true;
+            int n = i; nav[i] = Ui.Button(side, names[i], 12, 84 + i * 44, 176, () => Go(n), false, 40); nav[i].Nav = true;
             pages[i] = Ui.At(new Panel { BackColor = Ui.Bg, Visible = false }, 200, 0, W - 200, H); Controls.Add(pages[i]);
             if (i > 0) Ui.Lbl(pages[i], names[i], 28, 22, 600, 36, 18, true);
         }
         Ui.Lbl(side, "Versi " + AppInfo.Version, 20, H - 36, 160, 20, 9, false, Ui.Muted); Controls.Add(side);
-        Home(pages[0]); Care(pages[1]); Game(pages[2]); Settings(pages[3]); StartupPage(pages[4]); Update_(pages[5]); Options(pages[6]); Go(0);
+        Home(pages[0]); Care(pages[1]); DrivePage(pages[2]); Game(pages[3]); Settings(pages[4]); StartupPage(pages[5]); Update_(pages[6]); Options(pages[7]); Go(0);
 
-        var menu = new ContextMenuStrip(); menu.Items.Add("Buka RinganPC", null, (s, e) => ShowMe()); menu.Items.Add("Bersihkan RAM", null, (s, e) => CleanRam(true)); menu.Items.Add("Mode Game nyala/mati", null, (s, e) => ToggleGame()); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("Keluar", null, (s, e) => { quit = true; Close(); });
-        tray = new NotifyIcon { Icon = Icon, Text = "RinganPC", ContextMenuStrip = menu, Visible = true }; tray.DoubleClick += (s, e) => ShowMe();
-        var th = new Thread(() => { while (show.WaitOne()) Post(ShowMe); }) { IsBackground = true }; th.Start();
+        var menu = new ContextMenuStrip(); menu.Items.Add("Buka aplikasi", null, (s, e) => ShowMe()); menu.Items.Add("Bersihkan RAM", null, (s, e) => CleanRam(true)); menu.Items.Add("Mode Game nyala/mati", null, (s, e) => ToggleGame()); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("Keluar", null, (s, e) => { quit = true; Close(); });
+        tray = new NotifyIcon { Icon = Icon, Text = AppInfo.Name, ContextMenuStrip = menu, Visible = true }; tray.DoubleClick += (s, e) => ShowMe();
+        var th = new Thread(() => { var w = new WaitHandle[] { show, close }; while (WaitHandle.WaitAny(w) == 0) Post(ShowMe); Post(() => { quit = forced = true; Close(); }); }) { IsBackground = true }; th.Start();
         tick.Tick += (s, e) => Tick(); GC.KeepAlive(h); tick.Start(); Tick();
         // Mode Game tersisa dari sesi yang mati mendadak
-        if (GameMode.Active) Bg(() => GameMode.Stop(), ok => { GameUi(); tray.ShowBalloonTip(4000, "RinganPC", "Mode Game dari sesi sebelumnya sudah dimatikan dan dikembalikan.", ToolTipIcon.Info); });
-        GameUi(); AutoUpdate();
+        if (GameMode.Active) Bg(() => GameMode.Stop(), ok => { GameUi(); tray.ShowBalloonTip(4000, AppInfo.Name, "Mode Game dari sesi sebelumnya sudah dimatikan dan dikembalikan.", ToolTipIcon.Info); });
+        GameUi(); LoadDrives(); AutoUpdate();
     }
     protected override void SetVisibleCore(bool v) { if (hidden) { v = false; } base.SetVisibleCore(v); }
     void ShowMe() { hidden = false; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
-    public void Go(int n) { for (int i = 0; i < pages.Length; i++) { pages[i].Visible = i == n; nav[i].Selected = i == n; nav[i].Invalidate(); } if (n == 4 && !sLoaded) LoadStartup(); }
+    public void Go(int n) { for (int i = 0; i < pages.Length; i++) { pages[i].Visible = i == n; nav[i].Selected = i == n; nav[i].Invalidate(); } if (n == 5 && !sLoaded) LoadStartup(); }
     void Post(Action a) { try { if (!IsDisposed && IsHandleCreated) BeginInvoke(a); } catch (InvalidOperationException) { } }
     void Bg<T>(Func<T> work, Action<T> done, Action<Exception> fail = null)
     {
@@ -87,7 +89,7 @@ class Main_ : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (e.CloseReason == CloseReason.UserClosing && !quit && Config.Cur.Tray) { e.Cancel = true; Hide(); return; }
-        if (e.CloseReason == CloseReason.UserClosing && tuneBusy && !Ui.Ask(this, "Perawatan masih berjalan. Tetap keluar?")) { e.Cancel = true; quit = false; return; }
+        if (e.CloseReason == CloseReason.UserClosing && tuneBusy && !forced && !Ui.Ask(this, "Perawatan masih berjalan. Tetap keluar?")) { e.Cancel = true; quit = false; return; }
         tick.Stop(); if (GameMode.Active) { Cursor = Cursors.WaitCursor; try { GameMode.Stop(); } catch (Exception x) { Log.Write(x.ToString()); } }
         tray.Visible = false; tray.Dispose(); base.OnFormClosing(e);
     }
@@ -108,7 +110,7 @@ class Main_ : Form
 
         var m = Ui.CardAt(p, 28, 452, 684, 164); Ui.Lbl(m, "Pemakai RAM terbesar", 20, 14, 280, 24, 11, true); topN = new Label[4]; topV = new Label[4];
         for (int i = 0; i < 4; i++) { topN[i] = Ui.Lbl(m, "", 20, 46 + i * 26, 230, 22); topV[i] = Ui.Lbl(m, "", 250, 46 + i * 26, 84, 22, 10, false, Ui.Muted); topV[i].TextAlign = ContentAlignment.TopRight; topN[i].AutoEllipsis = true; }
-        Ui.Lbl(m, "Sistem", 390, 14, 200, 24, 11, true); cpu = Ui.Lbl(m, "", 390, 46, 280, 22); disk = Ui.Lbl(m, "", 390, 72, 280, 22); warn = Ui.Lbl(m, "", 390, 100, 280, 56, 9, false, Ui.Bad);
+        Ui.Lbl(m, "Sistem", 390, 14, 200, 24, 11, true); cpu = Ui.Lbl(m, "", 390, 46, 280, 22); disk = Ui.Lbl(m, "", 390, 72, 280, 22); driveInfo = Ui.Lbl(m, "", 390, 98, 280, 22); warn = Ui.Lbl(m, "", 390, 122, 280, 36, 8.5, false, Ui.Bad);
         var other = Sys.OtherLoginUser(); if (!Sys.IsAdmin) warn.Text = "Berjalan tanpa hak Administrator, sebagian fungsi tidak akan bekerja."; else if (other != null) warn.Text = "Berjalan sebagai " + Environment.UserName + ", bukan " + other + ". Setelan dan file milik " + other + " tidak tersentuh.";
         TuneUi();
     }
@@ -130,6 +132,7 @@ class Main_ : Form
         n_++;
         var c = Config.Cur;
         if (c.AutoRam && m.Percent >= c.AutoRamPercent && !ramBusy && !tuneBusy && DateTime.UtcNow - lastAuto > TimeSpan.FromMinutes(10)) { lastAuto = DateTime.UtcNow; CleanRam(false); }
+        if (n_ % 900 == 0 && c.LastDrive != "" && c.LastDrive != DateTime.Today.ToString("yyyy-MM-dd") && !GameMode.Active) LoadDrives();
         if (c.Games.Count > 0 && c.AutoGame && !watching && !gameBusy)
         {
             watching = true; bool boost = c.GamePriority && GameMode.Active;
@@ -145,7 +148,7 @@ class Main_ : Form
     void CleanRam(bool balloon)
     {
         if (ramBusy) return; ramBusy = true; bRam.Enabled = false; bRam.Text = "Membersihkan..."; bool trim = !GameMode.Active;   // saat bermain cukup kosongkan cache, jangan ganggu aplikasi
-        Bg(() => Ram.Clean(trim), r => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = r.Text; Tick(); if (balloon) tray.ShowBalloonTip(3000, "RinganPC", r.Text, ToolTipIcon.Info); }, x => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = x.Message; });
+        Bg(() => Ram.Clean(trim), r => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = r.Text; Tick(); if (balloon) tray.ShowBalloonTip(3000, AppInfo.Name, r.Text, ToolTipIcon.Info); }, x => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = x.Message; });
     }
 
     // ---------- Perawatan
@@ -189,8 +192,48 @@ class Main_ : Form
         {
             tuneBusy = false; bScan.Enabled = bTune.Enabled = bRun.Enabled = true; bRun.Text = "Jalankan tune up"; foreach (var t in tTog) t.Enabled = true;
             var c = Config.Cur; c.LastTune = DateTime.Now.ToString("d MMMM yyyy, HH.mm", new System.Globalization.CultureInfo("id-ID")); c.LastFreed = sum; c.TotalFreed += sum; Config.Save(); TuneUi();
-            runInfo.Text = (cancel ? "Dihentikan. " : "Tune up selesai. ") + Sys.Size(sum) + " ruang disk dibersihkan."; if (!Visible) tray.ShowBalloonTip(3000, "RinganPC", runInfo.Text, ToolTipIcon.Info);
+            runInfo.Text = (cancel ? "Dihentikan. " : "Tune up selesai. ") + Sys.Size(sum) + " ruang disk dibersihkan."; if (!Visible) tray.ShowBalloonTip(3000, AppInfo.Name, runInfo.Text, ToolTipIcon.Info);
         });
+    }
+
+    // ---------- Kesehatan Drive
+    void DrivePage(Panel p)
+    {
+        dInfo = Ui.Lbl(p, "Membaca drive...", 28, 64, 684, 24, 10, false, Ui.Muted); dList = Ui.Scroll(p, 28, 98, 700, 464); dCheck = Ui.Button(p, "Periksa ulang", 28, 580, 150, LoadDrives, true, 42);
+        Ui.Lbl(p, "Data berasal dari catatan drive sendiri. Drive bisa rusak tanpa tanda apa pun, jadi tetap cadangkan data penting.", 194, 582, 518, 40, 9.5, false, Ui.Muted);
+    }
+    static Color Tint(Health h) { return h == Health.Good ? Ui.Good : h == Health.Watch ? Ui.Warn : h == Health.Bad ? Ui.Bad : Ui.Muted; }
+    void LoadDrives()
+    {
+        if (dBusy) return; dBusy = true; dCheck.Enabled = false; dInfo.Text = "Membaca drive...";
+        Bg(() => { var l = Disks.All(); return new KeyValuePair<List<Drive>, List<string>>(l, Disks.Compare(l)); }, r =>
+        {
+            dBusy = false; dCheck.Enabled = true; Config.Cur.LastDrive = DateTime.Today.ToString("yyyy-MM-dd"); Config.Save(); ShowDrives(r.Key); if (r.Value.Count > 0) tray.ShowBalloonTip(8000, "Kesehatan drive", string.Join("\n", r.Value), ToolTipIcon.Warning);
+        }, x => { dBusy = false; dCheck.Enabled = true; dInfo.Text = "Drive tidak bisa dibaca: " + x.Message; });
+    }
+    public void ShowDrives(List<Drive> l)
+    {
+        foreach (Control c in dList.Controls.Cast<Control>().ToArray()) c.Dispose(); int y = 0;
+        dInfo.Text = l.Count == 0 ? "Tidak ada drive yang bisa dibaca." : l.Count + " drive diperiksa pada " + DateTime.Now.ToString("HH.mm") + "."; var worst = l.Count == 0 ? Health.Unknown : l.Max(x => x.Status);
+        driveInfo.ForeColor = worst >= Health.Watch ? Tint(worst) : Ui.Text; driveInfo.Text = "Kesehatan drive: " + (worst == Health.Watch || worst == Health.Bad ? l.Count(x => x.Status >= Health.Watch) + " perlu perhatian" : Disks.StatusText(worst).ToLower());
+        foreach (var d in l)
+        {
+            var dd = d; var st = Disks.Stats(d).Take(8).ToList(); int rows = (st.Count + 3) / 4, h = 108 + rows * 50 + 48; var c = Ui.CardAt(dList, 0, y, 672, h);
+            var m = Ui.Lbl(c, d.Model == "" ? "Drive " + d.Number : d.Model, 20, 12, 440, 26, 12, true); m.AutoEllipsis = true; var s = Ui.Lbl(c, Disks.StatusText(d.Status), 470, 12, 182, 26, 12, true, Tint(d.Status)); s.TextAlign = ContentAlignment.TopRight;
+            Ui.Lbl(c, d.Kind + (d.Bus != "" && !d.Nvme ? " " + d.Bus : "") + ", " + Disks.Big(d.Size) + (d.Letters == "" ? "" : ", " + d.Letters), 20, 40, 630, 22, 9.5, false, Ui.Muted); Ui.Lbl(c, string.Join(" ", d.Reasons.Concat(d.Infos)), 20, 64, 632, 42, 9.5).AutoEllipsis = true;
+            for (int i = 0; i < st.Count; i++) { int x = 20 + i % 4 * 160, yy = 112 + i / 4 * 50; Ui.Lbl(c, st[i][0], x, yy, 156, 18, 9, false, Ui.Muted); Ui.Lbl(c, st[i][1], x, yy + 18, 156, 24, 11, true); }
+            int by = h - 46; Ui.Button(c, "Rincian", 20, by, 100, () => { using (var f = new NotesForm(dd.Model, Disks.Report(dd))) f.ShowDialog(this); }, false, 34); var res = Ui.Lbl(c, "", 240, by + 1, 414, 36, 9, false, Ui.Muted); Btn t = null; t = Ui.Button(c, "Uji baca", 128, by, 100, () => TestDrive(dd, t, res), false, 34); y += h + 10;
+        }
+    }
+    void TestDrive(Drive d, Btn b, Label res)
+    {
+        if (dBusy) { dStop = true; return; } if (d.Status == Health.Bad && !Ui.Ask(this, "Drive ini berisiko rusak. Cadangkan data penting dulu, karena membaca seluruh drive menambah bebannya.\n\nTetap uji sekarang?")) return;
+        dBusy = true; dStop = false; dCheck.Enabled = false; b.Text = "Hentikan"; res.ForeColor = Ui.Muted; res.Text = "Membaca..."; Action end = () => { dBusy = false; dCheck.Enabled = true; b.Text = "Uji baca"; };
+        Bg(() => Disks.ReadTest(d, 1000, pc => Post(() => { if (!res.IsDisposed) res.Text = "Membaca contoh di seluruh drive: " + pc + "%"; }), () => dStop), r =>
+        {
+            end(); Log.Write("Uji baca " + d.Model + ": " + r.Done + " titik, " + r.Errors + " error, " + r.Slow + " lambat"); res.ForeColor = r.Errors > 0 ? Ui.Bad : r.Slow > 0 ? Ui.Warn : Ui.Good;
+            res.Text = (r.Cancelled ? "Dihentikan. " : "") + (r.Errors > 0 ? r.Errors + " dari " + r.Done + " titik gagal dibaca. Segera cadangkan data." : r.Done + " titik terbaca tanpa error" + (r.Slow > 0 ? ", " + r.Slow + " titik sangat lambat (di atas 1 detik)." : ", rata-rata " + r.Avg.ToString("0.0", new System.Globalization.CultureInfo("id-ID")) + " ms per MB. Ini uji contoh, bukan seluruh isi drive."));
+        }, x => { end(); res.ForeColor = Ui.Bad; res.Text = x.Message; });
     }
 
     // ---------- Mode Game
@@ -202,12 +245,12 @@ class Main_ : Form
         Opt(p, 28, ref y, "Bersihkan RAM saat mulai", k.GameRam, v => k.GameRam = v); Opt(p, 28, ref y, "Naikkan prioritas game terdaftar", k.GamePriority, v => k.GamePriority = v); Opt(p, 28, ref y, "Nyala sendiri saat game dibuka", k.AutoGame, v => k.AutoGame = v);
         Btn cl = null; cl = Ui.Button(p, "", 28, y + 8, 316, () =>
         {
-            var open = new SortedSet<string>(StringComparer.OrdinalIgnoreCase); foreach (var x in Process.GetProcesses()) using (x) try { if (x.MainWindowHandle != IntPtr.Zero && x.MainWindowTitle != "" && !new[] { "explorer", "RinganPC", "ApplicationFrameHost", "SystemSettings", "TextInputHost", "ShellExperienceHost" }.Contains(x.ProcessName, StringComparer.OrdinalIgnoreCase)) open.Add(x.ProcessName); } catch { }
+            var open = new SortedSet<string>(StringComparer.OrdinalIgnoreCase); foreach (var x in Process.GetProcesses()) using (x) try { if (x.MainWindowHandle != IntPtr.Zero && x.MainWindowTitle != "" && !new[] { "explorer", "BernkaPC", "ApplicationFrameHost", "SystemSettings", "TextInputHost", "ShellExperienceHost" }.Contains(x.ProcessName, StringComparer.OrdinalIgnoreCase)) open.Add(x.ProcessName); } catch { }
             foreach (var x in k.CloseApps) open.Add(x);
             if (open.Count == 0) { Ui.Info(this, "Buka dulu aplikasi yang ingin ditutup saat bermain, lalu coba lagi."); return; }
             using (var d = new PickForm("Tutup saat bermain", "Aplikasi diminta menutup dengan cara biasa, jadi dokumen yang belum disimpan tetap ditanyakan.", open.ToList(), new HashSet<string>(k.CloseApps, StringComparer.OrdinalIgnoreCase))) if (d.ShowDialog(this) == DialogResult.OK) { k.CloseApps = d.Picked; Config.Save(); cl.Text = CloseText(); }
         }); cl.Text = CloseText();
-        Ui.Lbl(p, "Semua dikembalikan seperti semula saat Mode Game dimatikan atau RinganPC ditutup.", 28, y + 56, 316, 60, 9.5, false, Ui.Muted);
+        Ui.Lbl(p, "Semua dikembalikan seperti semula saat Mode Game dimatikan atau aplikasi ini ditutup.", 28, y + 56, 316, 60, 9.5, false, Ui.Muted);
         Ui.Lbl(p, "Daftar game", 378, 208, 200, 26, 11.5, true); gList = Ui.Scroll(p, 378, 240, 340, 300);
         Ui.Button(p, "Tambah game (.exe)", 378, 556, 180, () =>
         {
@@ -222,7 +265,7 @@ class Main_ : Form
     void Games()
     {
         foreach (Control c in gList.Controls.Cast<Control>().ToArray()) c.Dispose(); int y = 0;
-        if (Config.Cur.Games.Count == 0) Ui.Lbl(gList, "Belum ada game. Tambahkan file .exe game supaya Mode Game menyala sendiri saat game itu dibuka. RinganPC harus tetap berjalan (lihat Pengaturan).", 0, 0, 310, 90, 10, false, Ui.Muted);
+        if (Config.Cur.Games.Count == 0) Ui.Lbl(gList, "Belum ada game. Tambahkan file .exe game supaya Mode Game menyala sendiri saat game itu dibuka. Aplikasi ini harus tetap berjalan (lihat Pengaturan).", 0, 0, 310, 90, 10, false, Ui.Muted);
         foreach (var g in Config.Cur.Games.ToArray())
         {
             var gg = g; var c = Ui.CardAt(gList, 0, y, 314, 46); var l = Ui.Lbl(c, Path.GetFileNameWithoutExtension(g), 14, 12, 200, 24, 10, true); l.AutoEllipsis = true;
@@ -256,7 +299,7 @@ class Main_ : Form
             y += 82;
         }
         Ui.Button(p, "Terapkan yang disarankan", 28, 580, 220, () => { try { foreach (var t in tg.Keys.Where(x => x.Recommended)) t.Apply(); } catch (Exception x) { Ui.Info(this, x.Message); } refresh(); }, true, 42);
-        Ui.Button(p, "Kembalikan semua", 258, 580, 170, () => { try { int n = Tweaks.RestoreAll(); Ui.Info(this, n == 0 ? "Tidak ada setelan yang diubah oleh RinganPC." : n + " setelan dikembalikan ke nilai aslinya."); } catch (Exception x) { Ui.Info(this, x.Message); } refresh(); }, false, 42);
+        Ui.Button(p, "Kembalikan semua", 258, 580, 170, () => { try { int n = Tweaks.RestoreAll(); Ui.Info(this, n == 0 ? "Tidak ada setelan yang diubah oleh aplikasi ini." : n + " setelan dikembalikan ke nilai aslinya."); } catch (Exception x) { Ui.Info(this, x.Message); } refresh(); }, false, 42);
     }
 
     // ---------- Startup
@@ -287,12 +330,12 @@ class Main_ : Form
         var c = Ui.CardAt(p, 28, 74, 684, 132); Ui.Lbl(c, "Versi terpasang: " + AppInfo.Version, 20, 14, 400, 28, 13, true); uState = Ui.Lbl(c, "Belum diperiksa.", 20, 46, 640, 24, 10, false, Ui.Muted);
         uCheck = Ui.Button(c, "Periksa pembaruan", 20, 80, 180, () => Check(true), true); uInstall = Ui.Button(c, "Unduh dan pasang", 210, 80, 180, Install); uInstall.Visible = false; uBar = Ui.At(new ProgressBar { Visible = false }, 404, 88, 258, 20); c.Controls.Add(uBar);
         Ui.Lbl(p, "Catatan rilis", 28, 224, 300, 26, 11.5, true); Ui.Reader(p, AppInfo.NotesText(), 28, 258, 684, 300);
-        Ui.Button(p, "Lisensi MIT", 28, 580, 130, () => { using (var d = new NotesForm("Lisensi MIT", System.Text.RegularExpressions.Regex.Replace(AppInfo.License, @"(?<!\n)\n(?!\n)", " "))) d.ShowDialog(this); }, false, 42);
+        Ui.Button(p, "Lisensi MIT", 28, 580, 130, () => { using (var d = new NotesForm("Lisensi MIT", AppInfo.LicenseText)) d.ShowDialog(this); }, false, 42);
         Ui.Button(p, "Halaman GitHub", 168, 580, 160, () => Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"https://github.com/" + AppInfo.Repo + "\"")), false, 42);
     }
     void AutoUpdate()
     {
-        var c = Config.Cur; if (c.LastSeen != AppInfo.Version) { bool upd = c.LastSeen != ""; c.LastSeen = AppInfo.Version; Config.Save(); if (upd) { Go(5); uState.Text = "Berhasil diperbarui ke versi " + AppInfo.Version + "."; } }
+        var c = Config.Cur; if (c.LastSeen != AppInfo.Version) { bool upd = c.LastSeen != ""; c.LastSeen = AppInfo.Version; Config.Save(); if (upd) { Go(6); uState.Text = "Berhasil diperbarui ke versi " + AppInfo.Version + "."; } }
         var today = DateTime.Today.ToString("yyyy-MM-dd"); if (c.LastCheck == today) return; Check(false);
     }
     void Check(bool manual)
@@ -304,8 +347,8 @@ class Main_ : Form
             if (r == null) uState.Text = "Belum ada rilis di GitHub."; else if (found == null) { uState.ForeColor = Ui.Good; uState.Text = "Anda sudah memakai versi terbaru."; }
             else
             {
-                uState.ForeColor = Ui.Accent; uState.Text = "Versi " + r.Version + " tersedia (" + Sys.Size(r.Size) + ")."; nav[5].Text = "Pembaruan (1)";
-                if (!Visible) { if (Config.Cur.SkipVersion != r.Version) tray.ShowBalloonTip(4000, "RinganPC", "Versi " + r.Version + " tersedia di menu Pembaruan.", ToolTipIcon.Info); }
+                uState.ForeColor = Ui.Accent; uState.Text = "Versi " + r.Version + " tersedia (" + Sys.Size(r.Size) + ")."; nav[6].Text = "Pembaruan (1)";
+                if (!Visible) { if (Config.Cur.SkipVersion != r.Version) tray.ShowBalloonTip(4000, AppInfo.Name, "Versi " + r.Version + " tersedia di menu Pembaruan.", ToolTipIcon.Info); }
                 else if (manual || Config.Cur.SkipVersion != r.Version) using (var d = new NotesForm("Versi " + r.Version + " tersedia", r.Notes == "" ? "Tidak ada catatan untuk rilis ini." : r.Notes, "Unduh dan pasang", "Nanti saja")) if (d.ShowDialog(this) == DialogResult.OK) Install(); else { Config.Cur.SkipVersion = r.Version; Config.Save(); }
             }
         }, x => { updBusy = false; uCheck.Enabled = true; uState.ForeColor = manual ? Ui.Bad : Ui.Muted; uState.Text = x.Message; });
@@ -313,9 +356,9 @@ class Main_ : Form
     void Install()
     {
         if (found == null || updBusy) return; if (tuneBusy) { Ui.Info(this, "Tunggu perawatan selesai dulu."); return; }
-        updBusy = true; uCheck.Enabled = uInstall.Enabled = false; uBar.Visible = true; uBar.Value = 0; uState.ForeColor = Ui.Muted; uState.Text = "Mengunduh..."; Go(5); var r = found;
+        updBusy = true; uCheck.Enabled = uInstall.Enabled = false; uBar.Visible = true; uBar.Value = 0; uState.ForeColor = Ui.Muted; uState.Text = "Mengunduh..."; Go(6); var r = found;
         // Installer berjalan diam-diam, menunggu aplikasi ini tertutup, lalu membukanya lagi
-        Bg(() => Updater.Download(r, pc => Post(() => { uBar.Value = pc; uState.Text = "Mengunduh " + pc + "%"; })), f => { Process.Start(new ProcessStartInfo(f, "/S /BUKA") { UseShellExecute = false }); quit = true; Close(); },
+        Bg(() => Updater.Download(r, pc => Post(() => { uBar.Value = pc; uState.Text = "Mengunduh " + pc + "%"; })), f => { Process.Start(new ProcessStartInfo(f, "--pasang --buka --diam") { UseShellExecute = false }); quit = true; Close(); },
             x => { updBusy = false; uCheck.Enabled = uInstall.Enabled = true; uBar.Visible = false; uState.ForeColor = Ui.Bad; uState.Text = x.Message; });
     }
 

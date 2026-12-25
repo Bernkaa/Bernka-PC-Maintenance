@@ -18,12 +18,12 @@ jobs:
         run: |
           V=$(grep -oP 'Version = "\K[0-9.]+' Update.cs); echo "V=$V" >> "$GITHUB_ENV"
           [ "v$V" = "$TAG" ] || { echo "::error::Tag $TAG tidak sama dengan versi di Update.cs ($V). Hapus rilis ini dan buat ulang dengan tag v$V."; exit 1; }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete nsis binutils-mingw-w64-x86-64 gcc
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete binutils-mingw-w64-x86-64 gcc
       - run: ./build.sh
       - name: Lampirkan installer dan catatan
         run: |
-          gh release upload "$TAG" build/RinganPC-Setup.exe --clobber
+          gh release upload "$TAG" build/Bernka-PC-Maintenance-Setup.exe --clobber
           gh release view "$TAG" --json body -q .body | sed '/^SHA-256:/d' > notes.md
           if ! grep -q '[^[:space:]]' notes.md && [ -f "release-notes/$V.md" ]; then cp "release-notes/$V.md" notes.md; fi
-          { cat notes.md; echo; echo "SHA-256: $(sha256sum build/RinganPC-Setup.exe | cut -d' ' -f1)"; } > final.md
+          { cat notes.md; echo; echo "SHA-256: $(sha256sum build/Bernka-PC-Maintenance-Setup.exe | cut -d' ' -f1)"; } > final.md
           gh release edit "$TAG" --notes-file final.md
