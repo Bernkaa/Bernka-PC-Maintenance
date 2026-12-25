@@ -6,6 +6,8 @@ Pembersih RAM, tune up 1 klik, dan Mode Game untuk Windows 10 dan 11. Gratis, ta
 
 Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**. Installer belum ditandatangani secara digital. Hash SHA-256-nya ada di [halaman rilis](https://github.com/Bernkaa/RinganPC/releases).
 
+![Beranda RinganPC](docs/beranda.png)
+
 ## Fitur
 
 | Menu | Isi |
@@ -16,6 +18,8 @@ Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**
 | Setelan Windows | Game Mode, perekaman latar Xbox, penjadwalan GPU, akselerasi mouse, animasi, dan lainnya |
 | Startup | Pilih aplikasi yang ikut berjalan saat Windows dinyalakan |
 | Pembaruan | Cek sekali sehari dari GitHub Releases, pasang dengan satu klik |
+
+![Mode Game](docs/mode-game.png)
 
 ## Yang perlu diketahui
 
