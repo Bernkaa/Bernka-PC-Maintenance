@@ -1,5 +1,7 @@
 # Bernka - PC Maintenance
 
+*[English summary below](#english)*
+
 Pembersih RAM, tune up 1 klik, pemeriksaan kesehatan hard disk dan SSD, dan Mode Game untuk Windows 10 dan 11. Gratis, tanpa iklan, tanpa telemetri, berlisensi MIT.
 
 **[Unduh Bernka-PC-Maintenance-Setup.exe (versi terbaru)](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases/latest/download/Bernka-PC-Maintenance-Setup.exe)**
@@ -61,7 +63,21 @@ Alat build (tidak ikut dibagikan), di Ubuntu: `apt install mono-complete binutil
 
 ## Code signing policy
 
-File rilis belum bertanda tangan digital. Peran tim, privasi, status pendaftaran, dan cara memeriksa keaslian file ada di [PENANDATANGANAN.md](PENANDATANGANAN.md).
+File rilis belum bertanda tangan digital. Penandatanganan gratis lewat [SignPath.io](https://signpath.io/) dengan sertifikat [SignPath Foundation](https://signpath.org/) sedang disiapkan. Peran tim, privasi, status pendaftaran, dan cara memeriksa keaslian file ada di [PENANDATANGANAN.md](PENANDATANGANAN.md).
+
+## English
+
+**Bernka - PC Maintenance** is a free, MIT-licensed maintenance tool for Windows 10 and 11. The interface is in Indonesian.
+
+- **Memory:** shows used, cached and free RAM, and releases background memory and standby cache on request
+- **Maintenance:** one-click removal of temporary files, browser cache and crash reports, plus DNS flush and SSD TRIM
+- **Drive health:** reads SMART / NVMe health data directly from the drive (read-only) and reports only what the drive itself provides
+- **Game mode:** temporarily switches the power plan and pauses background services, then restores everything
+- **Windows settings and startup:** each change is opt-in, explained in the app, and reversible
+
+It needs administrator rights for these functions. It does not disable Windows Defender, Windows Update or the page file, contains no third-party code, no ads and no telemetry. Uninstall it from Windows Settings; the uninstaller offers to restore every setting the app changed.
+
+Code signing policy and privacy: see [PENANDATANGANAN.md](PENANDATANGANAN.md#english).
 
 ## Lisensi
 
