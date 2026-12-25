@@ -109,7 +109,7 @@ static class Smart
         if (bad.Count > 0) d.Status = Health.Bad; else if (watch.Count > 0) d.Status = Health.Watch;
         // Status "sehat" dari Windows saja tidak cukup untuk menyatakan baik tanpa data dari drive itu sendiri
         // SSD nyata pasti pernah dinyalakan. Log yang isinya nol semua berasal dari drive virtual atau kontroler yang tidak melapor.
-        else if (d.Nvme && d.Cycles == 0 && d.Hours == 0 && d.Written == 0) { d.Status = Health.Unknown; d.Reasons.Add("Drive ini hanya melaporkan angka nol, jadi kondisinya tidak bisa dinilai."); }
+        else if (d.Nvme && d.Cycles == 0 && d.Hours == 0 && d.Written == 0) { d.Status = Health.Unknown; d.UsedPercent = null; d.Reasons.Add("Drive ini hanya melaporkan angka nol, jadi kondisinya tidak bisa dinilai."); }
         else if (d.HasSmart) { d.Status = Health.Good; d.Reasons.Add("Tidak ada tanda kerusakan di data yang dilaporkan drive."); }
         else { d.Status = Health.Unknown; d.Reasons.Add(d.BusType == 7 ? "Kotak USB ini tidak meneruskan data SMART. Sambungkan drive langsung ke PC untuk memeriksanya." : d.BusType == 14 || d.BusType == 15 ? "Ini drive virtual, jadi tidak punya data kesehatan fisik." : "Drive atau drivernya tidak memberikan data SMART."); }
     }

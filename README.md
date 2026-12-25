@@ -1,12 +1,12 @@
-# RinganPC
+# Bernka - PC Maintenance
 
-Pembersih RAM, tune up 1 klik, dan Mode Game untuk Windows 10 dan 11. Gratis, tanpa iklan, tanpa telemetri, berlisensi MIT.
+Pembersih RAM, tune up 1 klik, pemeriksaan kesehatan hard disk dan SSD, dan Mode Game untuk Windows 10 dan 11. Gratis, tanpa iklan, tanpa telemetri, berlisensi MIT.
 
-**[Unduh RinganPC-Setup.exe (versi terbaru)](https://github.com/Bernkaa/RinganPC/releases/latest/download/RinganPC-Setup.exe)**
+**[Unduh Bernka-PC-Maintenance-Setup.exe (versi terbaru)](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases/latest/download/Bernka-PC-Maintenance-Setup.exe)**
 
-Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**. Installer belum ditandatangani secara digital. Hash SHA-256-nya ada di [halaman rilis](https://github.com/Bernkaa/RinganPC/releases).
+Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**. File ini belum ditandatangani secara digital. Hash SHA-256-nya ada di [halaman rilis](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases).
 
-![Beranda RinganPC](docs/beranda.png)
+![Beranda](docs/beranda.png)
 
 ## Fitur
 
@@ -14,31 +14,50 @@ Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**
 | --- | --- |
 | Beranda | Peta RAM (dipakai, cache, kosong), tombol **Bersihkan RAM**, pemakai RAM terbesar |
 | Perawatan | Tune up 1 klik: file sementara, cache browser, laporan error, DNS, TRIM SSD, RAM. Opsional: Recycle Bin, sisa Windows Update, cache shader, DISM + SFC |
+| Kesehatan Drive | Kondisi, sisa umur, suhu, jam pakai, sektor rusak, rincian SMART, dan uji baca |
 | Mode Game | Paket daya High performance, jeda layanan latar, tutup aplikasi pilihan, naikkan prioritas game. Bisa menyala sendiri saat game dibuka |
 | Setelan Windows | Game Mode, perekaman latar Xbox, penjadwalan GPU, akselerasi mouse, animasi, dan lainnya |
 | Startup | Pilih aplikasi yang ikut berjalan saat Windows dinyalakan |
 | Pembaruan | Cek sekali sehari dari GitHub Releases, pasang dengan satu klik |
 
-![Mode Game](docs/mode-game.png)
+![Kesehatan Drive](docs/kesehatan-drive.png)
+
+## Cara kesehatan drive dinilai
+
+Angkanya dibaca langsung dari drive dengan perintah yang hanya membaca, bukan perkiraan aplikasi:
+
+- **SSD NVMe:** log SMART / Health Information (02h).
+- **Hard disk dan SSD SATA:** atribut dan batas SMART, penilaian drive sendiri, dan Device Statistics (log 04h). Data dengan checksum salah tidak dinilai.
+- **Drive USB:** lewat SCSI/ATA Translation, bila kotak USB-nya meneruskan perintah itu.
+- **Penilaian Windows** ikut dibaca sebagai pembanding.
+
+| Status | Artinya |
+| --- | --- |
+| Baik | Tidak ada tanda kerusakan di data drive |
+| Perlu diawasi | Ada sektor yang dialihkan, menunggu, atau tidak terbaca; error data; suhu tinggi; atau sisa umur tulis SSD 10% ke bawah |
+| Berisiko rusak | Drive melaporkan dirinya gagal, melewati batas pabrik, blok cadangan habis, atau terkunci hanya-baca |
+| Tidak diketahui | Drive tidak memberi data yang bisa dipercaya. Aplikasi tidak menebak |
+
+Sisa umur SSD adalah hitungan pabrik berdasarkan jumlah penulisan, bukan ramalan kapan SSD akan mati. Untuk hard disk tidak ada persentase, karena drive tidak melaporkannya. Uji baca membaca 1.000 titik yang tersebar di drive, bukan seluruh isinya. Drive bisa rusak tanpa tanda apa pun, jadi tetap cadangkan data penting.
 
 ## Yang perlu diketahui
 
-- RinganPC meminta izin Administrator karena mengosongkan cache RAM, menjeda layanan, dan membersihkan folder sistem membutuhkannya.
-- Semua perubahan setelan bisa dikembalikan. Nilai aslinya dicatat sebelum diubah, dan uninstaller menawarkan untuk memulihkannya.
+- Aplikasi meminta izin Administrator karena membaca SMART, mengosongkan cache RAM, menjeda layanan, dan membersihkan folder sistem membutuhkannya.
+- Semua perubahan setelan bisa dikembalikan. Nilai aslinya dicatat sebelum diubah, dan saat aplikasi dihapus Anda ditawari untuk memulihkannya.
 - File yang dihapus oleh tune up tidak masuk Recycle Bin. Yang dihapus hanya file sementara, cache, dan laporan error.
 - Cache RAM bukan sampah. Windows memakainya supaya aplikasi terbuka lebih cepat, jadi bersihkan seperlunya, misalnya sebelum membuka game berat.
-- Peningkatan FPS bergantung pada PC. Manfaat terbesar terasa di PC dengan RAM pas-pasan atau banyak aplikasi latar. RinganPC tidak menggantikan kartu grafis yang lebih kencang.
-- RinganPC tidak mematikan Windows Defender, Windows Update, atau page file, dan tidak memakai "registry cleaner".
+- Peningkatan FPS bergantung pada PC, dan paling terasa di PC dengan RAM pas-pasan atau banyak aplikasi latar.
+- Aplikasi ini tidak mematikan Windows Defender, Windows Update, atau page file, dan tidak memakai "registry cleaner".
 
 ## Untuk pengembang
 
-C# (.NET Framework 4.8, sudah ada di Windows 10 dan 11), WinForms, tanpa pustaka tambahan.
+C# dengan .NET Framework 4.8 dan WinForms, keduanya bawaan Windows. **Tidak ada pustaka, kode, atau program pihak ketiga** di dalam file yang dibagikan. Satu file `.exe` menjadi aplikasi, installer, dan uninstaller.
 
-- `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Game.cs`: Mode Game. `Tweaks.cs`: setelan dan startup
-- `Update.cs`: nomor versi, catatan rilis, pembaruan. `Ui.cs`, `App.cs`: tampilan
-- `tests/SelfTest.cs`: uji otomatis di Windows Server 2022 dan 2025 lewat GitHub Actions
+- `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Game.cs`: Mode Game. `Tweaks.cs`: setelan dan startup
+- `Setup.cs`: pemasangan dan penghapusan. `Update.cs`: nomor versi, catatan rilis, pembaruan. `Ui.cs`, `App.cs`: tampilan
+- `tests/SelfTest.cs`: uji otomatis di Windows 11, Server 2022, dan Server 2025 lewat GitHub Actions. Hasil baca drive dibandingkan dengan smartctl, yang hanya dipakai di mesin uji
 
-Build di Ubuntu: `apt install mono-complete nsis binutils-mingw-w64-x86-64 gcc`, lalu `./build.sh`. Cara menerbitkan versi baru ada di [RELEASE.md](RELEASE.md).
+Alat build (tidak ikut dibagikan), di Ubuntu: `apt install mono-complete binutils-mingw-w64-x86-64 gcc`, lalu `./build.sh`. Cara menerbitkan versi baru ada di [RELEASE.md](RELEASE.md).
 
 ## Lisensi
 

@@ -62,7 +62,7 @@ jobs:
           if (-not (Test-Path $e)) { throw 'Tidak terpasang' }
           if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\$n.lnk")) { throw 'Pintasan tidak ada' }
           if (Test-Path $o) { throw 'RinganPC lama tidak dibersihkan' }
-          schtasks /query /tn $n | Out-Null; if ($LASTEXITCODE) { throw 'Mulai bersama Windows tidak dipindahkan' }
+          schtasks /query /tn 'Bernka PC Maintenance' | Out-Null; if ($LASTEXITCODE) { throw 'Mulai bersama Windows tidak dipindahkan' }
           $a = Start-Process $e -PassThru; Start-Sleep 8; if ($a.HasExited) { throw 'Aplikasi tertutup sendiri' }
           $c = Get-Content "$env:APPDATA\Bernka PC Maintenance\config.json" -Raw | ConvertFrom-Json; if ($c.AutoRamPercent -ne 70 -or $c.Games.Count -ne 1) { throw 'Pengaturan lama tidak terbawa' }
           # Pembaruan saat aplikasi terbuka: menutup dengan rapi, menimpa, lalu membuka lagi
@@ -71,7 +71,7 @@ jobs:
           $p = Start-Process $e '--hapus --diam' -Wait -PassThru; if ($p.ExitCode) { throw 'Penghapusan gagal' }; Start-Sleep 8
           if ((Jalan).Count) { throw 'Aplikasi masih berjalan setelah dihapus' }; if (Test-Path $d) { throw "Folder tersisa: $(Get-ChildItem $d -Recurse)" }
           if (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BernkaPCMaintenance') { throw 'Registry tersisa' }
-          cmd /c "schtasks /query /tn `"$n`" 2>nul" | Out-Null; if (-not $LASTEXITCODE) { throw 'Tugas terjadwal tersisa' }
+          cmd /c "schtasks /query /tn `"Bernka PC Maintenance`" 2>nul" | Out-Null; if (-not $LASTEXITCODE) { throw 'Tugas terjadwal tersisa' }
           Write-Host '::notice title=Installer::Pemasangan, pindahan dari RinganPC, pembaruan, dan penghapusan: LULUS'; exit 0
       - uses: actions/upload-artifact@v4
         if: always()

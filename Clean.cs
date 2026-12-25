@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.ServiceProcess;
+using System.Threading;
 
 class CleanTask
 {
@@ -114,7 +115,7 @@ static class Cleaner
         bin.Run = c => { long n = BinSize(); if (n == 0) return "Sudah kosong"; int h = SHEmptyRecycleBin(IntPtr.Zero, null, 7); if (h != 0) return "Tidak berhasil"; bin.Freed = n; return Sys.Size(n) + " dibersihkan"; };
         L.Add(bin);
         var wu = Files("wu", "Unduhan Windows Update", "Sisa unduhan pembaruan. Pembaruan yang belum terpasang akan diunduh ulang.", false, 0, () => new[] { Path.Combine(w, @"SoftwareDistribution\Download") });
-        var run1 = wu.Run; wu.Run = c => { var st = Services.Stop(new[] { "wuauserv", "bits" }); try { return run1(c); } finally { Services.Start(st); } };
+        var run1 = wu.Run; wu.Run = c => { var st = new List<string>(); try { Services.Stop(new[] { "wuauserv", "bits" }, st.Add); return run1(c); } finally { Services.Start(st); } };
         L.Add(wu);
         L.Add(Files("shader", "Cache shader DirectX", "Hanya perlu bila grafis game rusak atau sering crash. Setelahnya game akan tersendat sebentar saat membangun ulang shader.", false, 0, () => new[] { Path.Combine(l, "D3DSCache") }));
         L.Add(new CleanTask { Id = "sfc", Title = "Perbaiki file sistem Windows", Note = "Menjalankan DISM lalu SFC bawaan Windows. Biasanya 10 sampai 30 menit dan butuh internet.", Default = false,
@@ -137,7 +138,9 @@ static class Services
             {
                 if (s.Status != ServiceControllerStatus.Running || !s.CanStop || s.DependentServices.Any(d => d.Status == ServiceControllerStatus.Running)) continue;
                 if (before != null) before(n);
-                done.Add(n); s.Stop(); s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(20));
+                // Layanan yang baru mulai kadang menolak perintah pertama, jadi dicoba sekali lagi
+                try { s.Stop(); } catch (InvalidOperationException) { Thread.Sleep(2000); s.Refresh(); if (s.Status == ServiceControllerStatus.Running) s.Stop(); }
+                s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30)); done.Add(n);
             }
         }
         catch (Exception e) { Log.Write("Layanan " + n + " tidak bisa dihentikan: " + e.Message); }
