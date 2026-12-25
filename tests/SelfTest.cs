@@ -48,8 +48,9 @@ static class SelfTest
         });
         T("Mode Game: nyala lalu pulih", () =>
         {
-            foreach (var n in new[] { "WSearch", "SysMain" }) try { using (var s = new ServiceController(n)) if (s.Status == ServiceControllerStatus.Stopped) { s.Start(); s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20)); } } catch { }
-            var bal = new Guid("381b4222-f694-41f0-9685-ff5bb260df2e"); Sys.Run("powercfg.exe", "/setactive " + bal); var p0 = GameMode.Plan(); var s0 = Svc(); var r = GameMode.Start(); var p1 = GameMode.Plan(); var s1 = Svc(); Is(GameMode.Active, "tidak aktif");
+            foreach (var n in GameMode.ServiceList) Sys.Run("sc.exe", "config " + n + " start= demand");   // di mesin uji layanan ini dinonaktifkan
+            foreach (var n in GameMode.ServiceList) try { using (var s = new ServiceController(n)) if (s.Status == ServiceControllerStatus.Stopped) { s.Start(); s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20)); } } catch { }
+            var bal = new Guid("381b4222-f694-41f0-9685-ff5bb260df2e"); Sys.Run("powercfg.exe", "/setactive " + bal); var p0 = GameMode.Plan(); var s0 = Svc(); var r = GameMode.Start(); var p1 = GameMode.Plan(); var s1 = Svc(); Is(s0.Contains("Running"), "tidak ada layanan berjalan untuk diuji: " + s0); Is(!s1.Contains("Running"), "layanan tidak berhenti: " + s1); Is(p1 != p0, "paket daya tidak berubah"); Is(GameMode.Active, "tidak aktif");
             Is(File.ReadAllText(Path.Combine(Config.Dir, "config.json")).Contains("\"GameActive\":true"), "keadaan tidak tersimpan"); Is(GameMode.Stop(), "Stop melaporkan gagal"); Is(GameMode.Plan() == p0, "paket daya tidak pulih"); Is(Svc() == s0, "layanan tidak pulih: " + s0 + " / " + Svc());
             return r.Count + " langkah; daya " + p0.ToString().Substring(0, 8) + " > " + p1.ToString().Substring(0, 8) + " > pulih; " + s0 + " > " + s1 + " > pulih";
         });
@@ -76,8 +77,8 @@ static class SelfTest
             Application.EnableVisualStyles(); Ui.Init(Main_.W, Main_.H); Ui.K = 1; Config.Cur.LastCheck = DateTime.Today.ToString("yyyy-MM-dd"); Config.Cur.LastSeen = AppInfo.Version; Config.Cur.Games.Add(@"C:\Games\Contoh Game.exe");
             using (var ev = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var f = new Main_(false, ev))
             {
-                f.Show(); for (int i = 0; i < 7; i++) { f.Go(i); var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.ClientSize.Width, f.ClientSize.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
-                Config.Cur.Tray = false; f.Close();
+                f.Show(); for (int i = 0; i < 7; i++) { f.Go(i); var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
+                Is(f.Controls.OfType<Panel>().SelectMany(x => x.Controls.OfType<Toggle>()).All(x => x.Enabled), "ada tombol geser yang macet nonaktif"); Config.Cur.Tray = false; f.Close();
             }
             return "7 halaman";
         });

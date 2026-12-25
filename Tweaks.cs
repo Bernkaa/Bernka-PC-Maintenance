@@ -62,7 +62,7 @@ static class Tweaks
         {
             new Tweak { Id = "gamemode", Title = "Game Mode Windows", Recommended = true, Note = "Windows mendahulukan game dan menahan pembaruan driver saat bermain.",
                 Vals = new[] { U(@"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1, null) } },
-            new Tweak { Id = "dvr", Title = "Matikan perekaman latar Xbox", Recommended = true, Note = "Perekaman Game Bar di latar memakai GPU terus-menerus. Matikan setelan ini bila Anda merekam dengan Win+Alt+R.",
+            new Tweak { Id = "dvr", Title = "Matikan perekaman latar Xbox", Recommended = true, Note = "Perekaman Game Bar di latar memakai GPU terus-menerus. Jangan nyalakan bila Anda merekam dengan Win+Alt+R.",
                 Vals = new[] { U(@"System\GameConfigStore", "GameDVR_Enabled", 0, 1), U(@"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0, 1) } },
             new Tweak { Id = "hags", Title = "Penjadwalan GPU oleh perangkat keras", Note = "Diperlukan DLSS Frame Generation dan bisa menurunkan latensi. Hasilnya berbeda per GPU. Perlu restart.",
                 Vals = new[] { M(gd, "HwSchMode", 2, 1) }, Supported = () => M(gd, "HwSchMode", null, null).Get() != null },

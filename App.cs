@@ -54,6 +54,7 @@ class Main_ : Form
     {
         hidden = startHidden; Text = "RinganPC"; BackColor = Ui.Bg; ForeColor = Ui.Text; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(W), Ui.S(H)); Font = Ui.F(10); Ui.DarkTitle(this);
         try { Icon = Icon.ExtractAssociatedIcon(Sys.Exe); } catch { }
+        var h = Handle;   // hasil pekerjaan latar hanya bisa diterima setelah handle ada
         var side = Ui.At(new Panel { BackColor = Ui.Side }, 0, 0, 200, H);
         Ui.Lbl(side, "RinganPC", 20, 22, 170, 34, 16, true);
         var names = new[] { "Beranda", "Perawatan", "Mode Game", "Setelan Windows", "Startup", "Pembaruan", "Pengaturan" };
@@ -70,7 +71,7 @@ class Main_ : Form
         var menu = new ContextMenuStrip(); menu.Items.Add("Buka RinganPC", null, (s, e) => ShowMe()); menu.Items.Add("Bersihkan RAM", null, (s, e) => CleanRam(true)); menu.Items.Add("Mode Game nyala/mati", null, (s, e) => ToggleGame()); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("Keluar", null, (s, e) => { quit = true; Close(); });
         tray = new NotifyIcon { Icon = Icon, Text = "RinganPC", ContextMenuStrip = menu, Visible = true }; tray.DoubleClick += (s, e) => ShowMe();
         var th = new Thread(() => { while (show.WaitOne()) Post(ShowMe); }) { IsBackground = true }; th.Start();
-        tick.Tick += (s, e) => Tick(); var h = Handle; tick.Start(); Tick();
+        tick.Tick += (s, e) => Tick(); GC.KeepAlive(h); tick.Start(); Tick();
         // Mode Game tersisa dari sesi yang mati mendadak
         if (GameMode.Active) Bg(() => GameMode.Stop(), ok => { GameUi(); tray.ShowBalloonTip(4000, "RinganPC", "Mode Game dari sesi sebelumnya sudah dimatikan dan dikembalikan.", ToolTipIcon.Info); });
         GameUi(); AutoUpdate();

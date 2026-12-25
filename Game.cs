@@ -72,7 +72,7 @@ static class GameMode
         {
             var ps = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(g)); bool any = ps.Length > 0;
             foreach (var p in ps) using (p)
-                if (boost) try { if (p.PriorityClass == ProcessPriorityClass.Normal) p.PriorityClass = ProcessPriorityClass.AboveNormal; } catch { } // game dengan anti-cheat menolak: biarkan
+                if (boost) try { if (p.PriorityClass == ProcessPriorityClass.Normal || p.PriorityClass == ProcessPriorityClass.BelowNormal) p.PriorityClass = ProcessPriorityClass.AboveNormal; } catch { } // game dengan anti-cheat menolak: biarkan
             if (any) return Path.GetFileNameWithoutExtension(g);
         }
         return null;
