@@ -63,7 +63,7 @@ Alat build (tidak ikut dibagikan), di Ubuntu: `apt install mono-complete binutil
 
 ## Code signing policy
 
-File rilis belum bertanda tangan digital. Penandatanganan gratis lewat [SignPath.io](https://signpath.io/) dengan sertifikat [SignPath Foundation](https://signpath.org/) sedang disiapkan. Peran tim, privasi, status pendaftaran, dan cara memeriksa keaslian file ada di [PENANDATANGANAN.md](PENANDATANGANAN.md).
+File rilis belum bertanda tangan digital. Penandatanganan gratis lewat [SignPath.io](https://signpath.io/) dengan sertifikat [SignPath Foundation](https://signpath.org/) sudah diajukan pada 26 Desember 2026 dan menunggu persetujuan. Peran tim, privasi, status pendaftaran, dan cara memeriksa keaslian file ada di [PENANDATANGANAN.md](PENANDATANGANAN.md).
 
 ## English
 

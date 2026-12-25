@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Status:** file rilis belum bertanda tangan Authenticode. Pendaftaran ke program open source [SignPath Foundation](https://signpath.org/) sedang disiapkan. Halaman ini diperbarui bila sudah disetujui. *[English below](#english)*
+**Status:** file rilis belum bertanda tangan Authenticode. Pendaftaran ke program open source [SignPath Foundation](https://signpath.org/) sudah dikirim pada 26 Desember 2026 dan menunggu persetujuan. Halaman ini diperbarui bila sudah disetujui. *[English below](#english)*
 
 - **Yang ditandatangani:** hanya `Bernka-PC-Maintenance-Setup.exe` yang dibangun GitHub Actions dari kode di repo ini.
 - **Penulis dan peninjau:** [Bernkaa](https://github.com/Bernkaa)
@@ -18,7 +18,7 @@ Mulai versi 1.1.1, setiap rilis punya bukti kriptografis dari GitHub bahwa file 
 
 ## Mengaktifkan penandatanganan (untuk pemilik repo)
 
-1. Aktifkan verifikasi dua langkah di GitHub, lalu daftar di <https://signpath.org/>.
+1. Tunggu email persetujuan dari SignPath, lalu aktifkan juga verifikasi dua langkah di akun SignPath.
 2. Setelah disetujui, buka **Settings > Secrets and variables > Actions** di repo ini dan isi dari akun SignPath:
    - Secret `SIGNPATH_API_TOKEN`
    - Variable `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`
@@ -26,7 +26,7 @@ Mulai versi 1.1.1, setiap rilis punya bukti kriptografis dari GitHub bahwa file 
 
 ## English
 
-**Status:** releases are not Authenticode-signed yet. An application to the SignPath Foundation is in preparation. Once approved: free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+**Status:** releases are not Authenticode-signed yet. An application to the SignPath Foundation was submitted on 26 December 2026 and is pending. Once approved: free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
 - **Signed artifact:** only `Bernka-PC-Maintenance-Setup.exe`, built by GitHub Actions from this repository
 - **Committers and reviewers:** [Bernkaa](https://github.com/Bernkaa)
