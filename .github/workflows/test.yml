@@ -51,7 +51,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'; trap { Write-Host "::error title=Installer::$_"; exit 1 }
+          $ErrorActionPreference = 'Stop'; trap { $l = (Get-Content "$env:APPDATA\Bernka PC Maintenance\catatan.log" -Raw -ErrorAction SilentlyContinue) -replace "`r?`n",'%0A'; Write-Host "::error title=Installer::$_%0A$l"; exit 1 }
           $n = 'Bernka - PC Maintenance'; $d = "$env:ProgramFiles\$n"; $e = "$d\BernkaPC.exe"; $setup = '.\Bernka-PC-Maintenance-Setup.exe'
           function Jalan { @(Get-Process BernkaPC -ErrorAction SilentlyContinue) }
           # Tiruan pemasangan RinganPC 1.0.0
