@@ -1,0 +1,105 @@
+// Copyright (c) 2026 Alvian William Yudhistira
+// SPDX-License-Identifier: MIT
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using Dict = System.Collections.Generic.Dictionary<string, object>;
+
+// Satu-satunya tempat nomor versi. build.sh dan workflow rilis membacanya dari sini.
+static class AppInfo
+{
+    public const string Version = "1.0.0";
+    public const string Repo = "Bernkaa/RinganPC";
+    public const string License = "MIT License\n\nCopyright (c) 2026 Alvian William Yudhistira\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n";
+    public static readonly string[][] Notes =
+    {
+        new[] { "1.0.0", "26 Desember 2026",
+            "Pembersih RAM manual dan otomatis.",
+            "Tune up 1 klik: file sementara, cache browser, laporan error, DNS, TRIM SSD, dan RAM.",
+            "Mode Game yang aktif sendiri saat game terdaftar dibuka, lalu mengembalikan semuanya setelah selesai.",
+            "Setelan Windows untuk bermain, masing-masing bisa dikembalikan ke nilai asli.",
+            "Pengatur aplikasi yang ikut berjalan saat Windows dinyalakan.",
+            "Pembaruan langsung dari GitHub dengan pemeriksaan SHA-256." },
+    };
+    public static string NotesText()
+    {
+        var sb = new StringBuilder();
+        foreach (var n in Notes) { sb.AppendLine("Versi " + n[0] + "  (" + n[1] + ")"); for (int i = 2; i < n.Length; i++) sb.AppendLine("  •  " + n[i]); sb.AppendLine(); }
+        return sb.ToString().TrimEnd();
+    }
+    public static Version Parse(string v)
+    {
+        var m = Regex.Match(v ?? "", @"(\d{1,6})\.(\d{1,6})(?:\.(\d{1,6}))?");
+        return m.Success ? new Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0) : new Version(0, 0, 0);
+    }
+}
+
+class Release { public string Version, Notes, Url, Sha256; public long Size; }
+
+static class Updater
+{
+    static Updater() { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; }
+    static HttpWebRequest Req(string url)
+    {
+        var r = (HttpWebRequest)WebRequest.Create(url);
+        r.UserAgent = "RinganPC/" + AppInfo.Version; r.Accept = "application/vnd.github+json"; r.Timeout = r.ReadWriteTimeout = 30000; return r;
+    }
+    // null = repo belum punya rilis
+    public static Release Latest(string repo = AppInfo.Repo)
+    {
+        string text;
+        try { using (var resp = Req("https://api.github.com/repos/" + repo + "/releases/latest").GetResponse()) using (var sr = new StreamReader(resp.GetResponseStream())) text = sr.ReadToEnd(); }
+        catch (WebException e)
+        {
+            var h = e.Response as HttpWebResponse; int code = h == null ? 0 : (int)h.StatusCode;
+            if (code == 404) return null;
+            throw new Exception(code == 403 || code == 429 ? "GitHub sedang membatasi permintaan. Coba lagi dalam satu jam." : "Tidak bisa menghubungi GitHub. Periksa koneksi internet.");
+        }
+        return Read(text);
+    }
+    public static Release Read(string json)
+    {
+        var d = new JavaScriptSerializer { MaxJsonLength = 8 << 20 }.DeserializeObject(json) as Dict; if (d == null) throw new Exception("Jawaban GitHub tidak terbaca.");
+        var rel = new Release { Version = AppInfo.Parse(S(d, "tag_name")).ToString(3), Notes = Plain(S(d, "body")) };
+        var assets = d.ContainsKey("assets") && d["assets"] is IEnumerable ? ((IEnumerable)d["assets"]).OfType<Dict>() : new Dict[0];
+        var a = assets.FirstOrDefault(x => Regex.IsMatch(S(x, "name"), @"^RinganPC-Setup.*\.exe$", RegexOptions.IgnoreCase));
+        if (a != null)
+        {
+            rel.Url = S(a, "browser_download_url"); rel.Size = a.ContainsKey("size") ? Convert.ToInt64(a["size"]) : 0;
+            var m = Regex.Match(S(a, "digest"), "^sha256:([0-9a-fA-F]{64})$"); if (m.Success) rel.Sha256 = m.Groups[1].Value.ToLowerInvariant();
+        }
+        return rel;
+    }
+    static string S(Dict d, string k) { return d.ContainsKey(k) && d[k] != null ? Convert.ToString(d[k]) : ""; }
+    // Rilis yang installer-nya belum dilampirkan dianggap belum siap
+    public static bool Newer(Release r) { return r != null && !string.IsNullOrEmpty(r.Url) && AppInfo.Parse(r.Version) > AppInfo.Parse(AppInfo.Version); }
+
+    public static string Download(Release r, Action<int> progress)
+    {
+        if (!Regex.IsMatch(r.Url ?? "", "^https://github\\.com/" + Regex.Escape(AppInfo.Repo) + "/releases/download/", RegexOptions.IgnoreCase)) throw new Exception("Alamat unduhan tidak berasal dari repo resmi, jadi dibatalkan.");
+        if (r.Sha256 == null) throw new Exception("GitHub tidak memberikan hash SHA-256 untuk rilis ini, jadi keasliannya tidak bisa diperiksa.");
+        var file = Path.Combine(Sys.SafeDir(), "RinganPC-Setup.exe");
+        using (var resp = Req(r.Url).GetResponse()) using (var src = resp.GetResponseStream()) using (var dst = File.Create(file))
+        {
+            long total = resp.ContentLength > 0 ? resp.ContentLength : r.Size, done = 0; var buf = new byte[81920]; int n, last = -1;
+            while ((n = src.Read(buf, 0, buf.Length)) > 0) { dst.Write(buf, 0, n); done += n; int p = total > 0 ? (int)Math.Min(100, done * 100 / total) : 0; if (p != last) { last = p; progress(p); } }
+        }
+        if (Hash(file) != r.Sha256) { File.Delete(file); throw new Exception("File pembaruan tidak cocok dengan hash resmi, jadi dibatalkan dan dihapus."); }
+        return file;
+    }
+    public static string Hash(string file) { using (var s = File.OpenRead(file)) using (var h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant(); }
+    // Catatan rilis GitHub ditulis dalam Markdown; tampilkan sebagai teks biasa
+    public static string Plain(string md)
+    {
+        md = Regex.Replace(md.Replace("\r", ""), @"(?m)^#{1,6}\s*", ""); md = Regex.Replace(md, @"(?m)^\s*[-*]\s+", "  •  ");
+        md = Regex.Replace(md, @"\*\*(.+?)\*\*|`(.+?)`", m => m.Groups[1].Value + m.Groups[2].Value);
+        return Regex.Replace(md, @"(?m)^SHA-?256\s*:.*$\n?", "").Trim();
+    }
+}

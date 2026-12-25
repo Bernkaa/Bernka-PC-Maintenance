@@ -1,0 +1,238 @@
+// Copyright (c) 2026 Alvian William Yudhistira
+// SPDX-License-Identifier: MIT
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+// Pengaturan dan catatan perubahan, disimpan di %APPDATA%\RinganPC\config.json.
+// File ini bisa ditulis tanpa hak admin, jadi isinya hanya kunci dan nilai:
+// path registry, nama layanan, dan alamat pembaruan selalu berasal dari kode.
+class Config
+{
+    public bool AutoRam = false; public int AutoRamPercent = 85;
+    public bool Tray = false, AutoGame = true;
+    public bool GamePower = true, GameServices = true, GameRam = true, GamePriority = true;
+    public List<string> Games = new List<string>(), CloseApps = new List<string>();
+    public Dictionary<string, bool> Clean = new Dictionary<string, bool>();
+    public Dictionary<string, List<string>> Backup = new Dictionary<string, List<string>>();
+    public string LastTune = ""; public long LastFreed = 0, TotalFreed = 0;
+    public string LastCheck = "", LastSeen = "", SkipVersion = "";
+    // Keadaan sebelum Mode Game aktif. Tetap tersimpan bila aplikasi mati mendadak, lalu dipulihkan saat dibuka lagi.
+    public bool GameActive = false; public string OldPlan = ""; public List<string> StoppedServices = new List<string>();
+
+    static readonly object gate = new object();
+    public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RinganPC");
+    static string FilePath { get { return Path.Combine(Dir, "config.json"); } }
+    static Config cur;
+    public static Config Cur
+    {
+        get
+        {
+            lock (gate)
+            {
+                if (cur != null) return cur;
+                try { cur = new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(FilePath)); } catch { }
+                if (cur == null) cur = new Config();
+                cur.Games = cur.Games ?? new List<string>(); cur.CloseApps = cur.CloseApps ?? new List<string>();
+                cur.Clean = cur.Clean ?? new Dictionary<string, bool>(); cur.Backup = cur.Backup ?? new Dictionary<string, List<string>>();
+                cur.StoppedServices = cur.StoppedServices ?? new List<string>();
+                cur.AutoRamPercent = Math.Max(50, Math.Min(95, cur.AutoRamPercent));
+                return cur;
+            }
+        }
+    }
+    public static void Save()
+    {
+        lock (gate)
+        {
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                var tmp = FilePath + ".tmp"; File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(cur));
+                if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null); else File.Move(tmp, FilePath);
+            }
+            catch (Exception e) { Log.Write("Gagal menyimpan pengaturan: " + e.Message); }
+        }
+    }
+}
+
+static class Log
+{
+    static readonly object gate = new object();
+    public static string FilePath { get { return Path.Combine(Config.Dir, "ringanpc.log"); } }
+    public static void Write(string s)
+    {
+        lock (gate) try
+        {
+            Directory.CreateDirectory(Config.Dir);
+            if (File.Exists(FilePath) && new FileInfo(FilePath).Length > 512 * 1024) File.Delete(FilePath);
+            File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + s + "\r\n");
+        }
+        catch { }
+    }
+}
+
+static class Sys
+{
+    [DllImport("advapi32", SetLastError = true)] static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);
+    [DllImport("advapi32", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool LookupPrivilegeValue(string s, string n, out long luid);
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] struct TP { public int Count; public long Luid; public int Attr; }
+    [DllImport("advapi32", SetLastError = true)] static extern bool AdjustTokenPrivileges(IntPtr t, bool d, ref TP n, int l, IntPtr p, IntPtr r);
+    [DllImport("kernel32")] static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("wtsapi32", CharSet = CharSet.Unicode)] static extern bool WTSQuerySessionInformation(IntPtr s, int id, int cls, out IntPtr buf, out int n);
+    [DllImport("wtsapi32")] static extern void WTSFreeMemory(IntPtr p);
+
+    public static bool Privilege(string name)
+    {
+        IntPtr t; if (!OpenProcessToken(GetCurrentProcess(), 0x28, out t)) return false;
+        try
+        {
+            var tp = new TP { Count = 1, Attr = 2 }; if (!LookupPrivilegeValue(null, name, out tp.Luid)) return false;
+            return AdjustTokenPrivileges(t, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero) && Marshal.GetLastWin32Error() == 0;
+        }
+        finally { CloseHandle(t); }
+    }
+    public static bool IsAdmin { get { try { return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); } catch { return false; } } }
+    // Bila UAC diisi akun admin lain, HKCU dan folder Temp yang terbuka adalah milik akun admin itu, bukan pengguna yang login
+    public static string OtherLoginUser()
+    {
+        try
+        {
+            IntPtr b; int n; if (!WTSQuerySessionInformation(IntPtr.Zero, -1, 5, out b, out n)) return null;
+            var u = Marshal.PtrToStringUni(b); WTSFreeMemory(b);
+            return string.IsNullOrEmpty(u) || u.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase) ? null : u;
+        }
+        catch { return null; }
+    }
+    public static string WinDir { get { return Environment.GetFolderPath(Environment.SpecialFolder.Windows); } }
+    public static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
+    public static string Exe { get { return System.Reflection.Assembly.GetExecutingAssembly().Location; } }
+    // Folder di samping .exe (Program Files) hanya bisa ditulis admin, jadi aman untuk file yang nanti dijalankan sebagai admin
+    public static string SafeDir()
+    {
+        var d = Path.Combine(Path.GetDirectoryName(Exe), "data"); Directory.CreateDirectory(d); return d;
+    }
+    public static int Run(string exe, string args, int timeoutMs = 60000)
+    {
+        string o; return Run(exe, args, timeoutMs, out o);
+    }
+    public static int Run(string exe, string args, int timeoutMs, out string output)
+    {
+        var sb = new StringBuilder();
+        var full = Path.Combine(Environment.SystemDirectory, exe);
+        using (var p = new Process())
+        {
+            p.StartInfo = new ProcessStartInfo(full, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
+            p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
+            p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
+            if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } output = ""; throw new TimeoutException(exe + " terlalu lama, dihentikan."); }
+            p.WaitForExit(); lock (sb) output = sb.ToString(); return p.ExitCode;
+        }
+    }
+    static readonly System.Globalization.CultureInfo Id = new System.Globalization.CultureInfo("id-ID");
+    public static string Size(long b)
+    {
+        double v = Math.Abs((double)b); string s = b < 0 ? "-" : "";
+        if (v >= 1L << 30) return s + (v / (1L << 30)).ToString("0.0", Id) + " GB";
+        if (v >= 1 << 20) return s + (v / (1 << 20)).ToString("0", Id) + " MB";
+        return s + (v / 1024).ToString("0", Id) + " KB";
+    }
+}
+
+class MemInfo { public long Total, Used, Standby, Free; public int Percent; }
+
+static class Ram
+{
+    [StructLayout(LayoutKind.Sequential)] class MSX { public int len = 64; public int load; public ulong total, avail, tp, ap, tv, av, ex; }
+    [DllImport("kernel32", SetLastError = true)] static extern bool GlobalMemoryStatusEx([In, Out] MSX m);
+    [DllImport("ntdll")] static extern int NtSetSystemInformation(int cls, ref int cmd, int len);
+    [DllImport("ntdll")] static extern int NtQuerySystemInformation(int cls, IntPtr buf, int len, out int ret);
+    [DllImport("psapi")] static extern bool EmptyWorkingSet(IntPtr h);
+    [DllImport("kernel32")] static extern IntPtr OpenProcess(int a, bool i, int pid);
+    [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern int GetWindowThreadProcessId(IntPtr w, out int pid);
+    [DllImport("kernel32")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+
+    const int ListInfo = 80, FlushModified = 3, PurgeStandby = 4;
+    static bool priv;
+    static void Priv() { if (priv) return; Sys.Privilege("SeProfileSingleProcessPrivilege"); Sys.Privilege("SeDebugPrivilege"); priv = true; }
+
+    public static MemInfo Read()
+    {
+        Priv();
+        var m = new MSX(); GlobalMemoryStatusEx(m);
+        var r = new MemInfo { Total = (long)m.total, Used = (long)(m.total - m.avail), Free = (long)m.avail };
+        r.Percent = r.Total > 0 ? (int)(r.Used * 100 / r.Total) : 0;
+        // SYSTEM_MEMORY_LIST_INFORMATION: 5 penghitung, lalu halaman standby untuk 8 prioritas, lalu 8 + 1 penghitung lain
+        int sz = IntPtr.Size, len = 22 * sz, got; var b = Marshal.AllocHGlobal(len);
+        try
+        {
+            if (NtQuerySystemInformation(ListInfo, b, len, out got) == 0)
+            {
+                long pages = 0; for (int i = 5; i < 13; i++) pages += Marshal.ReadIntPtr(b, i * sz).ToInt64();
+                r.Standby = Math.Min(pages * Environment.SystemPageSize, r.Free); r.Free -= r.Standby;
+            }
+        }
+        catch { }
+        finally { Marshal.FreeHGlobal(b); }
+        return r;
+    }
+
+    public class Result { public long UsedBefore, UsedAfter, CacheBefore, CacheAfter; public bool CacheOk;
+        public string Text { get {
+            long u = UsedBefore - UsedAfter, c = CacheBefore - CacheAfter;
+            var s = u > 1 << 20 ? Sys.Size(u) + " RAM dilepas dari aplikasi latar" : "Tidak ada RAM aplikasi yang perlu dilepas";
+            if (!CacheOk) return s + ". Cache tidak bisa dikosongkan di PC ini.";
+            return s + (c > 1 << 20 ? ", " + Sys.Size(c) + " cache dikosongkan." : "."); } } }
+
+    // trim: minta aplikasi latar mengembalikan memori yang tidak sedang dipakai. Jendela aktif dan game dilewati supaya tidak tersendat.
+    public static Result Clean(bool trim)
+    {
+        Priv(); var a = Read(); var r = new Result { UsedBefore = a.Used, CacheBefore = a.Standby };
+        if (trim)
+        {
+            int fg; GetWindowThreadProcessId(GetForegroundWindow(), out fg);
+            var games = new HashSet<string>(Config.Cur.Games.Select(Path.GetFileNameWithoutExtension), StringComparer.OrdinalIgnoreCase);
+            foreach (var p in Process.GetProcesses()) using (p)
+            {
+                try
+                {
+                    if (p.Id <= 4 || p.Id == fg || games.Contains(p.ProcessName)) continue;
+                    var h = OpenProcess(0x0500, false, p.Id); if (h == IntPtr.Zero) continue;
+                    EmptyWorkingSet(h); CloseHandle(h);
+                }
+                catch { }
+            }
+            int f = FlushModified; try { NtSetSystemInformation(ListInfo, ref f, 4); } catch { }
+        }
+        int c = PurgeStandby; try { r.CacheOk = NtSetSystemInformation(ListInfo, ref c, 4) == 0; } catch { }
+        Thread.Sleep(700); var z = Read(); r.UsedAfter = z.Used; r.CacheAfter = z.Standby;
+        Log.Write("RAM: " + r.Text); return r;
+    }
+
+    static long pi, pt;
+    public static int Cpu()
+    {
+        long i, k, u; if (!GetSystemTimes(out i, out k, out u)) return 0;
+        long di = i - pi, dt = k + u - pt; pi = i; pt = k + u;
+        return dt <= 0 ? 0 : (int)Math.Max(0, Math.Min(100, 100 - di * 100 / dt));
+    }
+    // Gabungkan proses bernama sama (misalnya semua proses chrome.exe)
+    public static List<KeyValuePair<string, long>> Top(int n)
+    {
+        var d = new Dictionary<string, long>();
+        foreach (var p in Process.GetProcesses()) using (p) try
+        { if (p.Id <= 4 || p.ProcessName == "Memory Compression") continue; long v; d.TryGetValue(p.ProcessName, out v); d[p.ProcessName] = v + p.WorkingSet64; } catch { }
+        return d.OrderByDescending(x => x.Value).Take(n).ToList();
+    }
+}

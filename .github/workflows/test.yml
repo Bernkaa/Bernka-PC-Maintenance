@@ -1,0 +1,58 @@
+# Membangun versi uji lalu menjalankannya di Windows asli sebagai admin
+name: Uji di Windows
+on:
+  push:
+    branches: [main, uji]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete nsis binutils-mingw-w64-x86-64 gcc
+      - run: |
+          ./build.sh TEST && mkdir out && mv build/RinganPC.exe out/RinganPC-uji.exe
+          ./build.sh && cp build/RinganPC-Setup.exe out/
+      - uses: actions/upload-artifact@v4
+        with: { name: uji, path: out }
+  windows:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2022, windows-2025] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: uji }
+      - name: Uji fungsi
+        shell: pwsh
+        run: |
+          $p = Start-Process .\RinganPC-uji.exe -ArgumentList '--selftest',"$pwd\hasil" -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); Write-Host 'Macet' }
+          Get-Content hasil\hasil.txt -Encoding utf8
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: Uji installer, pembaruan diam-diam, dan uninstall
+        if: always()
+        shell: pwsh
+        run: |
+          $d = "$env:ProgramFiles\RinganPC"
+          Start-Process .\RinganPC-Setup.exe '/S' -Wait
+          if (-not (Test-Path "$d\RinganPC.exe")) { throw 'Tidak terpasang' }
+          $a = Start-Process "$d\RinganPC.exe" -PassThru; Start-Sleep 6
+          if ($a.HasExited) { throw 'Aplikasi tertutup sendiri' }
+          # Pembaruan saat aplikasi terbuka: installer harus menunggu, menimpa, lalu membuka lagi
+          $s = Start-Process .\RinganPC-Setup.exe '/S /BUKA' -PassThru; Start-Sleep 4
+          if ($s.HasExited) { throw 'Installer tidak menunggu aplikasi tertutup' }
+          Stop-Process $a.Id -Force; $s.WaitForExit(60000) | Out-Null; Start-Sleep 5
+          $b = Get-Process RinganPC -ErrorAction SilentlyContinue
+          if (-not $b) { throw 'Aplikasi tidak dibuka lagi setelah pembaruan' }
+          $b | Stop-Process -Force; Start-Sleep 1
+          Start-Process "$d\Uninstall.exe" "/S _?=$d" -Wait
+          if (Test-Path "$d\RinganPC.exe") { throw 'Uninstall tidak bersih' }
+          Write-Host 'Installer, pembaruan, dan uninstall: LULUS'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "hasil-${{ matrix.os }}", path: hasil }
