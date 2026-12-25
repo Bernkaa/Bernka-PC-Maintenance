@@ -51,7 +51,7 @@ static class Setup
         {
             var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "RinganPC"); if (!File.Exists(Path.Combine(d, "RinganPC.exe"))) return;
             foreach (var p in Process.GetProcessesByName("RinganPC")) using (p) try { p.Kill(); p.WaitForExit(5000); } catch { }
-            foreach (var f in new[] { "RinganPC.exe", "LICENSE.txt", "Uninstall.exe", @"data\RinganPC-Setup.exe" }) File.Delete(Path.Combine(d, f)); foreach (var x in new[] { Path.Combine(d, "data"), d }) if (Directory.Exists(x) && !Directory.EnumerateFileSystemEntries(x).Any()) Directory.Delete(x);
+            foreach (var f in new[] { "RinganPC.exe", "LICENSE.txt", "Uninstall.exe", @"data\RinganPC-Setup.exe" }) if (File.Exists(Path.Combine(d, f))) File.Delete(Path.Combine(d, f)); foreach (var x in new[] { Path.Combine(d, "data"), d }) if (Directory.Exists(x) && !Directory.EnumerateFileSystemEntries(x).Any()) Directory.Delete(x);
             foreach (var f in new[] { Environment.SpecialFolder.CommonPrograms, Environment.SpecialFolder.CommonDesktopDirectory }) File.Delete(Path.Combine(Environment.GetFolderPath(f), "RinganPC.lnk"));
             using (var r = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) r.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\RinganPC", false);
             if (Sys.Run("schtasks.exe", "/query /tn RinganPC") == 0) { Sys.Run("schtasks.exe", "/delete /f /tn RinganPC"); Startup.SelfSet(true, Target); }
