@@ -336,7 +336,7 @@ class Main_ : Form
     void AutoUpdate()
     {
         var c = Config.Cur; if (c.LastSeen != AppInfo.Version) { bool upd = c.LastSeen != ""; c.LastSeen = AppInfo.Version; Config.Save(); if (upd) { Go(6); uState.Text = "Berhasil diperbarui ke versi " + AppInfo.Version + "."; } }
-        var today = DateTime.Today.ToString("yyyy-MM-dd"); if (c.LastCheck == today) return; Check(false);
+        var today = DateTime.Today.ToString("yyyy-MM-dd"); if (!c.AutoUpdate || c.LastCheck == today) return; Check(false);
     }
     void Check(bool manual)
     {
@@ -371,6 +371,7 @@ class Main_ : Form
         var num = Ui.At(new NumericUpDown { Minimum = 50, Maximum = 95, Increment = 5, Value = k.AutoRamPercent, BackColor = Ui.Card, ForeColor = Ui.Text, BorderStyle = BorderStyle.FixedSingle, Font = Ui.F(10), AccessibleName = "Batas persen RAM" }, 268, y, 64, 28); num.ValueChanged += (s, e) => { k.AutoRamPercent = (int)num.Value; Config.Save(); }; p.Controls.Add(num);
         Ui.Lbl(p, "% RAM terpakai, paling sering sekali per 10 menit", 340, y + 4, 370, 24, 10, false, Ui.Muted); y += 48;
         Opt(p, 28, ref y, "Tetap berjalan di dekat jam saat jendela ditutup", k.Tray, v => k.Tray = v);
+        Opt(p, 28, ref y, "Periksa pembaruan di GitHub sekali sehari", k.AutoUpdate, v => k.AutoUpdate = v);
         Toggle self = null; Opt(p, 28, ref y, "Mulai bersama Windows (tersembunyi di dekat jam)", false, v => { if (self == null || !self.Enabled) return; self.Enabled = false; Bg(() => { Startup.SelfSet(v); return true; }, _ => self.Enabled = true, x => { self.Checked = !v; self.Enabled = true; Ui.Info(this, x.Message); }); }, false);
         var tg = p.Controls.OfType<Toggle>().Last(); tg.Enabled = false; Bg(() => Startup.SelfOn, on => { tg.Checked = on; tg.Enabled = true; self = tg; });
         y += 16; Ui.Lbl(p, "Tentang pembersihan RAM", 28, y, 600, 26, 11.5, true);

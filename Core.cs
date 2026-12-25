@@ -17,7 +17,7 @@ using System.Web.Script.Serialization;
 class Config
 {
     public bool AutoRam = false; public int AutoRamPercent = 85;
-    public bool Tray = false, AutoGame = true;
+    public bool Tray = false, AutoGame = true, AutoUpdate = true;
     public bool GamePower = true, GameServices = true, GameRam = true, GamePriority = true;
     public List<string> Games = new List<string>(), CloseApps = new List<string>();
     public Dictionary<string, bool> Clean = new Dictionary<string, bool>();

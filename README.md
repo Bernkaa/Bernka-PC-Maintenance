@@ -2,9 +2,9 @@
 
 Pembersih RAM, tune up 1 klik, pemeriksaan kesehatan hard disk dan SSD, dan Mode Game untuk Windows 10 dan 11. Gratis, tanpa iklan, tanpa telemetri, berlisensi MIT.
 
-**[Unduh Bernka-PC-Maintenance-Setup.exe (versi terbaru)](https://github.com/Bernkaa/RinganPC/releases/latest/download/Bernka-PC-Maintenance-Setup.exe)**
+**[Unduh Bernka-PC-Maintenance-Setup.exe (versi terbaru)](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases/latest/download/Bernka-PC-Maintenance-Setup.exe)**
 
-Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**. File ini belum ditandatangani secara digital. Hash SHA-256-nya ada di [halaman rilis](https://github.com/Bernkaa/RinganPC/releases).
+Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**. File ini belum ditandatangani secara digital. Hash SHA-256-nya ada di [halaman rilis](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases).
 
 ![Beranda](docs/beranda.png)
 
@@ -58,6 +58,10 @@ C# dengan .NET Framework 4.8 dan WinForms, keduanya bawaan Windows. **Tidak ada 
 - `tests/SelfTest.cs`: uji otomatis di Windows 11, Server 2022, dan Server 2025 lewat GitHub Actions. Hasil baca drive dibandingkan dengan smartctl, yang hanya dipakai di mesin uji
 
 Alat build (tidak ikut dibagikan), di Ubuntu: `apt install mono-complete binutils-mingw-w64-x86-64 gcc`, lalu `./build.sh`. Cara menerbitkan versi baru ada di [RELEASE.md](RELEASE.md).
+
+## Code signing policy
+
+File rilis belum bertanda tangan digital. Peran tim, privasi, status pendaftaran, dan cara memeriksa keaslian file ada di [PENANDATANGANAN.md](PENANDATANGANAN.md).
 
 ## Lisensi
 

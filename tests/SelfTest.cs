@@ -96,7 +96,7 @@ static class SelfTest
             var h = new string('a', 64); var r = Updater.Read("{\"tag_name\":\"v9.1.0\",\"body\":\"## Baru\\n- **A**\",\"assets\":[{\"name\":\"Bernka-PC-Maintenance-Setup.exe\",\"size\":5,\"digest\":\"sha256:" + h + "\",\"browser_download_url\":\"https://contoh.test/x.exe\"}]}");
             Is(r.Version == "9.1.0" && r.Sha256 == h && Updater.Newer(r) && r.Notes == "Baru\n  •  A", "terbaca salah"); try { Updater.Download(r, x => { }); } catch (Exception e) { Is(e.Message.Contains("repo resmi"), e.Message); return "alamat asing ditolak"; } throw new Exception("alamat asing diterima");
         });
-        T("Pembaruan: hubungi GitHub", () => { var r = Updater.Latest(); return r == null ? "belum ada rilis" : r.Version + (r.Sha256 != null ? ", ada hash" : ", tanpa hash"); });
+        T("Pembaruan: hubungi GitHub", () => { var r = Updater.Latest(); var lama = Updater.Latest("Bernkaa/RinganPC"); Is((lama == null) == (r == null) && (r == null || lama.Version == r.Version && lama.Url == r.Url), "alamat repo lama tidak dialihkan"); return r == null ? "belum ada rilis" : r.Version + (r.Sha256 != null ? ", ada hash" : ", tanpa hash"); });
         T("Tampilan semua halaman", () =>
         {
             Ui.K = 1; Config.Cur.LastCheck = DateTime.Today.ToString("yyyy-MM-dd"); Config.Cur.LastSeen = AppInfo.Version; Config.Cur.Games.Add(@"C:\Games\Contoh Game.exe");
