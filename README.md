@@ -2,9 +2,9 @@
 
 Pembersih RAM, tune up 1 klik, pemeriksaan kesehatan hard disk dan SSD, dan Mode Game untuk Windows 10 dan 11. Gratis, tanpa iklan, tanpa telemetri, berlisensi MIT.
 
-**[Unduh Bernka-PC-Maintenance-Setup.exe (versi terbaru)](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases/latest/download/Bernka-PC-Maintenance-Setup.exe)**
+**[Unduh Bernka-PC-Maintenance-Setup.exe (versi terbaru)](https://github.com/Bernkaa/RinganPC/releases/latest/download/Bernka-PC-Maintenance-Setup.exe)**
 
-Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**. File ini belum ditandatangani secara digital. Hash SHA-256-nya ada di [halaman rilis](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases).
+Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**. File ini belum ditandatangani secara digital. Hash SHA-256-nya ada di [halaman rilis](https://github.com/Bernkaa/RinganPC/releases).
 
 ![Beranda](docs/beranda.png)
 
