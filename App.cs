@@ -215,13 +215,14 @@ class Main_ : Form
     {
         foreach (Control c in dList.Controls.Cast<Control>().ToArray()) c.Dispose(); int y = 0;
         dInfo.Text = l.Count == 0 ? "Tidak ada drive yang bisa dibaca." : l.Count + " drive diperiksa pada " + DateTime.Now.ToString("HH.mm") + "."; var worst = l.Count == 0 ? Health.Unknown : l.Max(x => x.Status);
-        driveInfo.ForeColor = worst >= Health.Watch ? Tint(worst) : Ui.Text; driveInfo.Text = "Kesehatan drive: " + (worst == Health.Watch || worst == Health.Bad ? l.Count(x => x.Status >= Health.Watch) + " perlu perhatian" : Disks.StatusText(worst).ToLower());
+        driveInfo.ForeColor = worst >= Health.Watch ? Tint(worst) : Ui.Text; driveInfo.Text = "Kesehatan drive: " + (worst == Health.Watch || worst == Health.Bad ? l.Count(x => x.Status >= Health.Watch) + " perlu perhatian" : Disks.StatusText(worst).ToLower()) + (l.Any(x => x.Percent != null) ? " (" + l.Min(x => x.Percent ?? 100) + "%)" : "");
         foreach (var d in l)
         {
-            var dd = d; var st = Disks.Stats(d).Take(8).ToList(); int rows = (st.Count + 3) / 4, h = 108 + rows * 50 + 48; var c = Ui.CardAt(dList, 0, y, 672, h);
+            var dd = d; var st = Disks.Stats(d).Take(8).ToList(); int rows = (st.Count + 3) / 4, h = 162 + rows * 50 + 48; var c = Ui.CardAt(dList, 0, y, 672, h);
             var m = Ui.Lbl(c, d.Model == "" ? "Drive " + d.Number : d.Model, 20, 12, 440, 26, 12, true); m.AutoEllipsis = true; var s = Ui.Lbl(c, Disks.StatusText(d.Status), 470, 12, 182, 26, 12, true, Tint(d.Status)); s.TextAlign = ContentAlignment.TopRight;
             Ui.Lbl(c, d.Kind + (d.Bus != "" && !d.Nvme ? " " + d.Bus : "") + ", " + Disks.Big(d.Size) + (d.Letters == "" ? "" : ", " + d.Letters), 20, 40, 630, 22, 9.5, false, Ui.Muted); Ui.Lbl(c, string.Join(" ", d.Reasons.Concat(d.Infos)), 20, 64, 632, 42, 9.5).AutoEllipsis = true;
-            for (int i = 0; i < st.Count; i++) { int x = 20 + i % 4 * 160, yy = 112 + i / 4 * 50; Ui.Lbl(c, st[i][0], x, yy, 156, 18, 9, false, Ui.Muted); Ui.Lbl(c, st[i][1], x, yy + 18, 156, 24, 11, true); }
+            Ui.Lbl(c, d.Percent == null ? "-" : d.Percent + "%", 20, 108, 76, 30, 15, true, Tint(d.Status)); c.Controls.Add(Ui.At(new HealthBar(d.Percent, Tint(d.Status)), 100, 115, 552, 14)); Ui.Lbl(c, d.HealthFrom, 98, 133, 556, 20, 9, false, Ui.Muted).AutoEllipsis = true;
+            for (int i = 0; i < st.Count; i++) { int x = 20 + i % 4 * 160, yy = 164 + i / 4 * 50; Ui.Lbl(c, st[i][0], x, yy, 156, 18, 9, false, Ui.Muted); Ui.Lbl(c, st[i][1], x, yy + 18, 156, 24, 11, true); }
             int by = h - 46; Ui.Button(c, "Rincian", 20, by, 100, () => { using (var f = new NotesForm(dd.Model, Disks.Report(dd))) f.ShowDialog(this); }, false, 34); var res = Ui.Lbl(c, "", 240, by + 1, 414, 36, 9, false, Ui.Muted); Btn t = null; t = Ui.Button(c, "Uji baca", 128, by, 100, () => TestDrive(dd, t, res), false, 34); y += h + 10;
         }
     }

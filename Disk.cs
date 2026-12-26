@@ -20,6 +20,8 @@ class Drive
     public int? Temp, UsedPercent, Spare, SpareLimit, Critical; public string UsedSource = "";
     public long? Hours, Cycles, Written, Read, Reallocated, Pending, Uncorrectable, Reported, Crc, SpinRetry, MediaErrors, Unsafe;
     public bool? SelfFail; public bool HasSmart, BadChecksum, SmartOff; public List<SmartAttr> Attrs = new List<SmartAttr>();
+    // 0 sampai 100, atau null bila datanya tidak cukup. HealthFrom menjelaskan asal angkanya.
+    public int? Percent; public string HealthFrom = "";
     public Health Status = Health.Unknown; public List<string> Reasons = new List<string>(), Infos = new List<string>();
     public string Key { get { return Model + "|" + Serial; } }
     public string Kind { get { return Nvme ? "SSD NVMe" : Ssd == true ? "SSD" : Ssd == false ? "Hard disk" : "Drive"; } }
@@ -89,7 +91,26 @@ static class Smart
         d.UsedPercent = 100 - a.Value; d.UsedSource = "atribut " + id + " dari pabrikan";
     }
 
+    // Persentase kesehatan. SSD: sisa umur tulis yang dilaporkan drive. Lalu dikurangi tanda kerusakan, untuk semua jenis drive.
+    // Hard disk tidak melaporkan persentase apa pun, jadi angkanya murni hitungan aplikasi dari penghitung error.
+    static double Cut(long? n, double first, double perTen, double max) { return n > 0 ? Math.Min(max, first + perTen * Math.Log10(n.Value)) : 0; }
+    static void Score(Drive d, bool windowsWarn, int limits)
+    {
+        d.Percent = null; d.HealthFrom = "Data drive tidak cukup untuk dihitung.";
+        if (d.Status == Health.Unknown || !d.HasSmart) { if (d.Status == Health.Bad) { d.Percent = 10; d.HealthFrom = "Berdasarkan penilaian Windows, karena SMART tidak terbaca."; } return; }
+        if (d.UsedPercent == null && d.Reallocated == null && d.Pending == null && d.MediaErrors == null && d.Status != Health.Bad) return;
+        double cut = Cut(d.Reallocated, 5, 10, 40) + Cut(d.Pending, 10, 15, 50) + Cut(d.Uncorrectable, 10, 15, 50) + Cut(d.Reported, 5, 10, 30) + Cut(d.MediaErrors, 10, 15, 50) + (d.Ssd == false ? Cut(d.SpinRetry, 10, 10, 30) : 0) + limits * 15 + (windowsWarn ? 30 : 0);
+        double errors = Math.Max(1, 100 - cut); int life = d.UsedPercent == null ? 100 : Math.Max(0, 100 - d.UsedPercent.Value); double p = Math.Min(life, errors); bool capped = d.Status == Health.Bad && p > 10; if (capped) p = 10;
+        d.Percent = (int)Math.Floor(p);
+        d.HealthFrom = capped ? "Dibatasi 10% karena drive berisiko rusak." : d.UsedPercent != null && life <= errors ? "Sisa umur tulis, " + d.UsedSource + "." : d.UsedPercent != null ? "Diturunkan dari sisa umur tulis " + life + "% karena ada error." : d.Ssd == true ? "Dihitung aplikasi dari error. Drive tidak melaporkan sisa umur tulis." : "Dihitung aplikasi dari sektor rusak dan error, bukan angka dari pabrik.";
+    }
+
     public static void Judge(Drive d)
+    {
+        int limits = d.Attrs.Count(a => !a.Prefail && a.Threshold > 0 && a.Threshold < 254 && a.Value > 0 && a.Value < 254 && a.Value <= a.Threshold && a.Id != 190 && a.Id != 194 && a.Id != 9);
+        Status(d); Score(d, d.WindowsHealth == 1, limits);
+    }
+    static void Status(Drive d)
     {
         var bad = new List<string>(); var watch = new List<string>(); d.Infos.Clear();
         if (d.WindowsHealth == 2) bad.Add("Windows menandai drive ini tidak sehat."); if (d.WindowsHealth == 1) watch.Add("Windows memberi peringatan untuk drive ini.");
@@ -262,7 +283,7 @@ static class Disks
     public static string StatusText(Health h) { return h == Health.Good ? "Baik" : h == Health.Watch ? "Perlu diawasi" : h == Health.Bad ? "Berisiko rusak" : "Tidak diketahui"; }
     public static string Report(Drive d)
     {
-        var s = new StringBuilder(); s.AppendLine("Status: " + StatusText(d.Status)); foreach (var x in d.Reasons.Concat(d.Infos)) s.AppendLine("  •  " + x);
+        var s = new StringBuilder(); s.AppendLine("Status: " + StatusText(d.Status)); s.AppendLine("Kesehatan: " + (d.Percent == null ? "tidak bisa dihitung" : d.Percent + "%") + " (" + d.HealthFrom.TrimEnd('.') + ")"); foreach (var x in d.Reasons.Concat(d.Infos)) s.AppendLine("  •  " + x);
         s.AppendLine().AppendLine("Model: " + d.Model).AppendLine("Nomor seri: " + d.Serial).AppendLine("Firmware: " + d.Firmware).AppendLine("Jenis: " + d.Kind + (d.Rpm > 0 ? ", " + Num(d.Rpm) + " rpm" : "") + (d.Bus != "" ? ", " + d.Bus : "")).AppendLine("Kapasitas: " + Big(d.Size)).AppendLine("Sumber data: " + (d.Source == "" ? "tidak ada" : d.Source));
         s.AppendLine("Penilaian Windows: " + (d.WindowsHealth == 0 ? "sehat" : d.WindowsHealth == 1 ? "peringatan" : d.WindowsHealth == 2 ? "tidak sehat" : "tidak tersedia")); if (d.SelfFail != null) s.AppendLine("Penilaian drive sendiri: " + (d.SelfFail.Value ? "GAGAL" : "lulus")); s.AppendLine();
         foreach (var x in Stats(d)) s.AppendLine(x[0] + ": " + x[1]); if (d.Read != null) s.AppendLine("Total dibaca: " + Big(d.Read.Value)); if (d.UsedPercent != null) s.AppendLine("Sisa umur dihitung dari: " + d.UsedSource);

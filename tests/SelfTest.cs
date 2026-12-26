@@ -25,7 +25,8 @@ static class SelfTest
     {
         var a = new Drive { Number = 0, Model = "Contoh SSD NVMe 1TB", Nvme = true, Ssd = true, HasSmart = true, BusType = 17, Size = 1000204886016, Letters = "C:", Temp = 43, UsedPercent = 6, Spare = 100, SpareLimit = 10, Critical = 0, Hours = 5120, Cycles = 874, Written = 21400000000000, MediaErrors = 0, Unsafe = 31, WindowsHealth = 0 };
         var b = new Drive { Number = 1, Model = "Contoh Hard Disk 2TB", Ssd = false, HasSmart = true, BusType = 11, Size = 2000398934016, Letters = "D: E:", Temp = 38, Hours = 31240, Cycles = 2210, Reallocated = 8, Pending = 2, Uncorrectable = 0, WindowsHealth = 0 };
-        var l = new List<Drive> { a, b }; foreach (var d in l) Smart.Judge(d); return l;
+        a.UsedSource = "laporan resmi drive (NVMe Percentage Used)"; var u = new Drive { Number = 2, Model = "Contoh Drive USB", BusType = 7, Size = 500107862016, Letters = "F:", WindowsHealth = 0 };
+        var l = new List<Drive> { a, b, u }; foreach (var d in l) Smart.Judge(d); return l;
     }
 
     public static int Run(string dir)
@@ -61,6 +62,16 @@ static class SelfTest
             var x = mk(new[] { new[] { 5, 0x33, 100, 0 } }, false); x[20] ^= 1; var e = new Drive(); Is(!Smart.Attributes(e, x, th) && e.BadChecksum, "checksum rusak diterima"); Smart.Judge(e); Is(e.Status == Health.Unknown, "checksum rusak dinilai");
             var p = new byte[512]; p[2] = 7; p[8] = 93; p[15] = 0xC0; a.Ssd = true; Smart.Statistics(a, 7, p, 512); Smart.Judge(a); Is(a.UsedPercent == 93 && a.Status == Health.Watch, "statistik umur"); p[15] = 0x80; var q = new Drive(); Smart.Statistics(q, 7, p, 512); Is(q.UsedPercent == null, "statistik tidak sah diterima");
             var s1 = new Drive { Ssd = true, Model = "Samsung SSD 870" }; Smart.Attributes(s1, mk(new[] { new[] { 177, 0x13, 88, 200 } }, false), null); Smart.VendorWear(s1); Is(s1.UsedPercent == 12, "Samsung"); s1 = new Drive { Ssd = true, Model = "Merek Lain" }; Smart.Attributes(s1, mk(new[] { new[] { 177, 0x13, 88, 200 } }, false), null); Smart.VendorWear(s1); Is(s1.UsedPercent == null, "merek tak dikenal ditebak"); return "";
+        });
+        T("Drive: persentase kesehatan", () =>
+        {
+            Func<Action<Drive>, Drive> mk = f => { var d = new Drive { HasSmart = true, WindowsHealth = 0 }; f(d); Smart.Judge(d); return d; };
+            var s = mk(d => { d.Ssd = true; d.UsedPercent = 7; d.UsedSource = "x"; }); Is(s.Percent == 93 && s.HealthFrom.StartsWith("Sisa umur"), "SSD " + s.Percent);
+            Is(mk(d => { d.Ssd = true; d.UsedPercent = 130; d.UsedSource = "x"; }).Percent == 0, "umur habis"); var se = mk(d => { d.Ssd = true; d.UsedPercent = 3; d.MediaErrors = 10; }); Is(se.Percent == 75 && se.HealthFrom.Contains("97%"), "SSD error " + se.Percent);
+            var h0 = mk(d => { d.Ssd = false; d.Reallocated = 0; d.Pending = 0; }); Is(h0.Percent == 100 && h0.HealthFrom.Contains("bukan angka dari pabrik"), "HDD sehat");
+            int last = 100; foreach (var n in new long[] { 1, 10, 100, 1000, 100000 }) { var h = mk(d => { d.Ssd = false; d.Reallocated = n; d.Pending = n; }); Is(h.Percent < last || last <= 10, "tidak menurun di " + n); Is(h.Percent >= 1 && h.Status == Health.Watch, "HDD " + n); last = h.Percent.Value; }
+            Is(mk(d => { d.Ssd = false; d.Reallocated = 0; d.SelfFail = true; }).Percent == 10, "gagal SMART"); Is(mk(d => { d.HasSmart = false; }).Percent == null, "tanpa SMART"); Is(mk(d => { d.HasSmart = false; d.WindowsHealth = 2; }).Percent == 10, "Windows tidak sehat");
+            Is(mk(d => { d.Ssd = false; }).Percent == null, "data kurang tetap dihitung"); Is(mk(d => { d.Nvme = true; d.Cycles = 0; d.Hours = 0; d.Written = 0; d.UsedPercent = 0; d.MediaErrors = 0; }).Percent == null, "drive nol dihitung"); return "";
         });
         T("Drive: baca perangkat asli", () => { var l = Disks.All(); Is(l.Count > 0, "tidak ada drive"); Is(l.Any(d => d.Letters.Contains("C:")), "drive C: tidak dikenali"); Is(l.All(d => d.HasSmart || d.Status == Health.Unknown || d.WindowsHealth > 0), "drive tanpa SMART dinilai baik"); Disks.Compare(l); Is(Disks.Compare(l).Count == 0, "kabar berulang"); return string.Join("; ", l.Select(d => "[" + d.Number + "] " + d.Model + ", " + d.Kind + " " + d.Bus + ", " + Disks.Big(d.Size) + ", " + d.Letters + ", " + Disks.StatusText(d.Status) + ", " + string.Join(", ", Disks.Stats(d).Select(x => x[0] + "=" + x[1])))); });
         T("Drive: uji baca", () => { var d = Disks.All().First(x => x.Letters.Contains("C:")); var r = Disks.ReadTest(d, 200, x => { }, () => false); Is(r.Done == 200 && r.Errors == 0, r.Done + " titik, " + r.Errors + " error"); return r.Avg.ToString("0.0") + " ms per MB"; });
@@ -102,7 +113,7 @@ static class SelfTest
             Ui.K = 1; Config.Cur.LastCheck = DateTime.Today.ToString("yyyy-MM-dd"); Config.Cur.LastSeen = AppInfo.Version; Config.Cur.Games.Add(@"C:\Games\Contoh Game.exe");
             using (var ev2 = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var ev = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var f = new Main_(false, ev, ev2))
             {
-                f.Show(); for (int i = 0; i < 8; i++) { f.Go(i); if (i == 2) f.ShowDrives(Sample()); var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
+                f.Show(); for (int i = 0; i < 8; i++) { f.Go(i); if (i == 2) { var ld = DateTime.UtcNow.AddSeconds(4); while (DateTime.UtcNow < ld) { Application.DoEvents(); Thread.Sleep(20); } f.ShowDrives(Sample()); } var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
                 Is(f.Controls.OfType<Panel>().SelectMany(x => x.Controls.OfType<Toggle>()).All(x => x.Enabled), "ada tombol geser yang macet nonaktif"); Config.Cur.Tray = false; f.Close();
             }
             using (var s = new SetupForm()) { s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "pasang.png")); } }

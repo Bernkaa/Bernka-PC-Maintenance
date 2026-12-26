@@ -105,6 +105,18 @@ class RamBar : Control
     }
 }
 
+// Bar persentase kesehatan drive. Tanpa nilai, bar tampil kosong.
+class HealthBar : Control
+{
+    readonly int? v; readonly Color c;
+    public HealthBar(int? value, Color color) { v = value; c = color; TabStop = false; AccessibleRole = AccessibleRole.ProgressBar; AccessibleName = "Kesehatan drive"; AccessibleDescription = v == null ? "tidak diketahui" : v + "%"; SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias; var r = new RectangleF(0, 0, Width - 1, Height - 1); Ui.Fill(g, r, Height, Ui.Hover); if (v == null || v <= 0) return;
+        using (var p = Ui.Round(r, Height)) { g.SetClip(p); Ui.Fill(g, new RectangleF(0, 0, Math.Max(Height, r.Width * v.Value / 100f), r.Height), Height, c); }
+    }
+}
+
 class NotesForm : Form
 {
     public NotesForm(string title, string text, string ok = "Tutup", string cancel = null)

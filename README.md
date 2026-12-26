@@ -40,7 +40,11 @@ Angkanya dibaca langsung dari drive dengan perintah yang hanya membaca, bukan pe
 | Berisiko rusak | Drive melaporkan dirinya gagal, melewati batas pabrik, blok cadangan habis, atau terkunci hanya-baca |
 | Tidak diketahui | Drive tidak memberi data yang bisa dipercaya. Aplikasi tidak menebak |
 
-Sisa umur SSD adalah hitungan pabrik berdasarkan jumlah penulisan, bukan ramalan kapan SSD akan mati. Untuk hard disk tidak ada persentase, karena drive tidak melaporkannya. Uji baca membaca 1.000 titik yang tersebar di drive, bukan seluruh isinya. Drive bisa rusak tanpa tanda apa pun, jadi tetap cadangkan data penting.
+Sisa umur SSD adalah hitungan pabrik berdasarkan jumlah penulisan, bukan ramalan kapan SSD akan mati. 
+
+**Bar persentase:** untuk SSD, angkanya adalah sisa umur tulis yang dilaporkan drive, lalu diturunkan bila ada error. Hard disk tidak melaporkan persentase, jadi angkanya dihitung aplikasi: mulai dari 100%, dikurangi menurut jumlah sektor dialihkan, menunggu, tidak terbaca, dan error lain. Drive yang berisiko rusak dibatasi paling tinggi 10%. Asal angkanya selalu ditulis di bawah bar. Hitungan ini khas aplikasi ini, jadi bisa berbeda dari aplikasi lain. Kalau datanya tidak cukup, bar dibiarkan kosong.
+
+ Uji baca membaca 1.000 titik yang tersebar di drive, bukan seluruh isinya. Drive bisa rusak tanpa tanda apa pun, jadi tetap cadangkan data penting.
 
 ## Yang perlu diketahui
 
