@@ -69,7 +69,7 @@ Alat build (tidak ikut dibagikan), di Ubuntu: `apt install mono-complete binutil
 
 ## Code signing policy
 
-Mulai versi 1.1.2, file rilis ditandatangani dengan sertifikat yang dibuat sendiri. Windows belum mengenal sertifikat ini, jadi peringatan SmartScreen tetap muncul. Penandatanganan gratis lewat [SignPath.io](https://signpath.io/) dengan sertifikat [SignPath Foundation](https://signpath.org/) sudah diajukan pada 26 Desember 2026 dan menunggu persetujuan. Peran tim, privasi, status pendaftaran, dan cara memeriksa keaslian file ada di [PENANDATANGANAN.md](PENANDATANGANAN.md).
+Mulai versi 1.1.2, file rilis ditandatangani dengan sertifikat yang dibuat sendiri. Windows belum mengenal sertifikat ini, jadi peringatan SmartScreen tetap muncul. Pendaftaran pertama ke [SignPath Foundation](https://signpath.org/) belum disetujui karena proyek ini masih baru, dan akan diajukan lagi setelah penggunanya bertambah. Peran tim, privasi, status pendaftaran, dan cara memeriksa keaslian file ada di [PENANDATANGANAN.md](PENANDATANGANAN.md).
 
 ## English
 

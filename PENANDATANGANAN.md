@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Status:** mulai versi 1.1.2, file rilis ditandatangani dengan sertifikat yang dibuat sendiri (self-signed). Windows belum mengenalnya, jadi peringatan SmartScreen tetap muncul. Pendaftaran ke program open source [SignPath Foundation](https://signpath.org/) sudah dikirim pada 26 Desember 2026 dan menunggu persetujuan. Halaman ini diperbarui bila sudah disetujui. *[English below](#english)*
+**Status:** mulai versi 1.1.2, file rilis ditandatangani dengan sertifikat yang dibuat sendiri (self-signed). Windows belum mengenalnya, jadi peringatan SmartScreen tetap muncul. Pendaftaran ke program open source [SignPath Foundation](https://signpath.org/) pada 26 Desember 2026 belum disetujui karena proyek ini masih baru. Pendaftaran akan diajukan lagi setelah penggunanya bertambah. Halaman ini diperbarui bila sudah disetujui. *[English below](#english)*
 
 - **Yang ditandatangani:** hanya `Bernka-PC-Maintenance-Setup.exe` yang dibangun GitHub Actions dari kode di repo ini.
 - **Penulis dan peninjau:** [Bernkaa](https://github.com/Bernkaa)
@@ -46,7 +46,7 @@ Bila SignPath sudah aktif, SignPath yang dipakai dan sertifikat sendiri dilewati
 
 ## English
 
-**Status:** from version 1.1.2, releases are signed with a self-signed developer certificate, which Windows does not trust by default. An application to the SignPath Foundation was submitted on 26 December 2026 and is pending. Once approved: free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+**Status:** from version 1.1.2, releases are signed with a self-signed developer certificate, which Windows does not trust by default. A first application to the SignPath Foundation (26 December 2026) was not approved because the project is still new. We plan to reapply once it has more users. Once approved: free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
 - **Signed artifact:** only `Bernka-PC-Maintenance-Setup.exe`, built by GitHub Actions from this repository
 - **Committers and reviewers:** [Bernkaa](https://github.com/Bernkaa)
