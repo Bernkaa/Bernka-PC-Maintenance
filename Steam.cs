@@ -35,7 +35,7 @@ static class SteamLib
             {
                 var t = File.ReadAllText(f, Encoding.UTF8); string id = Val(t, "appid"), name = Val(t, "name"), dir = Val(t, "installdir"); int st; int.TryParse(Val(t, "StateFlags"), out st);
                 if (id == "" || name == "" || dir == "" || dir.IndexOfAny(new[] { '\\', '/', ':' }) >= 0 || dir.Contains("..") || (st & 4) == 0) continue;   // belum selesai terpasang
-                if (id == "228980" || Regex.IsMatch(name, @"^(Steamworks |Proton |Steam Linux Runtime|SteamVR)", RegexOptions.IgnoreCase)) continue;                   // alat bawaan Steam, bukan game
+                if (id == "228980" || Regex.IsMatch(name, @"^(Steamworks |Proton |Steam Linux Runtime|SteamVR|(Wallpaper Engine|Blender|OBS Studio|Soundpad|Lossless Scaling|Borderless Gaming)\b)", RegexOptions.IgnoreCase)) continue;   // alat dan aplikasi, bukan game
                 var folder = Path.Combine(lib, @"steamapps\common", dir); if (Directory.Exists(folder)) l.Add(new GameEntry { Id = id, Name = name, Folder = folder.TrimEnd('\\') + "\\" });
             }
             catch { }

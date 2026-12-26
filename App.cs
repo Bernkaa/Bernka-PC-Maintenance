@@ -269,7 +269,7 @@ partial class Main_ : Form
         }); cl.Text = CloseText();
         Ui.Lbl(p, "Semua dikembalikan seperti semula saat Mode Game dimatikan atau saat keluar dari aplikasi ini.", 28, y + 56, 316, 60, 9.5, false, Ui.Muted);
         gTitle = Ui.Lbl(p, "Daftar game", 378, 208, 330, 26, 11.5, true); gList = Ui.Scroll(p, 378, 240, 340, 288); int y2 = 536;
-        Opt(p, 378, ref y2, "Masukkan game Steam otomatis", k.SteamGames, v => { k.SteamGames = v; BeginInvoke((Action)Games); });
+        Opt(p, 378, ref y2, "Masukkan game Steam otomatis", k.SteamGames, v => { k.SteamGames = v; if (v) LoadSteam(); BeginInvoke((Action)Games); });
         Ui.Button(p, "Tambah game (.exe)", 378, 580, 180, () =>
         {
             using (var d = new OpenFileDialog { Filter = "Program (*.exe)|*.exe", Title = "Pilih file .exe game", Multiselect = true }) if (d.ShowDialog(this) == DialogResult.OK)
