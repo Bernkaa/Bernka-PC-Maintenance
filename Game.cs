@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 static class GameMode
 {
@@ -19,19 +20,23 @@ static class GameMode
     public static IEnumerable<string> ToPause { get { bool ssd = Cleaner.IsSsd() == true; return ServiceList.Where(s => s != "SysMain" || ssd); } }
     static readonly object gate = new object();
 
+    // Layanan seperti pengindeks bisa butuh belasan detik untuk berhenti. Mode Game tidak menunggunya; yang perlu kepastian memanggil Settle.
+    static List<Thread> stopping = new List<Thread>(); public static void Settle() { foreach (var t in stopping) t.Join(35000); stopping = new List<Thread>(); }
+    // Di prosesor 4 thread atau kurang, game berprioritas tinggi bisa menghabiskan giliran Steam, suara, dan aplikasi lain
+    public static bool CanBoost { get { return Config.Cur.GamePriority && Environment.ProcessorCount > 4; } }
     public static bool Active { get { return Config.Cur.GameActive; } }
     static readonly HashSet<int> boosted = new HashSet<int>(); static volatile bool paused;
     public static bool Paused { get { return paused; } }
     // Ada sesuatu yang berubah saat Mode Game menyala, jadi ada yang bisa dibandingkan
-    public static bool CanPause { get { var c = Config.Cur; return c.GameActive && (c.OldPlan != "" || c.StoppedServices.Count > 0 || c.GamePriority); } }
+    public static bool CanPause { get { var c = Config.Cur; return c.GameActive && (c.OldPlan != "" || c.StoppedServices.Count > 0 || CanBoost); } }
     // Menjeda sementara untuk pengukuran. Catatan keadaan asli tetap tersimpan, jadi Stop tetap bisa memulihkan semuanya.
     public static bool Pause(bool on)
     {
         lock (gate)
         {
-            var c = Config.Cur; if (!c.GameActive) { paused = false; return !on; } if (paused == on) return true; bool ok = true; Guid old;
+            var c = Config.Cur; if (!c.GameActive) { paused = false; return !on; } if (paused == on) return true; bool ok = true; Guid old; Settle();
             if (Guid.TryParse(c.OldPlan, out old)) { var hp = HighPerf; var now = Plan(); if (on && now == hp) ok = PowerSetActiveScheme(IntPtr.Zero, ref old) == 0; else if (!on && now == old) ok = PowerSetActiveScheme(IntPtr.Zero, ref hp) == 0; }
-            if (on) ok &= Services.Start(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList()); else Services.Stop(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList());
+            if (on) ok &= Services.Start(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList()); else foreach (var t in Services.StopAll(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList())) t.Join(35000);
             if (c.GamePriority) lock (boosted) foreach (var id in boosted) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == (on ? ProcessPriorityClass.AboveNormal : ProcessPriorityClass.Normal)) p.PriorityClass = on ? ProcessPriorityClass.Normal : ProcessPriorityClass.AboveNormal; } catch { }
             paused = on; return ok;
         }
@@ -64,9 +69,11 @@ static class GameMode
             }
             if (c.GameServices)
             {
-                var s = Services.Stop(ToPause, n => { c.StoppedServices.Add(n); Config.Save(); });
+                // Dicatat dulu, baru dihentikan, supaya tetap bisa dipulihkan bila aplikasi mati mendadak
+                var s = ToPause.Where(Services.CanPause).ToList(); if (s.Count > 0) { c.StoppedServices.AddRange(s); Config.Save(); stopping = Services.StopAll(s); }
                 r.Add(s.Count > 0 ? s.Count + " layanan latar dijeda." : "Tidak ada layanan latar yang perlu dijeda.");
             }
+            if (c.GamePriority && !CanBoost) r.Add("Prioritas game dibiarkan normal karena prosesor hanya " + Environment.ProcessorCount + " thread.");
             if (c.GameRam) r.Add(Ram.Light().Text);
             Config.Save(); Log.Write("Mode Game aktif: " + string.Join(" ", r)); return r;
         }
@@ -78,7 +85,7 @@ static class GameMode
             paused = false; var c = Config.Cur; if (!c.GameActive) return true; bool ok = true; Guid g;
             // Bila paket daya sudah diganti orangnya sendiri di tengah jalan, pilihan itu dibiarkan
             if (Guid.TryParse(c.OldPlan, out g) && Plan() == HighPerf) ok = PowerSetActiveScheme(IntPtr.Zero, ref g) == 0;
-            ok &= Services.Start(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList());
+            Settle(); ok &= Services.Start(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList());
             c.GameActive = false; c.OldPlan = ""; c.StoppedServices.Clear(); Config.Save(); Log.Write("Mode Game dimatikan" + (ok ? "" : ", sebagian tidak pulih")); return ok;
         }
     }

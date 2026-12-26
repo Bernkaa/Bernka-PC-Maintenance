@@ -9,6 +9,10 @@ t, l = a.komentar(r, "v9.0.0"); assert l == ["drive", "error", "fitur-gagal", "k
 assert "menurunkan FPS 6,2%" in t and "berhenti mendadak 1 kali saat perawatan_wu" in t and t.index("Mendesak") < t.index("Perlu dicek"), t
 assert "perlu-laporan" in a.komentar(None, None)[1]
 b = {"skema": 1, "versi": "1.2.1"}; assert a.komentar(b, "v1.2.1")[1] == [] and "Tidak ada tanda masalah" in a.komentar(b, None)[0]
+m = copy.deepcopy(r); m["keandalan"]["macet_rinci"] = [{"versi": m["versi"], "ms": 22389, "sedang": "mode_game_nyala", "keadaan": "Ready"}, {"versi": "0.1", "ms": 99000}]
+m["game"] = [{"game": "X", "tanpa": {"fps": 56.8, "sendat_per_menit": 12.6}, "dengan": {"fps": 56.2, "sendat_per_menit": 23.3}, "hasil": "sama", "cara": "satu_sesi"}]
+t = a.komentar(m, None)[0]; assert "terlama 22,4 detik saat mode\\_game\\_nyala" in t or "terlama 22,4 detik saat mode_game_nyala" in t, t
+assert "Kehabisan giliran prosesor" in t and "sendatan naik dari 12,6 ke 23,3" in t, t
 # Isi jahat atau jenis data yang salah tidak boleh lolos ke komentar atau membuat skrip gagal
 j = copy.deepcopy(r); j["keandalan"]["galat"][0].update(pesan="@semua <img src=x> [klik](http://jahat.test) | `x`\n# judul", di="$(rm -rf /)"); t = a.komentar(j, None)[0]
 assert not any(x in t for x in ("@semua", "<img", "http", "](", "$(", "\n# judul")), t

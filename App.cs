@@ -55,6 +55,7 @@ partial class Main_ : Form
 
     public Main_(bool startHidden, EventWaitHandle show, EventWaitHandle close)
     {
+        Latar.OnUi = true; Thread.CurrentThread.Priority = ThreadPriority.Highest;   // tampilan jarang bekerja, tetapi harus tetap merespons saat game memenuhi prosesor
         hidden = startHidden; Text = AppInfo.Name; BackColor = Ui.Bg; ForeColor = Ui.Text; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(W), Ui.S(H)); Font = Ui.F(10); Ui.DarkTitle(this);
         try { Icon = Icon.ExtractAssociatedIcon(Sys.Exe); } catch { }
         var h = Handle;   // hasil pekerjaan latar hanya bisa diterima setelah handle ada
@@ -75,29 +76,30 @@ partial class Main_ : Form
         tray = new NotifyIcon { Icon = Icon, Text = AppInfo.Name, ContextMenuStrip = menu, Visible = true }; tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowMe(); };
         var th = new Thread(() => { var w = new WaitHandle[] { show, close }; while (WaitHandle.WaitAny(w) == 0) Post(ShowMe); Post(() => { quit = forced = true; Close(); }); }) { IsBackground = true }; th.Start();
         double ms = 0; try { using (var me = Process.GetCurrentProcess()) ms = (DateTime.Now - me.StartTime).TotalMilliseconds; } catch { } Perf.Begin(ms);
-        tick.Tick += (s, e) => Tick(); GC.KeepAlive(h); tick.Start(); Tick();
+        tick.Tick += (s, e) => Tick(); GC.KeepAlive(h); tick.Start(); Tick(); Perf.Watch();
         // Mode Game tersisa dari sesi yang mati mendadak
-        if (GameMode.Active) Bg(() => GameMode.Stop(), ok => { GameUi(); tray.ShowBalloonTip(4000, AppInfo.Name, "Mode Game dari sesi sebelumnya sudah dimatikan dan dikembalikan.", ToolTipIcon.Info); });
+        if (GameMode.Active) Bg(() => GameMode.Stop(), ok => { GameUi(); Balon(4000, AppInfo.Name, "Mode Game dari sesi sebelumnya sudah dimatikan dan dikembalikan.", ToolTipIcon.Info); });
         GameUi(); LoadSteam(); LoadDrives(); AutoUpdate();
     }
     protected override void SetVisibleCore(bool v) { if (hidden) { v = false; } base.SetVisibleCore(v); }
     void ShowMe() { hidden = false; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
     public void Go(int n) { for (int i = 0; i < pages.Length; i++) { pages[i].Visible = i == n; nav[i].Selected = i == n; nav[i].Invalidate(); } if (n == 5 && !sLoaded) LoadStartup(); if (n == 7 && Created) LoadPerf(); }
+    void Balon(int ms, string t, string s, ToolTipIcon i) { Perf.Step = "notifikasi"; tray.ShowBalloonTip(ms, t, s, i); Perf.Step = ""; }
     void Post(Action a) { try { if (!IsDisposed && IsHandleCreated) BeginInvoke(a); } catch (InvalidOperationException) { } }
     void Bg<T>(Func<T> work, Action<T> done, Action<Exception> fail = null)
     {
-        Task.Factory.StartNew(() => { try { var r = work(); Post(() => done(r)); } catch (Exception e) { Log.Write(e.ToString()); Post(() => { if (fail != null) fail(e); else Ui.Info(this, e.Message); }); } }, TaskCreationOptions.LongRunning);
+        Task.Factory.StartNew(() => { try { var r = work(); Post(() => { Perf.Step = done.Method.Name; done(r); Perf.Step = ""; }); } catch (Exception e) { Log.Write(e.ToString()); Post(() => { if (fail != null) fail(e); else Ui.Info(this, e.Message); }); } }, TaskCreationOptions.LongRunning);
     }
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (e.CloseReason == CloseReason.UserClosing && !quit && Config.Cur.CloseToTray)
         {
             e.Cancel = true; Hide();
-            if (!Config.Cur.TrayHint) { Config.Cur.TrayHint = true; Config.Save(); tray.ShowBalloonTip(6000, AppInfo.Name, "Aplikasi tetap berjalan di dekat jam. Klik ikonnya untuk membuka, atau klik kanan lalu Keluar untuk menutup.", ToolTipIcon.Info); }
+            if (!Config.Cur.TrayHint) { Config.Cur.TrayHint = true; Config.Save(); Balon(6000, AppInfo.Name, "Aplikasi tetap berjalan di dekat jam. Klik ikonnya untuk membuka, atau klik kanan lalu Keluar untuk menutup.", ToolTipIcon.Info); }
             return;
         }
         if (e.CloseReason == CloseReason.UserClosing && tuneBusy && !forced && !Ui.Ask(this, "Perawatan masih berjalan. Tetap keluar?")) { e.Cancel = true; quit = false; return; }
-        tick.Stop(); if (GameMode.Active) { Cursor = Cursors.WaitCursor; try { GameMode.Stop(); } catch (Exception x) { Log.Write(x.ToString()); } }
+        tick.Stop(); Perf.Unwatch(); Latar.Drain(5000); Latar.OnUi = false; if (GameMode.Active) { Cursor = Cursors.WaitCursor; try { GameMode.Stop(); } catch (Exception x) { Log.Write(x.ToString()); } }
         Muat.Stop(); Tracker.Stop(); Perf.End(e.CloseReason == CloseReason.WindowsShutDown ? "windows" : forced ? "pembaruan" : "pengguna");
         tray.Visible = false; tray.Dispose(); base.OnFormClosing(e);
     }
@@ -124,7 +126,8 @@ partial class Main_ : Form
     }
     void TuneUi() { var c = Config.Cur; tuneInfo.Text = c.LastTune == "" ? "Bersihkan file sampah, segarkan DNS, optimalkan SSD, dan longgarkan RAM. File pribadi tidak disentuh." : "Terakhir: " + c.LastTune + "\n" + Sys.Size(c.LastFreed) + " dibersihkan, total " + Sys.Size(c.TotalFreed) + "."; }
 
-    int n_; void Tick()
+    int n_; void Tick() { Perf.Step = "tick"; Tick_(); Perf.Step = ""; }
+    void Tick_()
     {
         var m = Ram.Read(); int cp = Ram.Cpu();
         if (Visible && pages[0].Visible || n_ == 0)
@@ -133,7 +136,7 @@ partial class Main_ : Form
             if (n_ > 0) cpu.Text = "Prosesor " + cp + "%"; else cpu.Text = "Prosesor";
             if (n_ % 3 == 0)
             {
-                try { var d = new DriveInfo(Sys.WinDir.Substring(0, 1)); disk.Text = "Drive " + d.Name.Substring(0, 2) + " tersisa " + Sys.Size(d.AvailableFreeSpace) + " dari " + Sys.Size(d.TotalSize); } catch { }
+                Bg(() => { var d = new DriveInfo(Sys.WinDir.Substring(0, 1)); return "Drive " + d.Name.Substring(0, 2) + " tersisa " + Sys.Size(d.AvailableFreeSpace) + " dari " + Sys.Size(d.TotalSize); }, v => disk.Text = v, x => { });
                 Bg(() => Ram.Top(4), l => { for (int i = 0; i < 4; i++) { topN[i].Text = i < l.Count ? l[i].Key : ""; topV[i].Text = i < l.Count ? Sys.Size(l[i].Value) : ""; } }, x => { });
             }
         }
@@ -146,7 +149,7 @@ partial class Main_ : Form
         if (hasGames && (c.AutoGame || c.PerfLog || c.Preload) && !watching && !gameBusy)
         {
             watching = true; full = cp >= 90 ? Math.Min(full + 1, 8) : cp < 75 ? Math.Max(full - 1, 0) : full; if (full >= 3) crowded = true; else if (full == 0) crowded = false;
-            bool boost = c.GamePriority && GameMode.Active && !crowded;   // prosesor penuh (misalnya game menyusun shader): beri giliran ke Steam dan aplikasi lain
+            bool boost = GameMode.CanBoost && GameMode.Active && !crowded;   // prosesor penuh (misalnya game menyusun shader): beri giliran ke Steam dan aplikasi lain
             ShowTest();
             Bg(() => { int[] ids; var x = GameMode.Running(boost, out ids); Tracker.Update(x, ids, GameMode.Active, cp, m.Percent); Muat.Update(x, GameMode.Active); return x; }, g =>
             {
@@ -156,7 +159,7 @@ partial class Main_ : Form
                     gone = 0; if (!c.AutoGame || GameMode.Active || manualOff) return;
                     autoStarted = true; SetGame(true, g);
                 }
-                else { var res = Tracker.TakeResult(); if (res != null) { var ln = res.Split('\n'); tray.ShowBalloonTip(10000, "Hasil ukur " + ln[0], ln[1], ToolTipIcon.Info); if (pages[7].Visible) LoadPerf(); } manualOff = false; if (GameMode.Active && autoStarted && ++gone >= 3) { gone = 0; autoStarted = false; SetGame(false, null); } }
+                else { var res = Tracker.TakeResult(); if (res != null) { var ln = res.Split('\n'); Balon(10000, "Hasil ukur " + ln[0], ln[1], ToolTipIcon.Info); if (pages[7].Visible) LoadPerf(); } manualOff = false; if (GameMode.Active && autoStarted && ++gone >= 3) { gone = 0; autoStarted = false; SetGame(false, null); } }
             }, x => watching = false);
         }
     }
@@ -170,7 +173,7 @@ partial class Main_ : Form
     void CleanRam(bool balloon, bool auto = false)
     {
         if (ramBusy) return; ramBusy = true; bRam.Enabled = false; bRam.Text = "Membersihkan..."; bool light = auto || GameMode.Active;   // saat bermain atau berjalan sendiri, jangan ganggu aplikasi yang terbuka
-        Bg(() => Perf.Time("ram", () => light ? Ram.Light() : Ram.Clean(), x => x.CacheOk), r => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = r.Text; Tick(); if (balloon) tray.ShowBalloonTip(3000, AppInfo.Name, r.Text, ToolTipIcon.Info); }, x => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = x.Message; });
+        Bg(() => Perf.Time("ram", () => light ? Ram.Light() : Ram.Clean(), x => x.CacheOk), r => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = r.Text; Tick(); if (balloon) Balon(3000, AppInfo.Name, r.Text, ToolTipIcon.Info); }, x => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = x.Message; });
     }
 
     // ---------- Perawatan
@@ -214,7 +217,7 @@ partial class Main_ : Form
         {
             tuneBusy = false; bScan.Enabled = bTune.Enabled = bRun.Enabled = true; bRun.Text = "Jalankan tune up"; foreach (var t in tTog) t.Enabled = true;
             var c = Config.Cur; c.LastTune = DateTime.Now.ToString("d MMMM yyyy, HH.mm", new System.Globalization.CultureInfo("id-ID")); c.LastFreed = sum; c.TotalFreed += sum; Config.Save(); TuneUi();
-            runInfo.Text = (cancel ? "Dihentikan. " : "Tune up selesai. ") + Sys.Size(sum) + " ruang disk dibersihkan."; if (!Visible) tray.ShowBalloonTip(3000, AppInfo.Name, runInfo.Text, ToolTipIcon.Info);
+            runInfo.Text = (cancel ? "Dihentikan. " : "Tune up selesai. ") + Sys.Size(sum) + " ruang disk dibersihkan."; if (!Visible) Balon(3000, AppInfo.Name, runInfo.Text, ToolTipIcon.Info);
         });
     }
 
@@ -230,7 +233,7 @@ partial class Main_ : Form
         if (dBusy) return; dBusy = true; dCheck.Enabled = false; dInfo.Text = "Membaca drive...";
         Bg(() => { var l = Perf.Time("baca_drive", Disks.All); return new KeyValuePair<List<Drive>, List<string>>(l, Disks.Compare(l)); }, r =>
         {
-            dBusy = false; dCheck.Enabled = true; Config.Cur.LastDrive = DateTime.Today.ToString("yyyy-MM-dd"); Config.Save(); lastDrives = r.Key; ShowDrives(r.Key); if (r.Value.Count > 0) tray.ShowBalloonTip(8000, "Kesehatan drive", string.Join("\n", r.Value), ToolTipIcon.Warning);
+            dBusy = false; dCheck.Enabled = true; Config.Cur.LastDrive = DateTime.Today.ToString("yyyy-MM-dd"); Config.Save(); lastDrives = r.Key; ShowDrives(r.Key); if (r.Value.Count > 0) Balon(8000, "Kesehatan drive", string.Join("\n", r.Value), ToolTipIcon.Warning);
         }, x => { dBusy = false; dCheck.Enabled = true; dInfo.Text = "Drive tidak bisa dibaca: " + x.Message; });
     }
     public void ShowDrives(List<Drive> l)
@@ -306,9 +309,9 @@ partial class Main_ : Form
     void ToggleGame() { if (gameBusy) return; bool on = !GameMode.Active; autoStarted = false; manualOff = !on; SetGame(on, null); }
     void SetGame(bool on, string game)
     {
-        if (gameBusy) return; gameBusy = true; gBtn.Enabled = bGame.Enabled = false; gBtn.Text = bGame.Text = on ? "Menyiapkan..." : "Mengembalikan...";
+        if (gameBusy) return; gameBusy = true; Perf.Step = "SetGame"; gBtn.Enabled = bGame.Enabled = false; gBtn.Text = bGame.Text = on ? "Menyiapkan..." : "Mengembalikan...";
         if (on) ImpactBefore(); Perf.SetBusy(on ? "mode_game_nyala" : "mode_game_mati");
-        if (on) Bg(() => { var r = Perf.Time("mode_game_nyala", GameMode.Start); if (Config.Cur.GamePriority) GameMode.Running(true); return r; }, r => { gameBusy = false; GameUi(); gLog.Text = string.Join("\n", r); if (game != null) tray.ShowBalloonTip(2500, "Mode Game aktif", game + " terdeteksi.", ToolTipIcon.Info); }, x => { gameBusy = false; GameUi(); gLog.Text = x.Message; });
+        if (on) Bg(() => { var r = Perf.Time("mode_game_nyala", GameMode.Start); if (GameMode.CanBoost) GameMode.Running(true); return r; }, r => { gameBusy = false; GameUi(); gLog.Text = string.Join("\n", r); if (game != null) Balon(2500, "Mode Game aktif", game + " terdeteksi.", ToolTipIcon.Info); }, x => { gameBusy = false; GameUi(); gLog.Text = x.Message; });
         else Bg(() => Perf.Time("mode_game_mati", GameMode.Stop, v => v), ok => { gameBusy = false; GameUi(); gLog.Text = ok ? "Semua sudah dikembalikan seperti semula." : "Sebagian tidak bisa dikembalikan sekarang. Restart PC akan memulihkan layanan yang tersisa."; }, x => { gameBusy = false; GameUi(); gLog.Text = x.Message; });
     }
     void GameUi()
@@ -380,7 +383,7 @@ partial class Main_ : Form
             else
             {
                 uState.ForeColor = Ui.Accent; uState.Text = "Versi " + r.Version + " tersedia (" + Sys.Size(r.Size) + ")."; nav[6].Text = "Pembaruan (1)";
-                if (!Visible) { if (Config.Cur.SkipVersion != r.Version) tray.ShowBalloonTip(4000, AppInfo.Name, "Versi " + r.Version + " tersedia di menu Pembaruan.", ToolTipIcon.Info); }
+                if (!Visible) { if (Config.Cur.SkipVersion != r.Version) Balon(4000, AppInfo.Name, "Versi " + r.Version + " tersedia di menu Pembaruan.", ToolTipIcon.Info); }
                 else if (manual || Config.Cur.SkipVersion != r.Version) using (var d = new NotesForm("Versi " + r.Version + " tersedia", r.Notes == "" ? "Tidak ada catatan untuk rilis ini." : r.Notes, "Unduh dan pasang", "Nanti saja")) if (d.ShowDialog(this) == DialogResult.OK) Install(); else { Config.Cur.SkipVersion = r.Version; Config.Save(); }
             }
         }, x => { updBusy = false; uCheck.Enabled = true; uState.ForeColor = manual ? Ui.Bad : Ui.Muted; uState.Text = x.Message; });

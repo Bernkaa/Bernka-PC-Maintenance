@@ -15,13 +15,18 @@ using Dict = System.Collections.Generic.Dictionary<string, object>;
 // Satu-satunya tempat nomor versi. build.sh dan workflow rilis membacanya dari sini.
 static class AppInfo
 {
-    public const string Version = "1.3.0";
+    public const string Version = "1.3.1";
     public const string Name = "Bernka - PC Maintenance";
     public const string Repo = "Bernkaa/Bernka-PC-Maintenance";
     public const string License = "MIT License\n\nCopyright (c) 2026 Alvian William Yudhistira\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n";
     public static string LicenseText { get { return Regex.Replace(License, @"(?<!\n)\n(?!\n)", " "); } }
     public static readonly string[][] Notes =
     {
+        new[] { "1.3.1", "27 Desember 2026",
+            "Mode Game menyala jauh lebih cepat: layanan latar dihentikan bersamaan di latar, tanpa ditunggu.",
+            "Tampilan tidak lagi menunggu drive saat menyimpan pengaturan dan catatan.",
+            "Di prosesor 4 thread atau kurang, prioritas game tidak dinaikkan supaya Steam dan aplikasi lain tetap merespons.",
+            "Bila tampilan tetap macet, penyebabnya ikut tercatat di laporan." },
         new[] { "1.3.0", "26 Desember 2026",
             "Mode Game menyiapkan gambar dan file game di RAM. Sesi pertama dipakai untuk belajar, sesi berikutnya filenya dimuat lebih dulu.",
             "Game Unreal Engine yang ditambahkan lewat .exe pembukanya kini dikenali dengan benar." },

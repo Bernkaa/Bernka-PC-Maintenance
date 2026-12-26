@@ -33,35 +33,44 @@ class Config
     static readonly object gate = new object();
     public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bernka PC Maintenance");
     static string FilePath { get { return Path.Combine(Dir, "config.json"); } }
-    static Config cur;
+    static volatile Config cur;
     public static Config Cur
     {
         get
         {
+            var siap = cur; if (siap != null) return siap;   // tanpa mengunci, supaya tampilan tidak ikut menunggu
             lock (gate)
             {
                 if (cur != null) return cur;
                 // Versi 1.0.0 bernama RinganPC: bawa pengaturan dan catatan nilai aslinya
                 var old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"RinganPC\config.json");
                 try { if (!File.Exists(FilePath) && File.Exists(old)) { Directory.CreateDirectory(Dir); File.Copy(old, FilePath); } } catch { }
-                try { cur = new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(FilePath)); } catch { }
-                if (cur == null) cur = new Config();
-                cur.Games = cur.Games ?? new List<string>(); cur.SteamOff = cur.SteamOff ?? new List<string>(); cur.CloseApps = cur.CloseApps ?? new List<string>();
-                cur.Clean = cur.Clean ?? new Dictionary<string, bool>(); cur.Backup = cur.Backup ?? new Dictionary<string, List<string>>();
-                cur.Drives = cur.Drives ?? new Dictionary<string, string>(); cur.StoppedServices = cur.StoppedServices ?? new List<string>();
-                cur.AutoRamPercent = Math.Max(50, Math.Min(95, cur.AutoRamPercent));
-                return cur;
+                Config c = null; try { c = new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(FilePath)); } catch { }
+                if (c == null) c = new Config();
+                c.Games = c.Games ?? new List<string>(); c.SteamOff = c.SteamOff ?? new List<string>(); c.CloseApps = c.CloseApps ?? new List<string>();
+                c.Clean = c.Clean ?? new Dictionary<string, bool>(); c.Backup = c.Backup ?? new Dictionary<string, List<string>>();
+                c.Drives = c.Drives ?? new Dictionary<string, string>(); c.StoppedServices = c.StoppedServices ?? new List<string>();
+                c.AutoRamPercent = Math.Max(50, Math.Min(95, c.AutoRamPercent));
+                cur = c; return c;
             }
         }
     }
+    static readonly object io = new object(); static string pending;
+    // Isinya diambil saat itu juga. Penulisannya: langsung bila dari latar, atau lewat antrean bila dari tampilan.
     public static void Save()
     {
-        lock (gate)
+        string t = null; for (int i = 0; i < 5 && t == null; i++) try { t = new JavaScriptSerializer().Serialize(Cur); } catch (InvalidOperationException) { Thread.Sleep(5); }   // daftar sedang diubah pihak lain
+        if (t == null) return; Interlocked.Exchange(ref pending, t); Latar.Run(Flush);
+    }
+    static void Flush()
+    {
+        lock (io)
         {
+            var t = Interlocked.Exchange(ref pending, null); if (t == null) return;
             try
             {
                 Directory.CreateDirectory(Dir);
-                var tmp = FilePath + ".tmp"; File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(cur));
+                var tmp = FilePath + ".tmp"; File.WriteAllText(tmp, t);
                 if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null); else File.Move(tmp, FilePath);
             }
             catch (Exception e) { Log.Write("Gagal menyimpan pengaturan: " + e.Message); }
@@ -69,17 +78,33 @@ class Config
     }
 }
 
+// Pekerjaan drive yang diminta dari tampilan dijalankan berurutan di latar, supaya tampilan tidak macet saat drive sibuk
+static class Latar
+{
+    static readonly Queue<Action> q = new Queue<Action>(); static bool busy; static volatile int ui;
+    public static bool OnUi { set { ui = value ? Thread.CurrentThread.ManagedThreadId : 0; } }
+    public static void Run(Action a)
+    {
+        if (ui != Thread.CurrentThread.ManagedThreadId) { a(); return; }
+        lock (q) { q.Enqueue(a); if (busy) return; busy = true; } ThreadPool.QueueUserWorkItem(_ => Work());
+    }
+    static void Work() { while (true) { Action a; lock (q) { if (q.Count == 0) { busy = false; Monitor.PulseAll(q); return; } a = q.Dequeue(); } try { a(); } catch { } } }
+    // Dipakai saat menutup aplikasi
+    public static void Drain(int ms) { var end = DateTime.UtcNow.AddMilliseconds(ms); lock (q) while (busy) { var left = end - DateTime.UtcNow; if (left <= TimeSpan.Zero || !Monitor.Wait(q, left)) return; } }
+}
+
 static class Log
 {
     static readonly object gate = new object();
     public static string FilePath { get { return Path.Combine(Config.Dir, "catatan.log"); } }
-    public static void Write(string s)
+    public static void Write(string s) { var t = DateTime.Now; Latar.Run(() => Put(t, s)); }
+    static void Put(DateTime at, string s)
     {
         lock (gate) try
         {
             Directory.CreateDirectory(Config.Dir);
             if (File.Exists(FilePath) && new FileInfo(FilePath).Length > 512 * 1024) File.Delete(FilePath);
-            File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + s + "\r\n");
+            File.AppendAllText(FilePath, at.ToString("yyyy-MM-dd HH:mm:ss") + "  " + s + "\r\n");
         }
         catch { }
     }

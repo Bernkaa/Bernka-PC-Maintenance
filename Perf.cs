@@ -10,6 +10,7 @@ using System.Linq;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using Rec = System.Collections.Generic.Dictionary<string, object>;
@@ -35,7 +36,7 @@ static class Perf
         try
         {
             var o = R("t", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), "v", AppInfo.Version, "e", e); if (d != null) foreach (var x in d) o[x.Key] = x.Value;
-            lock (gate) { Directory.CreateDirectory(Config.Dir); File.AppendAllText(FilePath, J.Serialize(o) + "\n"); }
+            var baris = J.Serialize(o) + "\n"; Latar.Run(() => { lock (gate) { Directory.CreateDirectory(Config.Dir); File.AppendAllText(FilePath, baris); } });
         }
         catch { }
     }
@@ -92,13 +93,28 @@ static class Perf
         Write("mulai", R("ms", (int)startupMs, "windows", Os(), "admin", Sys.IsAdmin)); lastTick = lastSample = Clock; using (var p = Process.GetCurrentProcess()) lastCpu = p.TotalProcessorTime; Alive("");
     }
     public static string Busy = "";
-    static void Alive(string busy) { if (!Config.Cur.PerfLog) return; try { Directory.CreateDirectory(Config.Dir); File.WriteAllText(MarkPath, J.Serialize(R("v", AppInfo.Version, "hidup", DateTime.UtcNow.ToString("o"), "menit", (int)(DateTime.UtcNow - begun).TotalMinutes, "sedang", busy, "mode", GameMode.Active))); } catch { } }
+    static void Alive(string busy) { if (!Config.Cur.PerfLog) return; try { var isi = J.Serialize(R("v", AppInfo.Version, "hidup", DateTime.UtcNow.ToString("o"), "menit", (int)(DateTime.UtcNow - begun).TotalMinutes, "sedang", busy, "mode", GameMode.Active)); Latar.Run(() => { Directory.CreateDirectory(Config.Dir); File.WriteAllText(MarkPath, isi); }); } catch { } }
     public static void SetBusy(string s) { Busy = s; Alive(s); }
     public static void End(string why) { Write("selesai", R("sebab", why, "menit", (int)(DateTime.UtcNow - begun).TotalMinutes)); try { File.Delete(MarkPath); } catch { } }
+    // Mengawasi tampilan dari luar. Saat macet, dicatat apa yang ditunggu: Ready = kehabisan giliran prosesor, Wait = menunggu sesuatu.
+    public static volatile string Step = ""; static volatile string stuckStep = "", stuckState = ""; [DllImport("kernel32")] static extern int GetCurrentThreadId(); static volatile bool watching;
+    public static void Watch()
+    {
+        int id = GetCurrentThreadId(); watching = true; var th = new Thread(() =>
+        {
+            var seen = new Dictionary<string, int>();
+            while (watching)
+            {
+                Thread.Sleep(1000); if (Clock - lastTick < 4) { seen.Clear(); continue; }
+                try { using (var p = Process.GetCurrentProcess()) foreach (ProcessThread t in p.Threads) using (t) if (t.Id == id) { var k = t.ThreadState + (t.ThreadState == System.Diagnostics.ThreadState.Wait ? "/" + t.WaitReason : ""); int n; seen.TryGetValue(k, out n); seen[k] = n + 1; stuckStep = Step; stuckState = seen.OrderByDescending(x => x.Value).First().Key; } } catch { }
+            }
+        }) { IsBackground = true, Priority = ThreadPriority.Highest }; th.Start();
+    }
+    public static void Unwatch() { watching = false; }
     // Dipanggil dari UI tiap 2 detik. Bila jaraknya jauh lebih lama, berarti tampilan sempat macet.
     public static void Beat()
     {
-        double now = Clock, gap = now - lastTick; lastTick = now; if (gap > 6 && gap < 3600) Write("macet", R("ms", (int)((gap - 2) * 1000), "sedang", Busy));
+        double now = Clock, gap = now - lastTick; lastTick = now; if (gap > 6 && gap < 3600) Write("macet", R("ms", (int)((gap - 2) * 1000), "sedang", Busy, "langkah", stuckStep, "keadaan", stuckState, "mode_game", GameMode.Active, "game_jalan", Tracker.Current != null)); stuckStep = stuckState = "";
         if (now - lastSample < 600) return; SelfSample(now);
     }
     public static void SelfSample(double now)
@@ -159,7 +175,7 @@ static class Perf
     public static Rec Summary(List<Rec> log, int days)
     {
         Func<string, List<Rec>> E = e => log.Where(x => S(x, "e") == e).ToList(); var self = E("diri"); var end = E("selesai"); var stop = E("berhenti_mendadak"); var start = E("mulai");
-        var o = R("hari", days, "sesi", start.Count, "jam_jalan", Math.Round((end.Sum(x => N(x, "menit")) + stop.Sum(x => N(x, "menit"))) / 60, 1), "berhenti_mendadak", stop.Count(x => S(x, "sebab") == "aplikasi"), "pc_mati", stop.Count(x => S(x, "sebab") == "pc_mati"), "saat_berhenti", stop.Where(x => S(x, "sebab") == "aplikasi").Select(x => S(x, "sedang")).Where(x => x != "").Distinct().Take(5).ToArray(), "macet", E("macet").Count, "macet_maks_ms", E("macet").Select(x => N(x, "ms")).DefaultIfEmpty(0).Max(), "buka_ms", Med(start.Select(x => N(x, "ms"))));
+        var o = R("hari", days, "sesi", start.Count, "jam_jalan", Math.Round((end.Sum(x => N(x, "menit")) + stop.Sum(x => N(x, "menit"))) / 60, 1), "berhenti_mendadak", stop.Count(x => S(x, "sebab") == "aplikasi"), "pc_mati", stop.Count(x => S(x, "sebab") == "pc_mati"), "saat_berhenti", stop.Where(x => S(x, "sebab") == "aplikasi").Select(x => S(x, "sedang")).Where(x => x != "").Distinct().Take(5).ToArray(), "macet", E("macet").Count, "macet_maks_ms", E("macet").Select(x => N(x, "ms")).DefaultIfEmpty(0).Max(), "macet_rinci", E("macet").Skip(Math.Max(0, E("macet").Count - 5)).Select(x => R("versi", S(x, "v"), "ms", (int)N(x, "ms"), "sedang", S(x, "sedang"), "langkah", S(x, "langkah"), "keadaan", S(x, "keadaan"), "game_jalan", B(x, "game_jalan"))).ToArray(), "buka_ms", Med(start.Select(x => N(x, "ms"))));
         o["diri"] = self.Count == 0 ? null : R("sampel", self.Count, "cpu_median", Med(self.Select(x => N(x, "cpu"))), "cpu_p95", Pct(self.Select(x => N(x, "cpu")), .95), "ram_mb_median", Med(self.Select(x => N(x, "ram_mb"))), "privat_mb_maks", self.Max(x => N(x, "privat_mb")), "handle_awal", N(self[0], "handle"), "handle_maks", self.Max(x => N(x, "handle")), "gdi_maks", self.Max(x => N(x, "gdi")));
         o["kerja"] = E("kerja").GroupBy(x => S(x, "nama")).Select(g => R("nama", g.Key, "n", g.Count(), "gagal", g.Count(x => !B(x, "ok")), "ms_median", Med(g.Select(x => N(x, "ms"))), "ms_p95", Pct(g.Select(x => N(x, "ms")), .95))).OrderByDescending(x => N(x, "gagal")).ThenByDescending(x => N(x, "n")).Take(20).ToArray();
         o["galat"] = E("galat").GroupBy(x => S(x, "di") + "|" + S(x, "jenis") + "|" + S(x, "jejak")).Select(g => R("di", S(g.Last(), "di"), "jenis", S(g.Last(), "jenis"), "pesan", S(g.Last(), "pesan"), "jejak", S(g.Last(), "jejak"), "n", g.Count(), "versi", S(g.Last(), "v"), "terakhir", S(g.Last(), "t"))).OrderByDescending(x => N(x, "n")).Take(8).ToArray(); return o;

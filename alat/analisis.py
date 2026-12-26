@@ -74,7 +74,12 @@ def periksa(r, terbaru=None):
         t, g = angka(o, "n", 0), angka(o, "gagal", 0)
         if t and g and (g / t >= .05 or g >= 3):
             h.append((2, "fitur-gagal", f"Fitur {teks(o.get('nama'), 40)} gagal {int(g)} dari {int(t)} kali", "Cocokkan dengan galat bernama sama."))
-    if angka(k, "macet", 0) >= 3:
+    rinci = [x for x in daftar(k, "macet_rinci", 5) if x.get("versi") == r.get("versi")]
+    if rinci:
+        x = max(rinci, key=lambda v: angka(v, "ms")); kead = teks(x.get("keadaan"), 30)
+        sebab = "Kehabisan giliran prosesor." if kead.startswith("Ready") else f"Menunggu ({kead})." if kead else "Penyebabnya tidak tercatat."
+        h.append((3, "performa", f"Tampilan macet di versi ini, terlama {f(angka(x, 'ms') / 1000, 1)} detik saat {teks(x.get('sedang') or x.get('langkah') or 'tidak diketahui', 30)}", sebab))
+    elif "macet_rinci" not in k and angka(k, "macet", 0) >= 3:
         h.append((3, "performa", f"Tampilan macet {int(angka(k, 'macet'))} kali, terlama {f(angka(k, 'macet_maks_ms') / 1000, 1)} detik", "Pindahkan pekerjaan yang berat ke latar."))
     if angka(diri, "cpu_median") > 2:
         h.append((3, "performa", f"Aplikasi memakai prosesor {f(angka(diri, 'cpu_median'), 1)}% (target di bawah 2%)", "Periksa pekerjaan berkala."))
@@ -90,6 +95,9 @@ def periksa(r, terbaru=None):
             h.append((4, "mode-game", f"{nama}: Mode Game menaikkan FPS {f(angka(g, 'selisih_fps'), 1)}%", "Catat sebagai bukti manfaat."))
         elif v == "sama":
             h.append((4, "mode-game", f"{nama}: Mode Game tidak mengubah FPS", "Wajar bila PC tidak kekurangan RAM atau dibatasi kartu grafis."))
+        a, b = angka(kamus(g, "tanpa"), "sendat_per_menit"), angka(kamus(g, "dengan"), "sendat_per_menit")
+        if g.get("cara") == "satu_sesi" and b >= a + 5 and b >= a * 1.5:
+            h.append((2, "mode-game", f"{nama}: sendatan naik dari {f(a, 1)} ke {f(b, 1)} per menit dengan Mode Game", "Bandingkan dengan prioritas game dan jeda layanan dimatikan."))
         if v in ("sama", "lebih_baik") and angka(g, "selisih_low1") <= -5:
             h.append((2, "mode-game", f"{nama}: rata-rata FPS baik, tetapi 1% low turun {f(abs(angka(g, 'selisih_low1')), 1)}%", "Di versi sebelum 1.2.5, curigai pembersihan RAM saat mulai."))
     for d in daftar(kamus(r, "pc"), "drive", 8):

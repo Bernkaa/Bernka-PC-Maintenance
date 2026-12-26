@@ -151,6 +151,9 @@ static class Services
         catch (Exception e) { Log.Write("Layanan " + n + " tidak bisa dihentikan: " + e.Message); }
         return done;
     }
+    public static bool CanPause(string n) { try { using (var s = new ServiceController(n)) return s.Status == ServiceControllerStatus.Running && s.CanStop && !s.DependentServices.Any(d => d.Status == ServiceControllerStatus.Running); } catch { return false; } }
+    // Semua layanan diminta berhenti bersamaan, tanpa menunggu satu per satu
+    public static List<Thread> StopAll(IEnumerable<string> names) { return names.Select(n => { var t = new Thread(() => Stop(new[] { n })) { IsBackground = true }; t.Start(); return t; }).ToList(); }
     public static bool Start(IEnumerable<string> names)
     {
         bool ok = true;

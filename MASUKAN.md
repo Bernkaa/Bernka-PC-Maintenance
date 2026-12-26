@@ -44,6 +44,8 @@ File `%APPDATA%\Bernka PC Maintenance\performa.jsonl`, satu baris JSON per kejad
 - "Lebih lancar" atau "lebih lambat" hanya ditulis bila rata-rata selisih 4 pasang bagian minimal 3% dan rentang kepercayaan 95%-nya tidak menyentuh nol. "Tidak ada beda" berarti rentangnya di dalam 5%. Selain itu hasilnya belum pasti dan diukur lagi pada sesi berikutnya, paling banyak 3 kali lalu digabung.
 - Game yang hasilnya sudah jelas diukur lagi setelah 14 hari, atau lewat tombol **Ukur ulang**.
 
+Bila tampilan macet lebih dari beberapa detik, laporan menyebut kapan dan keadaannya: `Ready` berarti kehabisan giliran prosesor, `Wait` berarti menunggu sesuatu.
+
 ## Cara file game disiapkan
 
 - Selama 10 menit pertama permainan, aplikasi mencatat bagian file mana yang dibaca game lewat catatan Windows (ETW). Isi file dan proses game tidak disentuh. Hanya folder game itu yang dicatat, di `%APPDATA%\Bernka PC Maintenance\muat`.
