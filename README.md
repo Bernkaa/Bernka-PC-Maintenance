@@ -19,6 +19,7 @@ Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**
 | Kesehatan Drive | Kondisi, sisa umur, suhu, jam pakai, sektor rusak, rincian SMART, dan uji baca |
 | Mode Game | Paket daya High performance, jeda layanan latar, tutup aplikasi pilihan, naikkan prioritas game. Bisa menyala sendiri saat game dibuka |
 | Setelan Windows | Game Mode, perekaman latar Xbox, penjadwalan GPU, akselerasi mouse, animasi, dan lainnya |
+| Performa | Dampak Mode Game pada FPS, keandalan aplikasi, dan kirim masukan |
 | Startup | Pilih aplikasi yang ikut berjalan saat Windows dinyalakan |
 | Pembaruan | Cek sekali sehari dari GitHub Releases, pasang dengan satu klik |
 
@@ -46,6 +47,12 @@ Sisa umur SSD adalah hitungan pabrik berdasarkan jumlah penulisan, bukan ramalan
 
  Uji baca membaca 1.000 titik yang tersebar di drive, bukan seluruh isinya. Drive bisa rusak tanpa tanda apa pun, jadi tetap cadangkan data penting.
 
+![Performa](docs/performa.png)
+
+## Performa dan masukan
+
+Aplikasi mencatat performanya di PC Anda sendiri dan mengukur FPS game DirectX yang terdaftar, dengan dan tanpa Mode Game. Tidak ada yang dikirim otomatis. Untuk melaporkan masalah, buka **Performa > Kirim masukan**, baca isinya, lalu tempel sendiri di GitHub. Rincian log, cara mengukur, dan aturan analisisnya ada di [MASUKAN.md](MASUKAN.md).
+
 ## Yang perlu diketahui
 
 - Aplikasi meminta izin Administrator karena membaca SMART, mengosongkan cache RAM, menjeda layanan, dan membersihkan folder sistem membutuhkannya.
@@ -63,6 +70,7 @@ C# dengan .NET Framework 4.8 dan WinForms, keduanya bawaan Windows. **Tidak ada 
 
 - `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Game.cs`: Mode Game. `Tweaks.cs`: setelan dan startup
 - `Setup.cs`: pemasangan dan penghapusan. `Update.cs`: nomor versi, catatan rilis, pembaruan. `Ui.cs`, `App.cs`: tampilan
+- `Perf.cs`: log performa dan laporan. `Frames.cs`: pengukur FPS. `Masukan.cs`: menu Performa. `alat/analisis.py`: analisis laporan
 - `tests/SelfTest.cs`: uji otomatis di Windows 11, Server 2022, dan Server 2025 lewat GitHub Actions. Hasil baca drive dibandingkan dengan smartctl, yang hanya dipakai di mesin uji
 
 Alat build (tidak ikut dibagikan), di Ubuntu: `apt install mono-complete binutils-mingw-w64-x86-64 gcc`, lalu `./build.sh`. Cara menerbitkan versi baru ada di [RELEASE.md](RELEASE.md).

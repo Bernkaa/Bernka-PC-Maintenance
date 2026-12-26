@@ -10,7 +10,7 @@ permissions:
 concurrency: { group: "masukan-${{ github.event.issue.number }}", cancel-in-progress: true }
 jobs:
   analisis:
-    if: contains(github.event.issue.labels.*.name, 'masukan') || contains(github.event.issue.body, '"skema"')
+    if: contains(github.event.issue.labels.*.name, 'masukan') || contains(github.event.issue.body, '"skema"') || contains(github.event.issue.body, '### Jenis masukan')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -22,6 +22,6 @@ jobs:
       - run: |
           TERBARU=$(gh api "repos/$GH_REPO/releases/latest" -q .tag_name || true) python3 alat/analisis.py --issue "$GITHUB_EVENT_PATH"
           for l in keandalan error fitur-gagal performa mode-game drive versi-lama perlu-laporan; do gh issue edit "$NOMOR" --remove-label "$l" >/dev/null 2>&1 || true; done
-          while read -r l; do [ -n "$l" ] || continue; gh label create "$l" --color D4793A >/dev/null 2>&1 || true; gh issue edit "$NOMOR" --add-label "$l" >/dev/null; done < <(cat label.txt; echo)
+          while read -r l; do [ -n "$l" ] || continue; gh label create "$l" --color D4793A >/dev/null 2>&1 || true; gh issue edit "$NOMOR" --add-label "$l" >/dev/null; done < <(echo masukan; cat label.txt; echo)
           ID=$(gh api "repos/$GH_REPO/issues/$NOMOR/comments?per_page=100" -q '[.[]|select(.user.login=="github-actions[bot]" and (.body|startswith("<!-- analisis-bernka -->")))][0].id // empty')
           if [ -n "$ID" ]; then gh api -X PATCH "repos/$GH_REPO/issues/comments/$ID" -F body=@komentar.md >/dev/null; else gh issue comment "$NOMOR" --body-file komentar.md; fi
