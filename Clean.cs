@@ -47,6 +47,8 @@ static class Cleaner
     static readonly System.Text.RegularExpressions.Regex keepDir = new System.Text.RegularExpressions.Regex(@"shader|pipeline_?cache|^D3DSCache$|^(DX|DXC|GL|OGL|VK|Vulkan|NV|GPU|PSO|DXVK)_?Cache$|^NVIDIA Corporation$|^AMD$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     static readonly System.Text.RegularExpressions.Regex keepFile = new System.Text.RegularExpressions.Regex(@"shader|pipeline_?cache|pso_?cache|dxvk-cache|\.(cso|nvph|dxbc|dxil|spv)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     public static bool ShaderDir(string d) { return keepDir.IsMatch(Path.GetFileName(d.TrimEnd('\\'))); }
+    // Untuk folder yang dituju langsung: folder induknya di dalam AppData ikut dicek
+    static bool InShader(string d) { var l = Sys.Local.TrimEnd('\\') + "\\"; return d.StartsWith(l, StringComparison.OrdinalIgnoreCase) && d.Substring(l.Length).Split('\\').Any(x => x != "" && ShaderDir(x)); }
     static void Walk(string dir, DateTime before, Action<FileInfo> file, Action<string> after, Func<bool> cancel)
     {
         if (cancel() || !Directory.Exists(dir) || Link(dir) || ShaderDir(dir)) return;
@@ -60,11 +62,11 @@ static class Cleaner
         foreach (var d in ds) { Walk(d, before, file, after, cancel); if (after != null && !Link(d) && !ShaderDir(d)) after(d); }
     }
     public static long Measure(IEnumerable<string> dirs, TimeSpan age)
-    { long n = 0; foreach (var d in dirs) Walk(d, DateTime.UtcNow - age, f => n += f.Length, null, () => false); return n; }
+    { long n = 0; foreach (var d in dirs.Where(x => !InShader(x))) Walk(d, DateTime.UtcNow - age, f => n += f.Length, null, () => false); return n; }
     public static long Delete(IEnumerable<string> dirs, TimeSpan age, Func<bool> cancel, out int skipped)
     {
         long n = 0; int sk = 0; var before = DateTime.UtcNow - age;
-        foreach (var d in dirs) Walk(d, before, f =>
+        foreach (var d in dirs.Where(x => !InShader(x))) Walk(d, before, f =>
         {
             long l = f.Length;
             try { if (f.IsReadOnly) f.IsReadOnly = false; f.Delete(); n += l; } catch { sk++; }   // sedang dipakai: lewati
