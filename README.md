@@ -58,6 +58,7 @@ Aplikasi mencatat performanya di PC Anda sendiri dan mengukur FPS game DirectX y
 - Aplikasi meminta izin Administrator karena membaca SMART, mengosongkan cache RAM, menjeda layanan, dan membersihkan folder sistem membutuhkannya.
 - Tombol X menyembunyikan aplikasi ke dekat jam. Untuk benar-benar menutup, klik kanan ikonnya lalu **Keluar**, atau matikan pilihannya di Pengaturan.
 - Hanya versi terbaru yang bisa diunduh. File versi lama dihapus otomatis setiap ada rilis baru.
+- Game Steam yang terpasang masuk ke daftar Mode Game secara otomatis. Aplikasi hanya membaca daftar pustaka Steam di PC, tidak membuka akun Steam. Bisa diabaikan per game atau dimatikan.
 - Semua perubahan setelan bisa dikembalikan. Nilai aslinya dicatat sebelum diubah, dan saat aplikasi dihapus Anda ditawari untuk memulihkannya.
 - File yang dihapus oleh tune up tidak masuk Recycle Bin. Yang dihapus hanya file sementara, cache, dan laporan error.
 - Cache RAM bukan sampah. Windows memakainya supaya aplikasi terbuka lebih cepat, jadi bersihkan seperlunya, misalnya sebelum membuka game berat.
@@ -68,7 +69,7 @@ Aplikasi mencatat performanya di PC Anda sendiri dan mengukur FPS game DirectX y
 
 C# dengan .NET Framework 4.8 dan WinForms, keduanya bawaan Windows. **Tidak ada pustaka, kode, atau program pihak ketiga** di dalam file yang dibagikan. Satu file `.exe` menjadi aplikasi, installer, dan uninstaller.
 
-- `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Game.cs`: Mode Game. `Tweaks.cs`: setelan dan startup
+- `Steam.cs`: daftar dan deteksi game. `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Game.cs`: Mode Game. `Tweaks.cs`: setelan dan startup
 - `Setup.cs`: pemasangan dan penghapusan. `Update.cs`: nomor versi, catatan rilis, pembaruan. `Ui.cs`, `App.cs`: tampilan
 - `Perf.cs`: log performa dan laporan. `Frames.cs`: pengukur FPS. `Masukan.cs`: menu Performa. `alat/analisis.py`: analisis laporan
 - `tests/SelfTest.cs`: uji otomatis di Windows 11, Server 2022, dan Server 2025 lewat GitHub Actions. Hasil baca drive dibandingkan dengan smartctl, yang hanya dipakai di mesin uji

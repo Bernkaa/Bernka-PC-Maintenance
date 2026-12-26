@@ -78,7 +78,7 @@ partial class Main_ : Form
         tick.Tick += (s, e) => Tick(); GC.KeepAlive(h); tick.Start(); Tick();
         // Mode Game tersisa dari sesi yang mati mendadak
         if (GameMode.Active) Bg(() => GameMode.Stop(), ok => { GameUi(); tray.ShowBalloonTip(4000, AppInfo.Name, "Mode Game dari sesi sebelumnya sudah dimatikan dan dikembalikan.", ToolTipIcon.Info); });
-        GameUi(); LoadDrives(); AutoUpdate();
+        GameUi(); LoadSteam(); LoadDrives(); AutoUpdate();
     }
     protected override void SetVisibleCore(bool v) { if (hidden) { v = false; } base.SetVisibleCore(v); }
     void ShowMe() { hidden = false; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
@@ -142,10 +142,11 @@ partial class Main_ : Form
         if (c.AutoRam && m.Percent >= c.AutoRamPercent && !ramBusy && !tuneBusy && DateTime.UtcNow - lastAuto > TimeSpan.FromMinutes(10)) { lastAuto = DateTime.UtcNow; CleanRam(false); }
         if (n_ % 900 == 0 && c.LastDrive != "" && c.LastDrive != DateTime.Today.ToString("yyyy-MM-dd") && !GameMode.Active) LoadDrives();
         if (n_ % 900 == 0 && !Visible && !tuneBusy && !GameMode.Active) AutoUpdate();   // tetap dicek walau berhari-hari di tray
-        if (c.Games.Count > 0 && (c.AutoGame || c.PerfLog) && !watching && !gameBusy)
+        if (n_ % 300 == 0) LoadSteam();   // game yang baru dipasang dari Steam ikut terdeteksi
+        if (hasGames && (c.AutoGame || c.PerfLog) && !watching && !gameBusy)
         {
             watching = true; bool boost = c.GamePriority && GameMode.Active;
-            Bg(() => { var x = GameMode.Running(boost); Tracker.Update(x, x == null ? new int[0] : GameMode.Pids(x), GameMode.Active, cp, m.Percent); return x; }, g =>
+            Bg(() => { int[] ids; var x = GameMode.Running(boost, out ids); Tracker.Update(x, ids, GameMode.Active, cp, m.Percent); return x; }, g =>
             {
                 watching = false; if (gameBusy) return;
                 if (g != null)
@@ -159,7 +160,7 @@ partial class Main_ : Form
             }, x => watching = false);
         }
     }
-    bool manualOff;
+    bool manualOff, hasGames;
     void CleanRam(bool balloon)
     {
         if (ramBusy) return; ramBusy = true; bRam.Enabled = false; bRam.Text = "Membersihkan..."; bool trim = !GameMode.Active;   // saat bermain cukup kosongkan cache, jangan ganggu aplikasi
@@ -267,26 +268,34 @@ partial class Main_ : Form
             using (var d = new PickForm("Tutup saat bermain", "Aplikasi diminta menutup dengan cara biasa, jadi dokumen yang belum disimpan tetap ditanyakan.", open.ToList(), new HashSet<string>(k.CloseApps, StringComparer.OrdinalIgnoreCase))) if (d.ShowDialog(this) == DialogResult.OK) { k.CloseApps = d.Picked; Config.Save(); cl.Text = CloseText(); }
         }); cl.Text = CloseText();
         Ui.Lbl(p, "Semua dikembalikan seperti semula saat Mode Game dimatikan atau saat keluar dari aplikasi ini.", 28, y + 56, 316, 60, 9.5, false, Ui.Muted);
-        Ui.Lbl(p, "Daftar game", 378, 208, 200, 26, 11.5, true); gList = Ui.Scroll(p, 378, 240, 340, 300);
-        Ui.Button(p, "Tambah game (.exe)", 378, 556, 180, () =>
+        gTitle = Ui.Lbl(p, "Daftar game", 378, 208, 330, 26, 11.5, true); gList = Ui.Scroll(p, 378, 240, 340, 288); int y2 = 536;
+        Opt(p, 378, ref y2, "Masukkan game Steam otomatis", k.SteamGames, v => { k.SteamGames = v; BeginInvoke((Action)Games); });
+        Ui.Button(p, "Tambah game (.exe)", 378, 580, 180, () =>
         {
             using (var d = new OpenFileDialog { Filter = "Program (*.exe)|*.exe", Title = "Pilih file .exe game", Multiselect = true }) if (d.ShowDialog(this) == DialogResult.OK)
             { foreach (var f in d.FileNames) if (!k.Games.Any(g => Path.GetFileName(g).Equals(Path.GetFileName(f), StringComparison.OrdinalIgnoreCase))) k.Games.Add(f); Config.Save(); Games(); }
         });
+        Ui.Button(p, "Pindai Steam", 568, 580, 130, () => LoadSteam());
         Games();
     }
+    Label gTitle; string gShown = null; bool steamBusy;
+    void LoadSteam() { if (steamBusy || !Config.Cur.SteamGames) return; steamBusy = true; Bg(() => { GameList.Refresh(); return true; }, _ => { steamBusy = false; Games(); }, x => steamBusy = false); }
     string CloseText() { int n = Config.Cur.CloseApps.Count; return n == 0 ? "Pilih aplikasi yang ditutup" : "Aplikasi yang ditutup: " + n; }
     void Opt(Panel p, int x, ref int y, string t, bool on, Action<bool> set, bool save = true)
-    { var g = Ui.At(new Toggle { Checked = on, AccessibleName = t }, x, y, 50, 30); g.CheckedChanged += (s, e) => { set(g.Checked); if (save) Config.Save(); }; p.Controls.Add(g); Ui.Lbl(p, t, x + 58, y + 5, 420, 22); y += 38; }
+    { var g = Ui.At(new Toggle { Checked = on, AccessibleName = t }, x, y, 50, 30); g.CheckedChanged += (s, e) => { set(g.Checked); if (save) Config.Save(); }; p.Controls.Add(g); var tl = Ui.Lbl(p, t, x + 58, y + 5, 420, 22); tl.Width = TextRenderer.MeasureText(t, tl.Font).Width + Ui.S(6); y += 38; }
     void Games()
     {
-        foreach (Control c in gList.Controls.Cast<Control>().ToArray()) c.Dispose(); int y = 0;
-        if (Config.Cur.Games.Count == 0) Ui.Lbl(gList, "Belum ada game. Tambahkan file .exe game supaya Mode Game menyala sendiri saat game itu dibuka. Aplikasi ini harus tetap berjalan (lihat Pengaturan).", 0, 0, 310, 90, 10, false, Ui.Muted);
-        foreach (var g in Config.Cur.Games.ToArray())
+        var all = GameList.All(); hasGames = all.Any(x => !x.Ignored); int on = all.Count(x => !x.Ignored); gTitle.Text = on == 0 ? "Daftar game" : "Daftar game (" + on + ")";
+        var key = string.Join("|", all.Select(x => x.Name + x.Id + x.Ignored)); if (key == gShown) return; gShown = key;   // tidak menggambar ulang bila isinya sama
+        gList.SuspendLayout(); foreach (Control c in gList.Controls.Cast<Control>().ToArray()) c.Dispose(); gList.AutoScrollPosition = Point.Empty; int y = 0;
+        if (all.Count == 0) Ui.Lbl(gList, "Belum ada game. Game Steam yang terpasang muncul sendiri di sini. Untuk game lain, tambahkan file .exe-nya. Mode Game menyala sendiri saat game di daftar ini dibuka, selama aplikasi ini berjalan.", 0, 0, 310, 110, 10, false, Ui.Muted);
+        foreach (var g in all)
         {
-            var gg = g; var c = Ui.CardAt(gList, 0, y, 314, 46); var l = Ui.Lbl(c, Path.GetFileNameWithoutExtension(g), 14, 12, 200, 24, 10, true); l.AutoEllipsis = true;
-            Ui.Button(c, "Hapus", 226, 7, 78, () => { Config.Cur.Games.Remove(gg); Config.Save(); BeginInvoke((Action)Games); }, false, 32); y += 54;
+            var gg = g; var c = Ui.CardAt(gList, 0, y, 314, 54); var l = Ui.Lbl(c, g.Name, 14, 8, 200, 20, 10, true, g.Ignored ? Ui.Muted : Ui.Text); l.AutoEllipsis = true;
+            Ui.Lbl(c, g.Ignored ? "Steam, diabaikan" : g.Steam ? "Steam" : "Ditambahkan sendiri", 14, 29, 200, 18, 9, false, Ui.Muted);
+            Ui.Button(c, g.Ignored ? "Pakai" : g.Steam ? "Abaikan" : "Hapus", 222, 11, 82, () => { var k = Config.Cur; if (gg.Ignored) k.SteamOff.Remove(gg.Id); else if (gg.Steam) k.SteamOff.Add(gg.Id); else k.Games.Remove(gg.Exe); Config.Save(); BeginInvoke((Action)Games); }, false, 32); y += 62;
         }
+        gList.ResumeLayout();
     }
     void ToggleGame() { if (gameBusy) return; bool on = !GameMode.Active; autoStarted = false; manualOff = !on; SetGame(on, null); }
     void SetGame(bool on, string game)

@@ -65,17 +65,12 @@ static class GameMode
         }
     }
 
-    public static int[] Pids(string name) { var ps = Process.GetProcessesByName(name); var r = ps.Select(p => p.Id).ToArray(); foreach (var p in ps) p.Dispose(); return r; }
-    // Nama game yang sedang berjalan, atau null. Sekalian menaikkan prioritasnya bila diminta.
-    public static string Running(bool boost)
+    // Nama game yang sedang berjalan, atau null, beserta nomor prosesnya. Sekalian menaikkan prioritasnya bila diminta.
+    public static string Running(bool boost, out int[] pids)
     {
-        foreach (var g in Config.Cur.Games.ToArray())
-        {
-            var ps = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(g)); bool any = ps.Length > 0;
-            foreach (var p in ps) using (p)
-                if (boost) try { if (p.PriorityClass == ProcessPriorityClass.Normal || p.PriorityClass == ProcessPriorityClass.BelowNormal) p.PriorityClass = ProcessPriorityClass.AboveNormal; } catch { } // game dengan anti-cheat menolak: biarkan
-            if (any) return Path.GetFileNameWithoutExtension(g);
-        }
-        return null;
+        var g = GameList.Running().FirstOrDefault(); pids = g.Key == null ? new int[0] : g.Value.ToArray();
+        if (boost) foreach (var id in pids) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == ProcessPriorityClass.Normal || p.PriorityClass == ProcessPriorityClass.BelowNormal) p.PriorityClass = ProcessPriorityClass.AboveNormal; } catch { } // game dengan anti-cheat menolak: biarkan
+        return g.Key;
     }
+    public static string Running(bool boost) { int[] p; return Running(boost, out p); }
 }

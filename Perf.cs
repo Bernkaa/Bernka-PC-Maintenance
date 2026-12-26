@@ -157,7 +157,7 @@ static class Perf
         var log = Read(days); var name = Namer(games); var c = Config.Cur; var m = Ram.Read();
         var o = R("skema", 1, "versi", AppInfo.Version, "dibuat", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), "windows", Os());
         o["pc"] = R("prosesor", Wmi("Win32_Processor", "Name").FirstOrDefault() ?? "", "thread", Environment.ProcessorCount, "ram_gb", Math.Round(m.Total / 1073741824.0), "gpu", Wmi("Win32_VideoController", "Name").Take(3).ToArray(), "drive", (drives ?? new List<Drive>()).Take(8).Select(d => R("model", d.Model, "jenis", d.Kind, "bus", d.Bus, "status", Disks.StatusText(d.Status), "persen", d.Percent, "sumber", d.Source)).ToArray());
-        o["setelan"] = R("game_terdaftar", c.Games.Count, "auto_game", c.AutoGame, "daya", c.GamePower, "layanan", c.GameServices, "ram", c.GameRam, "prioritas", c.GamePriority, "auto_ram", c.AutoRam, "banding_otomatis", c.AutoCompare);
+        o["setelan"] = R("game_terdaftar", GameList.Active().Count, "game_steam", GameList.Active().Count(x => x.Steam), "auto_game", c.AutoGame, "daya", c.GamePower, "layanan", c.GameServices, "ram", c.GameRam, "prioritas", c.GamePriority, "auto_ram", c.AutoRam, "banding_otomatis", c.AutoCompare);
         o["keandalan"] = Summary(log, days);
         var d2 = log.Where(x => S(x, "e") == "dampak").ToList(); o["dampak_awal"] = d2.Count == 0 ? null : R("n", d2.Count, "ram_mb", Med(d2.Select(x => N(x, "ram_mb"))), "proses", Med(d2.Select(x => N(x, "proses"))), "cpu", Med(d2.Where(x => !B(x, "game_jalan")).Select(x => N(x, "cpu"))));
         o["game"] = Impacts(log).Take(10).Select(i => R("game", name(i.Game), "tanpa", SideRec(i.Off), "dengan", SideRec(i.On), "selisih_fps", i.Delta, "selisih_low1", i.DeltaLow, "hasil", i.Verdict)).ToArray();
@@ -183,7 +183,7 @@ static class Perf
         {
             Action<string, string> add = (n, t) => { using (var w = new StreamWriter(z.CreateEntry(n).Open(), new UTF8Encoding(false))) w.Write(t); };
             add("laporan.json", Scrub(Pretty(report))); foreach (var x in log) if (Has(x, "game")) x["game"] = name(S(x, "game")); add("performa.jsonl", Scrub(string.Join("\n", log.Select(x => J.Serialize(x)))));
-            var a = ""; try { a = File.ReadAllText(Log.FilePath); } catch { } if (!games) foreach (var g in Config.Cur.Games) a = Regex.Replace(a, Regex.Escape(Path.GetFileNameWithoutExtension(g)), "(game)", RegexOptions.IgnoreCase); add("catatan.log", Scrub(a));
+            var a = ""; try { a = File.ReadAllText(Log.FilePath); } catch { } if (!games) foreach (var g in GameList.All()) a = Regex.Replace(a, Regex.Escape(g.Name), "(game)", RegexOptions.IgnoreCase); add("catatan.log", Scrub(a));
         }
         return f;
     }

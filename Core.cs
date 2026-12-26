@@ -17,7 +17,8 @@ using System.Web.Script.Serialization;
 class Config
 {
     public bool AutoRam = false; public int AutoRamPercent = 85;
-    public bool CloseToTray = true, TrayHint = false, AutoGame = true, AutoUpdate = true, PerfLog = true, AutoCompare = false, ShareGames = true;
+    public bool CloseToTray = true, TrayHint = false, AutoGame = true, AutoUpdate = true, PerfLog = true, AutoCompare = false, ShareGames = true, SteamGames = true;
+    public List<string> SteamOff = new List<string>();   // appid Steam yang diabaikan
     public bool GamePower = true, GameServices = true, GameRam = true, GamePriority = true;
     public List<string> Games = new List<string>(), CloseApps = new List<string>();
     public Dictionary<string, bool> Clean = new Dictionary<string, bool>();
@@ -44,7 +45,7 @@ class Config
                 try { if (!File.Exists(FilePath) && File.Exists(old)) { Directory.CreateDirectory(Dir); File.Copy(old, FilePath); } } catch { }
                 try { cur = new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(FilePath)); } catch { }
                 if (cur == null) cur = new Config();
-                cur.Games = cur.Games ?? new List<string>(); cur.CloseApps = cur.CloseApps ?? new List<string>();
+                cur.Games = cur.Games ?? new List<string>(); cur.SteamOff = cur.SteamOff ?? new List<string>(); cur.CloseApps = cur.CloseApps ?? new List<string>();
                 cur.Clean = cur.Clean ?? new Dictionary<string, bool>(); cur.Backup = cur.Backup ?? new Dictionary<string, List<string>>();
                 cur.Drives = cur.Drives ?? new Dictionary<string, string>(); cur.StoppedServices = cur.StoppedServices ?? new List<string>();
                 cur.AutoRamPercent = Math.Max(50, Math.Min(95, cur.AutoRamPercent));
@@ -206,12 +207,12 @@ static class Ram
         if (trim)
         {
             int fg; GetWindowThreadProcessId(GetForegroundWindow(), out fg);
-            var games = new HashSet<string>(Config.Cur.Games.Select(Path.GetFileNameWithoutExtension), StringComparer.OrdinalIgnoreCase);
+            var games = new HashSet<int>(GameList.Running().SelectMany(x => x.Value));
             foreach (var p in Process.GetProcesses()) using (p)
             {
                 try
                 {
-                    if (p.Id <= 4 || p.Id == fg || games.Contains(p.ProcessName)) continue;
+                    if (p.Id <= 4 || p.Id == fg || games.Contains(p.Id)) continue;
                     var h = OpenProcess(0x0500, false, p.Id); if (h == IntPtr.Zero) continue;
                     EmptyWorkingSet(h); CloseHandle(h);
                 }
