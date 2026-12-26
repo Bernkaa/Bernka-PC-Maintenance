@@ -6,7 +6,7 @@ Pembersih RAM, tune up 1 klik, pemeriksaan kesehatan hard disk dan SSD, dan Mode
 
 **[Unduh Bernka-PC-Maintenance-Setup.exe (versi terbaru)](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases/latest/download/Bernka-PC-Maintenance-Setup.exe)**
 
-Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**. File ini belum ditandatangani secara digital. Hash SHA-256-nya ada di [halaman rilis](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases).
+Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**. Sertifikat penanda tangannya dibuat sendiri, jadi belum dikenal Windows. Hash SHA-256-nya ada di [halaman rilis](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases).
 
 ![Beranda](docs/beranda.png)
 
@@ -63,7 +63,7 @@ Alat build (tidak ikut dibagikan), di Ubuntu: `apt install mono-complete binutil
 
 ## Code signing policy
 
-File rilis belum bertanda tangan digital. Penandatanganan gratis lewat [SignPath.io](https://signpath.io/) dengan sertifikat [SignPath Foundation](https://signpath.org/) sudah diajukan pada 26 Desember 2026 dan menunggu persetujuan. Peran tim, privasi, status pendaftaran, dan cara memeriksa keaslian file ada di [PENANDATANGANAN.md](PENANDATANGANAN.md).
+Mulai versi 1.1.2, file rilis ditandatangani dengan sertifikat yang dibuat sendiri. Windows belum mengenal sertifikat ini, jadi peringatan SmartScreen tetap muncul. Penandatanganan gratis lewat [SignPath.io](https://signpath.io/) dengan sertifikat [SignPath Foundation](https://signpath.org/) sudah diajukan pada 26 Desember 2026 dan menunggu persetujuan. Peran tim, privasi, status pendaftaran, dan cara memeriksa keaslian file ada di [PENANDATANGANAN.md](PENANDATANGANAN.md).
 
 ## English
 

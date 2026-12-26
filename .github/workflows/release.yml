@@ -28,6 +28,10 @@ jobs:
         run: |
           V=$(grep -oP 'Version = "\K[0-9.]+' Update.cs); echo "V=$V" >> "$GITHUB_ENV"
           [ -z "$TAG" ] || [ "v$V" = "$TAG" ] || { echo "::error::Tag $TAG tidak sama dengan versi di Update.cs ($V). Hapus rilis ini dan buat ulang dengan tag v$V."; exit 1; }
+      - name: Pastikan penandatanganan sudah disiapkan
+        if: github.event_name == 'release' && vars.SIGNPATH_ORGANIZATION_ID == '' && env.ADA_SERTIFIKAT != 'true'
+        run: |
+          echo "::error::Secret SIGN_PFX_BASE64 dan SIGN_PASS belum ada. Jalankan alat/buat-sertifikat.ps1 di PC Anda, lalu klik Re-run jobs di halaman ini."; exit 1
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete binutils-mingw-w64-x86-64 gcc osslsigncode
       - run: ./build.sh && mkdir hasil && cp "build/$FILE" hasil/
       - name: Simpan file yang akan ditandatangani

@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Status:** file rilis belum bertanda tangan Authenticode. Pendaftaran ke program open source [SignPath Foundation](https://signpath.org/) sudah dikirim pada 26 Desember 2026 dan menunggu persetujuan. Halaman ini diperbarui bila sudah disetujui. *[English below](#english)*
+**Status:** mulai versi 1.1.2, file rilis ditandatangani dengan sertifikat yang dibuat sendiri (self-signed). Windows belum mengenalnya, jadi peringatan SmartScreen tetap muncul. Pendaftaran ke program open source [SignPath Foundation](https://signpath.org/) sudah dikirim pada 26 Desember 2026 dan menunggu persetujuan. Halaman ini diperbarui bila sudah disetujui. *[English below](#english)*
 
 - **Yang ditandatangani:** hanya `Bernka-PC-Maintenance-Setup.exe` yang dibangun GitHub Actions dari kode di repo ini.
 - **Penulis dan peninjau:** [Bernkaa](https://github.com/Bernkaa)
@@ -16,7 +16,27 @@ Mulai versi 1.1.1, setiap rilis punya bukti kriptografis dari GitHub bahwa file 
 
     gh attestation verify Bernka-PC-Maintenance-Setup.exe --repo Bernkaa/Bernka-PC-Maintenance
 
-## Mengaktifkan penandatanganan (untuk pemilik repo)
+## Sertifikat buatan sendiri
+
+- **Gunanya:** file yang diubah setelah ditandatangani langsung ketahuan, dan setiap rilis bisa dipastikan berasal dari kunci yang sama. Sidik jari sertifikat dicantumkan di setiap rilis, dan sertifikat publiknya dilampirkan sebagai `Bernka-sertifikat.cer`.
+- **Batasnya:** pemeriksa identitasnya tidak ada selain pemilik repo ini. **Pengguna umum tidak perlu dan tidak disarankan memasang sertifikat ini** ke daftar tepercaya Windows.
+- **Memeriksa:** klik kanan file > Properties > Digital Signatures, lalu cocokkan sidik jarinya dengan halaman rilis.
+
+### Menyiapkannya (untuk pemilik repo, sekali saja)
+
+Jalankan di PC sendiri, bukan sebagai Administrator:
+
+    powershell -ExecutionPolicy Bypass -File buat-sertifikat.ps1
+
+Kunci privat dibuat di PC itu dan disimpan sebagai secret `SIGN_PFX_BASE64` dan `SIGN_PASS` di repo ini. Sertifikat berlaku 5 tahun. Jangan membagikan kedua nilai itu.
+
+Supaya nama Anda tampil sebagai penerbit di PC sendiri, tambahkan `-PercayaDiPCIni`. Akibatnya, siapa pun yang mendapatkan kunci privat itu bisa membuat program yang dipercaya PC tersebut. Untuk membatalkan, hapus sertifikatnya dari `certmgr.msc` di **Trusted Root Certification Authorities** dan **Trusted Publishers**.
+
+Bila kuncinya bocor, hapus kedua secret, hapus sertifikat dari PC, jalankan skrip lagi, dan umumkan sidik jari yang baru.
+
+Bila SignPath sudah aktif, SignPath yang dipakai dan sertifikat sendiri dilewati.
+
+## Mengaktifkan SignPath (untuk pemilik repo)
 
 1. Tunggu email persetujuan dari SignPath, lalu aktifkan juga verifikasi dua langkah di akun SignPath.
 2. Setelah disetujui, buka **Settings > Secrets and variables > Actions** di repo ini dan isi dari akun SignPath:
@@ -26,7 +46,7 @@ Mulai versi 1.1.1, setiap rilis punya bukti kriptografis dari GitHub bahwa file 
 
 ## English
 
-**Status:** releases are not Authenticode-signed yet. An application to the SignPath Foundation was submitted on 26 December 2026 and is pending. Once approved: free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+**Status:** from version 1.1.2, releases are signed with a self-signed developer certificate, which Windows does not trust by default. An application to the SignPath Foundation was submitted on 26 December 2026 and is pending. Once approved: free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
 - **Signed artifact:** only `Bernka-PC-Maintenance-Setup.exe`, built by GitHub Actions from this repository
 - **Committers and reviewers:** [Bernkaa](https://github.com/Bernkaa)
