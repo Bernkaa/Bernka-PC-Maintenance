@@ -15,7 +15,7 @@ Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**
 | Menu | Isi |
 | --- | --- |
 | Beranda | Peta RAM (dipakai, cache, kosong), tombol **Bersihkan RAM**, pemakai RAM terbesar |
-| Perawatan | Tune up 1 klik: file sementara, cache browser, laporan error, DNS, TRIM SSD, RAM. Opsional: Recycle Bin, sisa Windows Update, cache shader, DISM + SFC |
+| Perawatan | Tune up 1 klik: file sementara, cache browser, laporan error, DNS, TRIM SSD, RAM. Opsional: Recycle Bin, sisa Windows Update, DISM + SFC. Cache shader game tidak pernah dihapus |
 | Kesehatan Drive | Kondisi, sisa umur, suhu, jam pakai, sektor rusak, rincian SMART, dan uji baca |
 | Mode Game | Paket daya High performance, jeda layanan latar, tutup aplikasi pilihan, naikkan prioritas game. Bisa menyala sendiri saat game dibuka |
 | Setelan Windows | Game Mode, perekaman latar Xbox, penjadwalan GPU, akselerasi mouse, animasi, dan lainnya |

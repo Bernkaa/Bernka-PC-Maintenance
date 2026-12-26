@@ -43,17 +43,21 @@ static class Cleaner
 
     // Menelusuri folder tanpa pernah masuk ke junction atau symlink, supaya tidak menghapus isi folder lain
     static bool Link(string d) { try { return (File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0; } catch { return true; } }
+    // Cache shader game tidak pernah dihapus oleh fungsi mana pun, supaya game tidak perlu menyusunnya ulang. Dicek di sini karena semua penghapusan file lewat Walk.
+    static readonly System.Text.RegularExpressions.Regex keepDir = new System.Text.RegularExpressions.Regex(@"shader|pipeline_?cache|^D3DSCache$|^(DX|DXC|GL|OGL|VK|Vulkan|NV|GPU|PSO|DXVK)_?Cache$|^NVIDIA Corporation$|^AMD$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    static readonly System.Text.RegularExpressions.Regex keepFile = new System.Text.RegularExpressions.Regex(@"shader|pipeline_?cache|pso_?cache|dxvk-cache|\.(cso|nvph|dxbc|dxil|spv)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    public static bool ShaderDir(string d) { return keepDir.IsMatch(Path.GetFileName(d.TrimEnd('\\'))); }
     static void Walk(string dir, DateTime before, Action<FileInfo> file, Action<string> after, Func<bool> cancel)
     {
-        if (cancel() || !Directory.Exists(dir) || Link(dir)) return;
+        if (cancel() || !Directory.Exists(dir) || Link(dir) || ShaderDir(dir)) return;
         string[] fs = new string[0], ds = new string[0];
         try { fs = Directory.GetFiles(dir); ds = Directory.GetDirectories(dir); } catch { }
         foreach (var f in fs)
         {
-            if (cancel()) return;
+            if (cancel()) return; if (keepFile.IsMatch(Path.GetFileName(f))) continue;
             try { var i = new FileInfo(f); if (i.LastWriteTimeUtc < before && i.CreationTimeUtc < before) file(i); } catch { }
         }
-        foreach (var d in ds) { Walk(d, before, file, after, cancel); if (after != null && !Link(d)) after(d); }
+        foreach (var d in ds) { Walk(d, before, file, after, cancel); if (after != null && !Link(d) && !ShaderDir(d)) after(d); }
     }
     public static long Measure(IEnumerable<string> dirs, TimeSpan age)
     { long n = 0; foreach (var d in dirs) Walk(d, DateTime.UtcNow - age, f => n += f.Length, null, () => false); return n; }
@@ -92,7 +96,7 @@ static class Cleaner
         {
             var root = Path.Combine(Sys.Local, b.Root); if (!Directory.Exists(root) || closedOnly && Running(b.Proc)) continue;
             foreach (var prof in Directory.GetDirectories(root))
-                foreach (var s in b.Firefox ? new[] { "cache2" } : new[] { "Cache", "Code Cache", "GPUCache" })
+                foreach (var s in b.Firefox ? new[] { "cache2" } : new[] { "Cache", "Code Cache" })
                 { var d = Path.Combine(prof, s); if (Directory.Exists(d)) yield return d; }
         }
     }
@@ -101,7 +105,7 @@ static class Cleaner
     {
         var w = Sys.WinDir; var l = Sys.Local; var pd = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData); var ssd = IsSsd();
         var L = new List<CleanTask>();
-        L.Add(Files("temp", "File sementara", "Folder Temp Windows dan aplikasi. File yang berumur kurang dari 24 jam tidak disentuh.", true, 24, () => new[] { Path.Combine(l, "Temp"), Path.Combine(w, "Temp") }));
+        L.Add(Files("temp", "File sementara", "Folder Temp Windows dan aplikasi. File yang berumur kurang dari 24 jam tidak disentuh, begitu juga cache shader game.", true, 24, () => new[] { Path.Combine(l, "Temp"), Path.Combine(w, "Temp") }));
         L.Add(Files("wer", "Laporan error dan crash dump", "Sisa laporan saat aplikasi atau Windows pernah crash.", true, 24, () => new[] { Path.Combine(l, "CrashDumps"), Path.Combine(l, @"Microsoft\Windows\WER"), Path.Combine(pd, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(pd, @"Microsoft\Windows\WER\ReportQueue"), Path.Combine(w, "Minidump") }));
         var br = Files("browser", "Cache browser", "Chrome, Edge, Brave, Firefox. Kata sandi, riwayat, dan login tidak ikut terhapus. Browser yang terbuka dilewati.", true, 0, () => BrowserDirs(true));
         var run0 = br.Run; br.Run = c => { var open = Browsers.Where(b => Directory.Exists(Path.Combine(l, b.Root)) && Running(b.Proc)).Select(b => b.Name).ToArray(); return run0(c) + (open.Length > 0 ? ". " + string.Join(", ", open) + " sedang terbuka, dilewati" : ""); };
@@ -117,7 +121,6 @@ static class Cleaner
         var wu = Files("wu", "Unduhan Windows Update", "Sisa unduhan pembaruan. Pembaruan yang belum terpasang akan diunduh ulang.", false, 0, () => new[] { Path.Combine(w, @"SoftwareDistribution\Download") });
         var run1 = wu.Run; wu.Run = c => { var st = new List<string>(); try { Services.Stop(new[] { "wuauserv", "bits" }, st.Add); return run1(c); } finally { Services.Start(st); } };
         L.Add(wu);
-        L.Add(Files("shader", "Cache shader DirectX", "Hanya perlu bila grafis game rusak atau sering crash. Setelahnya game akan tersendat sebentar saat membangun ulang shader.", false, 0, () => new[] { Path.Combine(l, "D3DSCache") }));
         L.Add(new CleanTask { Id = "sfc", Title = "Perbaiki file sistem Windows", Note = "Menjalankan DISM lalu SFC bawaan Windows. Biasanya 10 sampai 30 menit dan butuh internet.", Default = false,
             Run = c => { int d = Sys.Run("dism.exe", "/Online /Cleanup-Image /RestoreHealth", 3600 * 1000); if (c()) return "DISM selesai (kode " + d + "), SFC dibatalkan"; int s = Sys.Run("sfc.exe", "/scannow", 3600 * 1000);
                 return d == 0 && s == 0 ? "File sistem sudah diperiksa dan baik" : "Ada yang belum bisa diperbaiki (DISM " + d + ", SFC " + s + "). Rinciannya di C:\\Windows\\Logs\\CBS\\CBS.log"; } });

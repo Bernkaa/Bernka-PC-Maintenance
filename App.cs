@@ -146,7 +146,8 @@ partial class Main_ : Form
         if (hasGames && (c.AutoGame || c.PerfLog) && !watching && !gameBusy)
         {
             watching = true; full = cp >= 90 ? Math.Min(full + 1, 8) : cp < 75 ? Math.Max(full - 1, 0) : full; if (full >= 3) crowded = true; else if (full == 0) crowded = false;
-            bool boost = c.GamePriority && GameMode.Active && !crowded;   // prosesor penuh (misalnya game menyusun shader): beri giliran ke Steam dan aplikasi lain ShowTest();
+            bool boost = c.GamePriority && GameMode.Active && !crowded;   // prosesor penuh (misalnya game menyusun shader): beri giliran ke Steam dan aplikasi lain
+            ShowTest();
             Bg(() => { int[] ids; var x = GameMode.Running(boost, out ids); Tracker.Update(x, ids, GameMode.Active, cp, m.Percent); return x; }, g =>
             {
                 watching = false; if (gameBusy) return;
