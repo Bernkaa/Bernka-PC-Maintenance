@@ -17,7 +17,7 @@ partial class Main_
     {
         pInfo = Ui.Lbl(p, "", 28, 64, 684, 24, 10, false, Ui.Muted);
         var c = Ui.CardAt(p, 28, 98, 684, 236); Ui.Lbl(c, "Dampak Mode Game pada FPS", 20, 14, 400, 26, 12, true);
-        int[] x = { 20, 200, 320, 440 }; var hd = new[] { "Game", "Tanpa", "Dengan", "Hasil" }; for (int i = 0; i < 4; i++) Ui.Lbl(c, hd[i], x[i], 46, 200, 20, 9, false, Ui.Muted);
+        int[] x = { 20, 200, 320, 440 }; var hd = new[] { "Game", "Tanpa", "Dengan", "Hasil" }; for (int i = 0; i < 4; i++) Ui.Lbl(c, hd[i], x[i], 46, (i < 3 ? x[i + 1] - x[i] : 220) - 6, 20, 9, false, Ui.Muted);
         pGames = Ui.At(new ScrollPanel { AutoScroll = true, BackColor = Ui.Card }, 12, 68, 660, 156); Ui.Dark(pGames); c.Controls.Add(pGames);
         var k = Ui.CardAt(p, 28, 346, 684, 126); Ui.Lbl(k, "Keandalan 30 hari", 20, 14, 400, 26, 12, true); pStat = new Label[8]; var st = new[] { "Aplikasi berjalan", "Berhenti mendadak", "Fitur gagal", "Beban aplikasi ini" };
         for (int i = 0; i < 4; i++) { Ui.Lbl(k, st[i], 20 + i * 164, 48, 160, 18, 9, false, Ui.Muted); pStat[i] = Ui.Lbl(k, "", 20 + i * 164, 66, 160, 26, 12, true); pStat[i + 4] = Ui.Lbl(k, "", 20 + i * 164, 94, 160, 20, 9, false, Ui.Muted); }
