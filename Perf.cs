@@ -1,0 +1,223 @@
+// Copyright (c) 2026 Alvian William Yudhistira
+// SPDX-License-Identifier: MIT
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Management;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using Rec = System.Collections.Generic.Dictionary<string, object>;
+
+// Log performa dan keandalan. Disimpan di PC ini saja (satu baris JSON per kejadian) dan tidak pernah dikirim otomatis.
+// Penjelasan tiap kejadian ada di MASUKAN.md.
+static class Perf
+{
+    [DllImport("kernel32")] static extern bool QueryUnbiasedInterruptTime(out ulong t);
+    [DllImport("kernel32")] static extern ulong GetTickCount64();
+    [DllImport("user32")] static extern int GetGuiResources(IntPtr h, int f);
+    static readonly object gate = new object(); public const int KeepDays = 60; const long MaxBytes = 4 << 20;
+    public static string FilePath { get { return Path.Combine(Config.Dir, "performa.jsonl"); } }
+    static string MarkPath { get { return Path.Combine(Config.Dir, "sesi.json"); } }
+    static JavaScriptSerializer J { get { return new JavaScriptSerializer { MaxJsonLength = 32 << 20 }; } }
+    // Detik sejak PC menyala, tanpa menghitung waktu tidur
+    public static double Clock { get { ulong t; QueryUnbiasedInterruptTime(out t); return t / 1e7; } }
+    public static Rec R(params object[] kv) { var d = new Rec(); for (int i = 0; i + 1 < kv.Length; i += 2) d[(string)kv[i]] = kv[i + 1]; return d; }
+
+    public static void Write(string e, Rec d)
+    {
+        if (!Config.Cur.PerfLog) return;
+        try
+        {
+            var o = R("t", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), "v", AppInfo.Version, "e", e); if (d != null) foreach (var x in d) o[x.Key] = x.Value;
+            lock (gate) { Directory.CreateDirectory(Config.Dir); File.AppendAllText(FilePath, J.Serialize(o) + "\n"); }
+        }
+        catch { }
+    }
+    public static List<Rec> Read(int days)
+    {
+        var l = new List<Rec>(); string[] a; lock (gate) { if (!File.Exists(FilePath)) return l; a = File.ReadAllLines(FilePath); }
+        var min = DateTime.UtcNow.AddDays(-days).ToString("yyyy-MM-ddTHH:mm:ssZ");
+        foreach (var s in a) try { var d = J.DeserializeObject(s) as Rec; if (d != null && string.CompareOrdinal(S(d, "t"), min) >= 0) l.Add(d); } catch { }   // baris yang terpotong dilewati
+        return l;
+    }
+    static void Trim()
+    {
+        lock (gate) try
+        {
+            if (!File.Exists(FilePath)) return; var min = "{\"t\":\"" + DateTime.UtcNow.AddDays(-KeepDays).ToString("yyyy-MM-dd"); var a = File.ReadAllLines(FilePath); var keep = a.Where(x => string.CompareOrdinal(x, min) >= 0).ToList();
+            long size = keep.Sum(x => (long)x.Length + 1); int skip = 0; while (size > MaxBytes && skip < keep.Count) size -= keep[skip++].Length + 1;
+            if (skip > 0 || keep.Count != a.Length) File.WriteAllLines(FilePath, keep.Skip(skip));
+        }
+        catch { }
+    }
+    public static string S(Rec d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : ""; }
+    public static double N(Rec d, string k) { object v; if (!d.TryGetValue(k, out v) || v == null) return 0; try { return Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture); } catch { return 0; } }
+    public static bool B(Rec d, string k) { object v; return d.TryGetValue(k, out v) && v is bool && (bool)v; }
+    static bool Has(Rec d, string k) { object v; return d.TryGetValue(k, out v) && v != null; }
+
+    // Mencatat lama dan hasil sebuah pekerjaan. Kesalahan tetap diteruskan ke pemanggil.
+    public static T Time<T>(string name, Func<T> f, Func<T, bool> good = null)
+    {
+        double t = Clock; try { var r = f(); Write("kerja", R("nama", name, "ms", (int)((Clock - t) * 1000), "ok", good == null || good(r))); return r; }
+        catch (Exception x) { Write("kerja", R("nama", name, "ms", (int)((Clock - t) * 1000), "ok", false)); Fault(name, x); throw; }
+    }
+    public static void Fault(string where, Exception x)
+    {
+        var top = (x.StackTrace ?? "").Split('\n').Select(l => Regex.Match(l, @"at (\S+?)\s*[\(<\[]").Groups[1].Value).Where(v => v != "").Take(4);
+        Write("galat", R("di", where, "jenis", x.GetType().Name, "pesan", Cut(Scrub(x.Message), 200), "jejak", string.Join(" < ", top)));
+    }
+    static string Cut(string s, int n) { return s.Length <= n ? s : s.Substring(0, n); }
+
+    // ---------- Sesi: penanda yang tertinggal berarti aplikasi berhenti tidak wajar
+    static double lastTick, lastSample; static TimeSpan lastCpu; static DateTime begun;
+    public static void Begin(double startupMs)
+    {
+        Trim(); begun = DateTime.UtcNow;
+        try
+        {
+            if (File.Exists(MarkPath))
+            {
+                var m = J.DeserializeObject(File.ReadAllText(MarkPath)) as Rec; var alive = DateTime.Parse(S(m, "hidup"), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal); var boot = DateTime.UtcNow.AddMilliseconds(-(double)GetTickCount64());
+                // PC menyala setelah tanda hidup terakhir: yang mati adalah PC-nya, bukan aplikasinya
+                Write("berhenti_mendadak", R("sebab", boot > alive ? "pc_mati" : "aplikasi", "versi", S(m, "v"), "menit", (int)N(m, "menit"), "sedang", S(m, "sedang"), "mode_game", B(m, "mode")));
+            }
+        }
+        catch { }
+        Write("mulai", R("ms", (int)startupMs, "windows", Os(), "admin", Sys.IsAdmin)); lastTick = lastSample = Clock; using (var p = Process.GetCurrentProcess()) lastCpu = p.TotalProcessorTime; Alive("");
+    }
+    public static string Busy = "";
+    static void Alive(string busy) { if (!Config.Cur.PerfLog) return; try { Directory.CreateDirectory(Config.Dir); File.WriteAllText(MarkPath, J.Serialize(R("v", AppInfo.Version, "hidup", DateTime.UtcNow.ToString("o"), "menit", (int)(DateTime.UtcNow - begun).TotalMinutes, "sedang", busy, "mode", GameMode.Active))); } catch { } }
+    public static void SetBusy(string s) { Busy = s; Alive(s); }
+    public static void End(string why) { Write("selesai", R("sebab", why, "menit", (int)(DateTime.UtcNow - begun).TotalMinutes)); try { File.Delete(MarkPath); } catch { } }
+    // Dipanggil dari UI tiap 2 detik. Bila jaraknya jauh lebih lama, berarti tampilan sempat macet.
+    public static void Beat()
+    {
+        double now = Clock, gap = now - lastTick; lastTick = now; if (gap > 6 && gap < 3600) Write("macet", R("ms", (int)((gap - 2) * 1000), "sedang", Busy));
+        if (now - lastSample < 600) return; SelfSample(now);
+    }
+    public static void SelfSample(double now)
+    {
+        using (var p = Process.GetCurrentProcess()) { var c = p.TotalProcessorTime; double dt = Math.Max(0.001, now - lastSample); Write("diri", R("cpu", Math.Round((c - lastCpu).TotalSeconds / dt / Environment.ProcessorCount * 100, 2), "ram_mb", (int)(p.WorkingSet64 >> 20), "privat_mb", (int)(p.PrivateMemorySize64 >> 20), "handle", p.HandleCount, "gdi", GetGuiResources(p.Handle, 0), "thread", p.Threads.Count)); lastCpu = c; lastSample = now; }
+        Alive(Busy);
+    }
+
+    // ---------- Dampak Mode Game
+    public class Side { public int Sessions; public double Fps, Low1, Stutter, Min, Max; }
+    public class Impact { public string Game, Verdict, Text; public Side Off, On; public double? Delta, DeltaLow; }
+    static double Med(IEnumerable<double> v) { var a = v.OrderBy(x => x).ToArray(); return a.Length == 0 ? 0 : a.Length % 2 == 1 ? a[a.Length / 2] : (a[a.Length / 2 - 1] + a[a.Length / 2]) / 2; }
+    static double Pct(IEnumerable<double> v, double q) { var a = v.OrderBy(x => x).ToArray(); return a.Length == 0 ? 0 : a[(int)Math.Min(a.Length - 1, Math.Ceiling(a.Length * q) - 1 < 0 ? 0 : Math.Ceiling(a.Length * q) - 1)]; }
+    static Side Of(List<Rec> l) { return l.Count == 0 ? null : new Side { Sessions = l.Count, Fps = Med(l.Select(x => N(x, "fps"))), Low1 = Med(l.Select(x => N(x, "low1"))), Stutter = Med(l.Select(x => N(x, "sendat_per_menit"))), Min = l.Min(x => N(x, "fps")), Max = l.Max(x => N(x, "fps")) }; }
+    public const int NeedSessions = 2;
+    // Hanya menyimpulkan bila tiap sisi punya cukup sesi, selisihnya minimal 3%, dan rentang hasilnya tidak saling menutupi
+    public static List<Impact> Impacts(List<Rec> log)
+    {
+        var r = new List<Impact>();
+        foreach (var g in log.Where(x => S(x, "e") == "sesi_game" && Has(x, "fps")).GroupBy(x => S(x, "game")))
+        {
+            var i = new Impact { Game = g.Key, Off = Of(g.Where(x => !B(x, "mode")).ToList()), On = Of(g.Where(x => B(x, "mode")).ToList()) };
+            int a = i.Off == null ? 0 : i.Off.Sessions, b = i.On == null ? 0 : i.On.Sessions;
+            if (a > 0 && b > 0) { i.Delta = Math.Round((i.On.Fps / i.Off.Fps - 1) * 100, 1); if (i.Off.Low1 > 0) i.DeltaLow = Math.Round((i.On.Low1 / i.Off.Low1 - 1) * 100, 1); }
+            if (a < NeedSessions || b < NeedSessions) { i.Verdict = "kurang_data"; i.Text = "Perlu " + (a < NeedSessions ? (NeedSessions - a) + " sesi tanpa" : "") + (a < NeedSessions && b < NeedSessions ? " dan " : "") + (b < NeedSessions ? (NeedSessions - b) + " sesi dengan" : "") + " Mode Game"; }
+            else if (Math.Abs(i.Delta.Value) < 3) { i.Verdict = "sama"; i.Text = "Tidak ada beda berarti"; }
+            else if (i.Delta > 0 ? i.On.Min > i.Off.Fps && i.Off.Max < i.On.Fps : i.On.Max < i.Off.Fps && i.Off.Min > i.On.Fps) { i.Verdict = i.Delta > 0 ? "lebih_baik" : "lebih_buruk"; i.Text = i.Delta > 0 ? "Lebih lancar dengan Mode Game" : "Lebih lambat dengan Mode Game"; }
+            else { i.Verdict = "belum_pasti"; i.Text = "Hasil antar-sesi masih naik turun"; }
+            r.Add(i);
+        }
+        return r.OrderByDescending(x => (x.Off == null ? 0 : x.Off.Sessions) + (x.On == null ? 0 : x.On.Sessions)).ToList();
+    }
+    public static bool? LastMode(string game) { var x = Read(KeepDays).LastOrDefault(d => S(d, "e") == "sesi_game" && S(d, "game") == game && Has(d, "fps")); return x == null ? (bool?)null : B(x, "mode"); }
+
+    // ---------- Laporan untuk pengembang
+    static string Os() { try { using (var k = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64).OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) { int b; int.TryParse(Convert.ToString(k.GetValue("CurrentBuildNumber")), out b); return (Convert.ToString(k.GetValue("InstallationType")) == "Server" ? "Server " : b >= 22000 ? "11 " : "10 ") + k.GetValue("DisplayVersion") + " (" + b + "." + k.GetValue("UBR") + ")"; } } catch { return "?"; } }
+    static List<string> Wmi(string cls, string prop) { var l = new List<string>(); try { using (var s = new ManagementObjectSearcher("SELECT " + prop + " FROM " + cls)) foreach (ManagementObject o in s.Get()) l.Add(Regex.Replace(Convert.ToString(o[prop]) ?? "", @"\s+", " ").Trim()); } catch { } return l; }
+    // Menghapus nama pengguna, nama PC, folder pribadi, dan email dari teks
+    public static string Scrub(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return ""; s = Regex.Replace(s, @"(?i)([a-z]:\\+users\\+)[^\\/:*?""<>|\r\n]+", "$1(pengguna)"); s = Regex.Replace(s, @"[\w.+-]+@[\w-]+\.[\w.]+", "(email)");
+        foreach (var n in new[] { Environment.UserName, Environment.MachineName }) if (n != null && n.Length >= 3) s = Regex.Replace(s, @"(?i)(?<![\w])" + Regex.Escape(n) + @"(?![\w])", "(disamarkan)"); return s;
+    }
+    static Func<string, string> Namer(bool games) { var m = new Dictionary<string, string>(); return g => { if (games || g == "") return g; string v; if (!m.TryGetValue(g, out v)) m[g] = v = "Game " + (m.Count + 1); return v; }; }
+    public static Rec Summary(List<Rec> log, int days)
+    {
+        Func<string, List<Rec>> E = e => log.Where(x => S(x, "e") == e).ToList(); var self = E("diri"); var end = E("selesai"); var stop = E("berhenti_mendadak"); var start = E("mulai");
+        var o = R("hari", days, "sesi", start.Count, "jam_jalan", Math.Round((end.Sum(x => N(x, "menit")) + stop.Sum(x => N(x, "menit"))) / 60, 1), "berhenti_mendadak", stop.Count(x => S(x, "sebab") == "aplikasi"), "pc_mati", stop.Count(x => S(x, "sebab") == "pc_mati"), "saat_berhenti", stop.Where(x => S(x, "sebab") == "aplikasi").Select(x => S(x, "sedang")).Where(x => x != "").Distinct().Take(5).ToArray(), "macet", E("macet").Count, "macet_maks_ms", E("macet").Select(x => N(x, "ms")).DefaultIfEmpty(0).Max(), "buka_ms", Med(start.Select(x => N(x, "ms"))));
+        o["diri"] = self.Count == 0 ? null : R("sampel", self.Count, "cpu_median", Med(self.Select(x => N(x, "cpu"))), "cpu_p95", Pct(self.Select(x => N(x, "cpu")), .95), "ram_mb_median", Med(self.Select(x => N(x, "ram_mb"))), "privat_mb_maks", self.Max(x => N(x, "privat_mb")), "handle_awal", N(self[0], "handle"), "handle_maks", self.Max(x => N(x, "handle")), "gdi_maks", self.Max(x => N(x, "gdi")));
+        o["kerja"] = E("kerja").GroupBy(x => S(x, "nama")).Select(g => R("nama", g.Key, "n", g.Count(), "gagal", g.Count(x => !B(x, "ok")), "ms_median", Med(g.Select(x => N(x, "ms"))), "ms_p95", Pct(g.Select(x => N(x, "ms")), .95))).OrderByDescending(x => N(x, "gagal")).ThenByDescending(x => N(x, "n")).Take(20).ToArray();
+        o["galat"] = E("galat").GroupBy(x => S(x, "di") + "|" + S(x, "jenis") + "|" + S(x, "jejak")).Select(g => R("di", S(g.Last(), "di"), "jenis", S(g.Last(), "jenis"), "pesan", S(g.Last(), "pesan"), "jejak", S(g.Last(), "jejak"), "n", g.Count(), "versi", S(g.Last(), "v"), "terakhir", S(g.Last(), "t"))).OrderByDescending(x => N(x, "n")).Take(8).ToArray(); return o;
+    }
+    static Rec SideRec(Side s) { return s == null ? null : R("sesi", s.Sessions, "fps", Math.Round(s.Fps, 1), "low1", Math.Round(s.Low1, 1), "sendat_per_menit", Math.Round(s.Stutter, 2)); }
+    public static Rec Report(int days, bool games, List<Drive> drives)
+    {
+        var log = Read(days); var name = Namer(games); var c = Config.Cur; var m = Ram.Read();
+        var o = R("skema", 1, "versi", AppInfo.Version, "dibuat", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), "windows", Os());
+        o["pc"] = R("prosesor", Wmi("Win32_Processor", "Name").FirstOrDefault() ?? "", "thread", Environment.ProcessorCount, "ram_gb", Math.Round(m.Total / 1073741824.0), "gpu", Wmi("Win32_VideoController", "Name").Take(3).ToArray(), "drive", (drives ?? new List<Drive>()).Take(8).Select(d => R("model", d.Model, "jenis", d.Kind, "bus", d.Bus, "status", Disks.StatusText(d.Status), "persen", d.Percent, "sumber", d.Source)).ToArray());
+        o["setelan"] = R("game_terdaftar", c.Games.Count, "auto_game", c.AutoGame, "daya", c.GamePower, "layanan", c.GameServices, "ram", c.GameRam, "prioritas", c.GamePriority, "auto_ram", c.AutoRam, "banding_otomatis", c.AutoCompare);
+        o["keandalan"] = Summary(log, days);
+        var d2 = log.Where(x => S(x, "e") == "dampak").ToList(); o["dampak_awal"] = d2.Count == 0 ? null : R("n", d2.Count, "ram_mb", Med(d2.Select(x => N(x, "ram_mb"))), "proses", Med(d2.Select(x => N(x, "proses"))), "cpu", Med(d2.Where(x => !B(x, "game_jalan")).Select(x => N(x, "cpu"))));
+        o["game"] = Impacts(log).Take(10).Select(i => R("game", name(i.Game), "tanpa", SideRec(i.Off), "dengan", SideRec(i.On), "selisih_fps", i.Delta, "selisih_low1", i.DeltaLow, "hasil", i.Verdict)).ToArray();
+        o["game_tanpa_fps"] = log.Count(x => S(x, "e") == "sesi_game" && !Has(x, "fps")); return o;
+    }
+    public static string Pretty(Rec o)
+    {
+        var s = J.Serialize(o); var b = new StringBuilder(); int d = 0; bool q = false;
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = s[i]; if (c == '"' && (i == 0 || s[i - 1] != '\\' || i > 1 && s[i - 2] == '\\')) q = !q; if (q) { b.Append(c); continue; }
+            if (c == '{' || c == '[') { b.Append(c); if (s[i + 1] == '}' || s[i + 1] == ']') continue; d++; b.Append('\n').Append(' ', d); }
+            else if (c == '}' || c == ']') { if (s[i - 1] != '{' && s[i - 1] != '[') { d--; b.Append('\n').Append(' ', d); } b.Append(c); }
+            else if (c == ',') { b.Append(c).Append('\n').Append(' ', d); } else if (c == ':') b.Append(": "); else b.Append(c);
+        }
+        return b.ToString();
+    }
+    // File log lengkap yang sudah disamarkan, untuk dilampirkan bila diminta
+    public static string SaveZip(string folder, Rec report, int days, bool games)
+    {
+        var f = Path.Combine(folder, "Bernka-log-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip"); var name = Namer(games); var log = Read(days);
+        using (var fs = File.Create(f)) using (var z = new ZipArchive(fs, ZipArchiveMode.Create))
+        {
+            Action<string, string> add = (n, t) => { using (var w = new StreamWriter(z.CreateEntry(n).Open(), new UTF8Encoding(false))) w.Write(t); };
+            add("laporan.json", Scrub(Pretty(report))); foreach (var x in log) if (Has(x, "game")) x["game"] = name(S(x, "game")); add("performa.jsonl", Scrub(string.Join("\n", log.Select(x => J.Serialize(x)))));
+            var a = ""; try { a = File.ReadAllText(Log.FilePath); } catch { } if (!games) foreach (var g in Config.Cur.Games) a = Regex.Replace(a, Regex.Escape(Path.GetFileNameWithoutExtension(g)), "(game)", RegexOptions.IgnoreCase); add("catatan.log", Scrub(a));
+        }
+        return f;
+    }
+}
+
+// Mencatat satu sesi bermain per keadaan Mode Game. Bila Mode Game diubah di tengah permainan, sesinya dipecah dua.
+static class Tracker
+{
+    static readonly object gate = new object(); static FrameMeter meter; static string game; static bool mode, warm; static double began; static int gone; static readonly List<double> cpu = new List<double>(), ram = new List<double>();
+    public static double WarmSeconds = 45, MinSeconds = 120;   // awal sesi (layar muat dan menu) tidak dihitung
+    public static string Current { get { return game; } }
+    static void Open(string g, bool m, int[] pids) { game = g; mode = m; warm = false; gone = 0; began = Perf.Clock; cpu.Clear(); ram.Clear(); if (meter == null) try { meter = new FrameMeter(); } catch (Exception e) { Perf.Fault("pencatat_frame", e); } if (meter != null) { meter.Pids = pids; meter.Reset(); } }
+    static void Close()
+    {
+        if (game == null) return; double sec = Perf.Clock - began - WarmSeconds; var f = warm && meter != null ? meter.Stats() : null;
+        if (warm && sec >= MinSeconds)
+        {
+            var d = Perf.R("game", game, "mode", mode, "detik", (int)sec, "cpu", cpu.Count == 0 ? 0 : Math.Round(cpu.Average(), 1), "ram_persen", ram.Count == 0 ? 0 : Math.Round(ram.Average(), 1));
+            // Angka FPS hanya disimpan bila frame tercatat hampir sepanjang sesi; selebihnya tidak bisa dibandingkan
+            if (f != null && f.Seconds >= Math.Min(60, MinSeconds) && f.Frames >= 100) { d["fps"] = Math.Round(f.Fps, 1); d["low1"] = Math.Round(f.Low1, 1); d["frame"] = f.Frames; d["sendat_per_menit"] = Math.Round(f.Stutters / f.Seconds * 60, 2); }
+            Perf.Write("sesi_game", d);
+        }
+        game = null;
+    }
+    public static void Update(string g, int[] pids, bool m, int cpuNow, int ramNow)
+    {
+        lock (gate)
+        {
+            if (!Config.Cur.PerfLog) { Shut(); return; }
+            if (g == null) { if (game != null && ++gone >= 3) Shut(); return; }
+            gone = 0; if (game != null && (game != g || mode != m)) Close(); if (game == null) { Open(g, m, pids); return; }
+            if (meter != null) meter.Pids = pids; if (!warm) { if (Perf.Clock - began >= WarmSeconds) { warm = true; if (meter != null) meter.Reset(); } return; } cpu.Add(cpuNow); ram.Add(ramNow);
+        }
+    }
+    static void Shut() { Close(); if (meter != null) { meter.Dispose(); meter = null; } }
+    public static void Stop() { lock (gate) Shut(); }
+}

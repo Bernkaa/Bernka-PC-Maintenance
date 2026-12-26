@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete binutils-mingw-w64-x86-64 gcc
       - run: |
+          python3 tests/uji_analisis.py
           ./build.sh TEST && mkdir out && mv build/BernkaPC.exe out/BernkaPC-uji.exe
           ./build.sh && cp build/Bernka-PC-Maintenance-Setup.exe out/
       - uses: actions/upload-artifact@v4

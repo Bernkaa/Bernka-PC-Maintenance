@@ -1,0 +1,30 @@
+name: Masukan dari aplikasi
+description: Laporkan masalah, hasil performa, atau saran fitur
+title: "[Masukan] "
+labels: ["masukan"]
+body:
+  - type: markdown
+    attributes:
+      value: Issue ini bisa dilihat publik. Jangan menulis kata sandi, nomor seri drive, atau data pribadi.
+  - type: input
+    id: versi
+    attributes: { label: Versi aplikasi, placeholder: "1.2.1" }
+    validations: { required: true }
+  - type: dropdown
+    id: jenis
+    attributes:
+      label: Jenis masukan
+      options: ["Masalah atau error", "Performa atau Mode Game", "Kesehatan drive", "Saran fitur"]
+    validations: { required: true }
+  - type: textarea
+    id: cerita
+    attributes:
+      label: Apa yang terjadi?
+      description: Apa yang Anda lakukan, apa yang diharapkan, dan apa yang muncul. Screenshot membantu.
+    validations: { required: true }
+  - type: textarea
+    id: laporan
+    attributes:
+      label: Laporan aplikasi
+      description: Di aplikasi, buka Performa > Kirim masukan > Salin dan buka GitHub, lalu tekan Ctrl+V di sini. Boleh kosong untuk saran fitur.
+      render: json

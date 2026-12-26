@@ -20,6 +20,11 @@ static class SelfTest
     static string Snap() { return string.Join("|", Tweaks.All().SelectMany(t => t.Vals).Select(v => RegVal.Pack(v.Get()))); }
     static string Svc() { return string.Join(",", GameMode.ServiceList.Select(n => { try { using (var s = new ServiceController(n)) return n + "=" + s.Status; } catch { return n + "=tidak ada"; } })); }
 
+    static List<Perf.Impact> SamplePerf()
+    {
+        Func<int, double, double, Perf.Side> s = (n, f, l) => new Perf.Side { Sessions = n, Fps = f, Low1 = l, Min = f - 1, Max = f + 1 };
+        return new List<Perf.Impact> { new Perf.Impact { Game = "Contoh Game A", Off = s(4, 58, 39), On = s(4, 63, 47), Delta = 8.6, Verdict = "lebih_baik", Text = "Lebih lancar dengan Mode Game" }, new Perf.Impact { Game = "Contoh Game B", Off = s(3, 142, 101), On = s(3, 143, 104), Delta = 0.7, Verdict = "sama", Text = "Tidak ada beda berarti" }, new Perf.Impact { Game = "Contoh Game C", On = s(1, 88, 60), Verdict = "kurang_data", Text = "Perlu 2 sesi tanpa dan 1 sesi dengan Mode Game" } };
+    }
     // Data contoh untuk gambar layar
     static List<Drive> Sample()
     {
@@ -102,6 +107,40 @@ static class SelfTest
             finally { using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) k.DeleteValue("RinganUji"); }
         });
         T("Mulai bersama Windows", () => { Is(!Startup.SelfOn, "sudah ada"); Startup.SelfSet(true); Is(Startup.SelfOn, "tidak terdaftar"); Startup.SelfSet(false); Is(!Startup.SelfOn, "tidak terhapus"); return ""; });
+        T("FPS: hitungan frame", () =>
+        {
+            var s = new FrameSeries(); long t = 1000; for (int i = 0; i < 1000; i++) { s.Add(t, 10); t += i % 100 == 99 ? 1000 : 100; } var x = s.Stats(); Is(Math.Abs(x.Fps - 1000 * 999 / (990 * 10.0 + 9 * 100)) < 0.2, "fps " + x.Fps); Is(x.Stutters == 9 && Math.Abs(x.Median - 10) < .1, "sendat " + x.Stutters + " median " + x.Median);
+            s.Add(t + 50000, 10); Is(s.Count == 999, "jeda panjang ikut dihitung"); Is(new FrameSeries().Stats() == null, "kosong"); return x.Fps.ToString("0.0") + " FPS, 1% low " + x.Low1.ToString("0.0");
+        });
+        T("FPS: bandingkan dengan program DirectX", () =>
+        {
+            using (var m = new FrameMeter()) { double el; m.Pids = new int[0]; Dx.Run(1.5, 16.6667, null, out el); Thread.Sleep(1500); Is(m.Stats() == null, "proses lain ikut tercatat"); m.Pids = new[] { Process.GetCurrentProcess().Id }; int n = Dx.Run(10, 16.6667, null, out el); Thread.Sleep(2500); var s = m.Stats(); Is(s != null, "tidak ada frame yang tercatat");
+                Is(Math.Abs(s.Frames - n) <= Math.Max(3, n * .01), "tercatat " + s.Frames + " dari " + n); double real = n / el; Is(Math.Abs(s.Fps / real - 1) < .02, "terukur " + s.Fps + ", sebenarnya " + real); Is(s.Stutters >= 3 && s.Stutters <= 8, "sendatan " + s.Stutters); return s.Frames + " dari " + n + " frame, " + s.Fps.ToString("0.0") + " FPS (sebenarnya " + real.ToString("0.0") + "), " + s.Stutters + " sendatan, 1% low " + s.Low1.ToString("0.0"); }
+        });
+        T("Performa: sesi game dipecah per Mode Game", () =>
+        {
+            File.Delete(Perf.FilePath); Tracker.WarmSeconds = 1; Tracker.MinSeconds = 3; int me = Process.GetCurrentProcess().Id; double el; bool mode = false; var w = Stopwatch.StartNew(); Dx.Run(14, 16.6667, () => { if (w.Elapsed.TotalSeconds > 7) mode = true; Tracker.Update("Uji", new[] { me }, mode, 20, 50); }, out el); Tracker.Stop(); Tracker.WarmSeconds = 45; Tracker.MinSeconds = 120;
+            var l = Perf.Read(1).Where(x => Perf.S(x, "e") == "sesi_game").ToList(); Is(l.Count == 2 && !Perf.B(l[0], "mode") && Perf.B(l[1], "mode"), l.Count + " sesi"); Is(l.All(x => Perf.N(x, "fps") > 50 && Perf.N(x, "fps") < 61), "fps " + string.Join(", ", l.Select(x => Perf.S(x, "fps")))); Is(Perf.LastMode("Uji") == true, "mode terakhir"); return string.Join(" dan ", l.Select(x => Perf.S(x, "fps") + " FPS"));
+        });
+        T("Performa: kesimpulan dampak", () =>
+        {
+            Func<string, bool, double, Dictionary<string, object>> g = (n, m, f) => Perf.R("e", "sesi_game", "game", n, "mode", m, "fps", f, "low1", f * .7); var log = new List<Dictionary<string, object>>(); Action<string, double[], double[]> add = (n, off, on) => { foreach (var v in off) log.Add(g(n, false, v)); foreach (var v in on) log.Add(g(n, true, v)); };
+            add("baik", new[] { 60.0, 61 }, new[] { 66.0, 67 }); add("buruk", new[] { 60.0, 61 }, new[] { 50.0, 51 }); add("sama", new[] { 60.0, 61 }, new[] { 61.0, 60 }); add("goyang", new[] { 50.0, 70 }, new[] { 60.0, 72 }); add("kurang", new[] { 60.0 }, new[] { 90.0, 91 }); var r = Perf.Impacts(log).ToDictionary(x => x.Game, x => x.Verdict);
+            Is(r["baik"] == "lebih_baik" && r["buruk"] == "lebih_buruk" && r["sama"] == "sama" && r["goyang"] == "belum_pasti" && r["kurang"] == "kurang_data", string.Join(", ", r.Select(x => x.Key + "=" + x.Value))); return "";
+        });
+        T("Performa: berhenti mendadak dan galat", () =>
+        {
+            File.Delete(Perf.FilePath); Perf.Begin(500); Perf.SetBusy("perawatan_uji"); Perf.Begin(400); try { Perf.Time<int>("uji", () => { throw new InvalidOperationException(@"gagal di C:\Users\Budi Santoso\Documents\x.txt oleh budi@contoh.test"); }); } catch (InvalidOperationException) { } Perf.Time("uji", () => 1); Perf.SelfSample(Perf.Clock + 600); Perf.End("pengguna"); Perf.Begin(300); Perf.End("pengguna");
+            var l = Perf.Read(1); var st = l.Where(x => Perf.S(x, "e") == "berhenti_mendadak").ToList(); Is(st.Count == 1 && Perf.S(st[0], "sebab") == "aplikasi" && Perf.S(st[0], "sedang") == "perawatan_uji", "berhenti: " + st.Count); var s = Perf.Summary(l, 30); Is((int)Perf.N(s, "berhenti_mendadak") == 1 && (int)Perf.N(s, "sesi") == 3, "ringkasan"); var k = ((Dictionary<string, object>[])s["kerja"]).Single(x => Perf.S(x, "nama") == "uji"); Is(Perf.N(k, "n") == 2 && Perf.N(k, "gagal") == 1, "kerja");
+            var txt = File.ReadAllText(Perf.FilePath); Is(!txt.Contains("Budi") && !txt.Contains("budi@"), "data pribadi di log"); Is(Perf.S(((Dictionary<string, object>[])s["galat"])[0], "jejak").Contains("SelfTest"), "jejak kosong"); return "";
+        });
+        T("Performa: laporan dan file log", () =>
+        {
+            var dr = Disks.All(); foreach (var d in dr) d.Serial = "SERIRAHASIA"; Config.Cur.Games.Clear(); Config.Cur.Games.Add(@"D:\Main\GameRahasia.exe"); for (int i = 0; i < 4; i++) Perf.Write("sesi_game", Perf.R("game", "GameRahasia", "mode", i % 2 == 0, "fps", 60 + i, "low1", 40, "sendat_per_menit", 0)); Log.Write("Contoh GameRahasia " + Environment.UserName + " di " + Environment.MachineName);
+            var rep = Perf.Report(30, false, dr); var t = Perf.Scrub(Perf.Pretty(rep)); var back = new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(t) as Dictionary<string, object>; Is(back != null && Perf.N(back, "skema") == 1, "JSON tidak sah"); var f = Perf.SaveZip(dir, rep, 30, false); File.WriteAllText(Path.Combine(dir, "laporan.json"), t, new UTF8Encoding(false));
+            var all = t; using (var z = new System.IO.Compression.ZipArchive(File.OpenRead(f))) { Is(z.Entries.Count == 3, "isi zip " + z.Entries.Count); foreach (var e in z.Entries) using (var rd = new StreamReader(e.Open())) all += rd.ReadToEnd(); }
+            foreach (var x in new[] { "SERIRAHASIA", "GameRahasia", Environment.UserName, Environment.MachineName }) Is(all.IndexOf(x, StringComparison.OrdinalIgnoreCase) < 0, "bocor: " + x); Is(FeedbackForm.Url(1).Contains("jenis=Performa%20atau%20Mode%20Game"), FeedbackForm.Url(1)); Config.Cur.Games.Clear(); return t.Length + " karakter, zip " + new FileInfo(f).Length + " byte";
+        });
         T("Pembaruan: baca rilis", () =>
         {
             var h = new string('a', 64); var r = Updater.Read("{\"tag_name\":\"v9.1.0\",\"body\":\"## Baru\\n- **A**\",\"assets\":[{\"name\":\"Bernka-PC-Maintenance-Setup.exe\",\"size\":5,\"digest\":\"sha256:" + h + "\",\"browser_download_url\":\"https://contoh.test/x.exe\"}]}");
@@ -113,12 +152,13 @@ static class SelfTest
             Ui.K = 1; Config.Cur.LastCheck = DateTime.Today.ToString("yyyy-MM-dd"); Config.Cur.LastSeen = AppInfo.Version; Config.Cur.Games.Add(@"C:\Games\Contoh Game.exe");
             using (var ev2 = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var ev = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var f = new Main_(false, ev, ev2))
             {
-                f.Show(); for (int i = 0; i < 8; i++) { f.Go(i); if (i == 2) { var ld = DateTime.UtcNow.AddSeconds(4); while (DateTime.UtcNow < ld) { Application.DoEvents(); Thread.Sleep(20); } f.ShowDrives(Sample()); } var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
+                f.Show(); for (int i = 0; i < 9; i++) { f.Go(i); if (i == 2) { var ld = DateTime.UtcNow.AddSeconds(4); while (DateTime.UtcNow < ld) { Application.DoEvents(); Thread.Sleep(20); } f.ShowDrives(Sample()); } if (i == 7) { var lp = DateTime.UtcNow.AddSeconds(2); while (DateTime.UtcNow < lp) { Application.DoEvents(); Thread.Sleep(20); } f.ShowPerf(SamplePerf(), Perf.Summary(Perf.Read(30), 30)); } var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
                 Is(f.Controls.OfType<Panel>().SelectMany(x => x.Controls.OfType<Toggle>()).All(x => x.Enabled), "ada tombol geser yang macet nonaktif"); Is(Config.Cur.CloseToTray, "bawaan tombol X"); f.Close(); Application.DoEvents(); Is(!f.IsDisposed && !f.Visible, "tombol X tidak menyembunyikan ke tray");
                 ev.Set(); var tw = DateTime.UtcNow.AddSeconds(3); while (DateTime.UtcNow < tw && !f.Visible) { Application.DoEvents(); Thread.Sleep(20); } Is(f.Visible, "tidak terbuka lagi dari tray"); Config.Cur.CloseToTray = false; f.Close(); Is(f.IsDisposed || !f.IsHandleCreated, "tidak menutup saat pilihan dimatikan");
             }
+            using (var s = new FeedbackForm(Perf.Report(30, true, Sample()), Perf.Report(30, false, Sample()))) { s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "masukan.png")); } }
             using (var s = new SetupForm()) { s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "pasang.png")); } }
-            return "8 halaman";
+            return "9 halaman";
         });
         o.AppendLine(bad == 0 ? "SEMUA LULUS" : bad + " GAGAL"); File.WriteAllText(Path.Combine(dir, "hasil.txt"), o.ToString(), new UTF8Encoding(false)); return bad;
     }

@@ -1,7 +1,7 @@
 #!/bin/bash
 # ./build.sh -> build/BernkaPC.exe dan build/Bernka-PC-Maintenance-Setup.exe     ./build.sh TEST -> build uji (dengan --selftest)
 set -e; cd "$(dirname "$0")"; mkdir -p build; rm -f build/*.exe
-V=$(grep -oP 'Version = "\K[0-9.]+' Update.cs); D=; X=; [ "$1" = TEST ] && { D=-define:TEST; X=tests/SelfTest.cs; }
+V=$(grep -oP 'Version = "\K[0-9.]+' Update.cs); D=; X=; [ "$1" = TEST ] && { D=-define:TEST; X="tests/SelfTest.cs tests/Dx.cs"; }
 cat > build/app.rc <<R
 1 ICON "app.ico"
 1 24 "app.manifest"
@@ -28,5 +28,5 @@ END
 R
 x86_64-w64-mingw32-windres --preprocessor=gcc --preprocessor-arg=-E --preprocessor-arg=-xc-header --preprocessor-arg=-DRC_INVOKED -O res build/app.rc build/app.res
 mcs -nologo -warnaserror -nowarn:0649 -target:winexe -platform:anycpu -optimize+ -sdk:4.5 $D -win32res:build/app.res -out:build/BernkaPC.exe \
-  -r:System.Windows.Forms,System.Drawing,System.Web.Extensions,System.Core,System.ServiceProcess,System.Management Core.cs Clean.cs Game.cs Tweaks.cs Update.cs Disk.cs Setup.cs Ui.cs App.cs $X
+  -r:System.Windows.Forms,System.Drawing,System.Web.Extensions,System.Core,System.ServiceProcess,System.Management,System.IO.Compression Core.cs Clean.cs Game.cs Tweaks.cs Update.cs Disk.cs Setup.cs Ui.cs Frames.cs Perf.cs Masukan.cs App.cs $X
 cp build/BernkaPC.exe build/Bernka-PC-Maintenance-Setup.exe   # file yang sama; nama berisi "Setup" membuka layar pemasangan

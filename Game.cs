@@ -65,6 +65,7 @@ static class GameMode
         }
     }
 
+    public static int[] Pids(string name) { var ps = Process.GetProcessesByName(name); var r = ps.Select(p => p.Id).ToArray(); foreach (var p in ps) p.Dispose(); return r; }
     // Nama game yang sedang berjalan, atau null. Sekalian menaikkan prioritasnya bila diminta.
     public static string Running(bool boost)
     {
