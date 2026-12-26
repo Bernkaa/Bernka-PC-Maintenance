@@ -1,4 +1,4 @@
-# Saat rilis diterbitkan di GitHub: bangun installer, tanda tangani (bila SignPath sudah diaktifkan), lalu lampirkan.
+# Saat rilis diterbitkan di GitHub: bangun installer, tanda tangani (SignPath, atau sertifikat sendiri), lalu lampirkan.
 # Dijalankan manual (workflow_dispatch): semua langkah yang sama, tetapi tidak mengubah rilis apa pun.
 name: Lampirkan installer
 on:
@@ -20,6 +20,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.event.release.tag_name }}
       FILE: Bernka-PC-Maintenance-Setup.exe
+      ADA_SERTIFIKAT: ${{ secrets.SIGN_PFX_BASE64 != '' && vars.SIGNPATH_ORGANIZATION_ID == '' }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ github.event.release.tag_name || github.sha }}" }
@@ -44,8 +45,16 @@ jobs:
           github-artifact-id: ${{ steps.mentah.outputs.artifact-id }}
           wait-for-completion-timeout-in-seconds: 18000   # menunggu Anda menyetujui di SignPath, paling lama 5 jam
           output-artifact-directory: ditandatangani
+      - name: Tanda tangani dengan sertifikat sendiri
+        if: env.ADA_SERTIFIKAT == 'true'
+        env:
+          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+          SIGN_PASS: ${{ secrets.SIGN_PASS }}
+        run: |
+          mkdir ditandatangani
+          alat/tandatangani.sh "hasil/$FILE" "ditandatangani/$FILE" hasil/Bernka-sertifikat.cer | tee /tmp/ttd.txt
       - name: Pastikan tanda tangannya ada dan isinya sama
-        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        if: vars.SIGNPATH_ORGANIZATION_ID != '' || env.ADA_SERTIFIKAT == 'true'
         run: |
           osslsigncode extract-signature -in "ditandatangani/$FILE" -out /tmp/ttd.p7 || { echo "::error::File dari SignPath tidak bertanda tangan."; exit 1; }
           osslsigncode remove-signature -in "ditandatangani/$FILE" -out /tmp/polos.exe
@@ -64,8 +73,9 @@ jobs:
       - name: Lampirkan installer dan catatan
         if: github.event_name == 'release'
         run: |
-          gh release upload "$TAG" "hasil/$FILE" --clobber
+          gh release upload "$TAG" hasil/* --clobber
           gh release view "$TAG" --json body -q .body | sed '/^SHA-256:/d' > notes.md
           if ! grep -q '[^[:space:]]' notes.md && [ -f "release-notes/$V.md" ]; then cp "release-notes/$V.md" notes.md; fi
-          { cat notes.md; echo; echo "SHA-256: $(sha256sum "hasil/$FILE" | cut -d' ' -f1)"; } > final.md
+          { cat notes.md; echo; echo "SHA-256: $(sha256sum "hasil/$FILE" | cut -d' ' -f1)"
+            if [ -f /tmp/ttd.txt ]; then echo; echo "Sertifikat penanda tangan (dibuat sendiri), $(grep "Sidik jari" /tmp/ttd.txt | sed "s/^S/s/")"; fi; } > final.md
           gh release edit "$TAG" --notes-file final.md

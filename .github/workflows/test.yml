@@ -76,6 +76,52 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "hasil-${{ matrix.os }}", path: hasil }
+  # Uji sertifikat buatan sendiri dengan sertifikat sekali pakai: dibuat di Windows, dipakai di Ubuntu, diperiksa di Windows
+  sertifikat:
+    needs: build
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          mkdir kunci | Out-Null
+          .\alat\buat-sertifikat.ps1 -Nama 'UJI SEKALI PAKAI' -FolderUji "$pwd\kunci"
+          if (@(Get-ChildItem $env:TEMP -Filter *.pfx).Count) { throw 'File pfx tertinggal' }
+      - uses: actions/upload-artifact@v4
+        with: { name: kunci-uji, path: kunci, retention-days: 1 }
+  tandatangan:
+    needs: sertifikat
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: uji, path: uji }
+      - uses: actions/download-artifact@v4
+        with: { name: kunci-uji, path: kunci }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode && mkdir ttd
+          SIGN_PFX_BASE64=$(cat kunci/pfx.txt) SIGN_PASS=$(cat kunci/sandi.txt) alat/tandatangani.sh uji/Bernka-PC-Maintenance-Setup.exe ttd/Bernka-PC-Maintenance-Setup.exe ttd/uji.cer
+      - uses: actions/upload-artifact@v4
+        with: { name: ttd, path: ttd }
+  periksa-tandatangan:
+    needs: tandatangan
+    runs-on: windows-2025
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ttd }
+      - shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'; trap { Write-Host "::error title=Tanda tangan::$_"; exit 1 }
+          $f = "$pwd\Bernka-PC-Maintenance-Setup.exe"; $a = Get-AuthenticodeSignature $f
+          if (-not $a.SignerCertificate) { throw 'Tidak bertanda tangan' }; if ($a.Status -eq 'Valid') { throw 'Seharusnya belum dipercaya' }
+          foreach ($s in 'Root', 'TrustedPublisher') { Import-Certificate "$pwd\uji.cer" -CertStoreLocation "Cert:\LocalMachine\$s" | Out-Null }
+          $b = Get-AuthenticodeSignature $f; if ($b.Status -ne 'Valid') { throw "Setelah dipercaya: $($b.Status) $($b.StatusMessage)" }
+          # Pasang file yang sudah ditandatangani, lalu periksa hasil pasangnya
+          $p = Start-Process $f '--pasang --diam' -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(90000) -or $p.ExitCode) { throw 'File bertanda tangan gagal dipasang' }
+          $t = Get-AuthenticodeSignature "$env:ProgramFiles\Bernka - PC Maintenance\BernkaPC.exe"; if ($t.Status -ne 'Valid') { throw "Terpasang: $($t.Status)" }
+          $x = [IO.File]::ReadAllBytes($f); $x[5000] = $x[5000] -bxor 1; [IO.File]::WriteAllBytes("$pwd\ubah.exe", $x)
+          $c = Get-AuthenticodeSignature "$pwd\ubah.exe"; if ($c.Status -ne 'HashMismatch') { throw "File diubah tidak ketahuan: $($c.Status)" }
+          Write-Host "::notice title=Tanda tangan::Belum dipercaya: $($a.Status). Dipercaya: $($b.Status), $($b.SignerCertificate.Subject), cap waktu: $([bool]$b.TimeStamperCertificate). Terpasang: $($t.Status). Diubah: $($c.Status). LULUS"
   tampilan:
     # Screenshot tiap halaman disimpan di branch "tampilan"
     needs: windows
