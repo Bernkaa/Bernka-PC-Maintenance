@@ -74,12 +74,14 @@ static class GameList
     public static Dictionary<string, List<int>> Running()
     {
         var r = new Dictionary<string, List<int>>(); var l = Active(); if (l.Count == 0) return r; var seen = new HashSet<int>(); bool any = l.Any(x => x.Steam);
+        // Unreal Engine: .exe di folder utama hanya pembuka, sedangkan gamenya berjalan dari ...\Binaries\Win64
+        var own = l.Where(x => !x.Steam).Select(x => new KeyValuePair<GameEntry, string>(x, Muat.RootOf(x))).Where(x => x.Value != null).ToList(); any |= own.Count > 0;
         lock (paths)
         {
             foreach (var p in Process.GetProcesses()) using (p)
             {
                 string n; int id; try { n = p.ProcessName; id = p.Id; } catch { continue; } if (id <= 4) continue; seen.Add(id);
-                var g = l.FirstOrDefault(x => !x.Steam && x.Name.Equals(n, StringComparison.OrdinalIgnoreCase)); if (g == null && any && !helper.IsMatch(n)) { var f = PathOf(id, n); if (f != "") g = l.FirstOrDefault(x => x.Steam && Under(f, x.Folder)); }
+                var g = l.FirstOrDefault(x => !x.Steam && x.Name.Equals(n, StringComparison.OrdinalIgnoreCase)); if (g == null && any && !helper.IsMatch(n)) { var f = PathOf(id, n); if (f != "") g = l.FirstOrDefault(x => x.Steam && Under(f, x.Folder)) ?? (f.IndexOf(@"\Binaries\Win", StringComparison.OrdinalIgnoreCase) > 0 ? own.Where(x => Under(f, x.Value)).OrderByDescending(x => x.Value.Length).Select(x => x.Key).FirstOrDefault() : null); }
                 if (g != null) { List<int> v; if (!r.TryGetValue(g.Name, out v)) r[g.Name] = v = new List<int>(); v.Add(id); }
             }
             foreach (var k in paths.Keys.Where(k => !seen.Contains(k)).ToList()) paths.Remove(k);

@@ -17,13 +17,13 @@ using System.Web.Script.Serialization;
 class Config
 {
     public bool AutoRam = false; public int AutoRamPercent = 85;
-    public bool CloseToTray = true, TrayHint = false, AutoGame = true, AutoUpdate = true, PerfLog = true, AutoMeasure = true, ShareGames = true, SteamGames = true;
+    public bool CloseToTray = true, TrayHint = false, AutoGame = true, AutoUpdate = true, PerfLog = true, AutoMeasure = true, Preload = true, ShareGames = true, SteamGames = true;
     public List<string> SteamOff = new List<string>();   // appid Steam yang diabaikan
     public bool GamePower = true, GameServices = true, GameRam = true, GamePriority = true;
     public List<string> Games = new List<string>(), CloseApps = new List<string>();
     public Dictionary<string, bool> Clean = new Dictionary<string, bool>();
     public Dictionary<string, List<string>> Backup = new Dictionary<string, List<string>>();
-    public string MeasureAfter = "";   // hasil ukur sebelum waktu ini diabaikan (tombol Ukur ulang)
+    public string LastGame = "", MeasureAfter = "";   // hasil ukur sebelum waktu ini diabaikan (tombol Ukur ulang)
     public string LastTune = ""; public long LastFreed = 0, TotalFreed = 0;
     public string LastCheck = "", LastSeen = "", SkipVersion = "";
     public string LastDrive = ""; public Dictionary<string, string> Drives = new Dictionary<string, string>();   // hasil pemeriksaan drive terakhir

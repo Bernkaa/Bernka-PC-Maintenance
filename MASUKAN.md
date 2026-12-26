@@ -30,6 +30,7 @@ File `%APPDATA%\Bernka PC Maintenance\performa.jsonl`, satu baris JSON per kejad
 | `diri` | Tiap 10 menit | Prosesor, RAM, handle, GDI, thread milik aplikasi | Apakah aplikasi ini sendiri membebani PC? |
 | `dampak` | Sekitar 30 detik setelah Mode Game menyala | Perubahan RAM, jumlah proses, dan prosesor | Apa yang langsung berubah? |
 | `uji_mode` | Selesai mengukur dalam satu sesi | FPS, 1% low, dan sendatan dengan dan tanpa Mode Game, serta selisih tiap pasangan | Apakah Mode Game benar-benar membantu? |
+| `siap_file` | Selesai menyiapkan atau mempelajari file game | Jumlah MB, lama, dan persen bacaan yang melewati cache Windows | Apakah file game sempat disiapkan? |
 | `sesi_game` | Selesai bermain game terdaftar | FPS, 1% low, sendatan per menit, dengan atau tanpa Mode Game | Bagaimana kelancaran game sehari-hari? |
 
 ## Cara dampak Mode Game diukur
@@ -42,6 +43,13 @@ File `%APPDATA%\Bernka PC Maintenance\performa.jsonl`, satu baris JSON per kejad
 - Yang ikut dijeda: paket daya, layanan latar, dan prioritas game. Pelepasan cache RAM dan aplikasi yang ditutup hanya terjadi sekali saat Mode Game menyala, jadi pengaruhnya **tidak** termasuk dalam selisih.
 - "Lebih lancar" atau "lebih lambat" hanya ditulis bila rata-rata selisih 4 pasang bagian minimal 3% dan rentang kepercayaan 95%-nya tidak menyentuh nol. "Tidak ada beda" berarti rentangnya di dalam 5%. Selain itu hasilnya belum pasti dan diukur lagi pada sesi berikutnya, paling banyak 3 kali lalu digabung.
 - Game yang hasilnya sudah jelas diukur lagi setelah 14 hari, atau lewat tombol **Ukur ulang**.
+
+## Cara file game disiapkan
+
+- Selama 10 menit pertama permainan, aplikasi mencatat bagian file mana yang dibaca game lewat catatan Windows (ETW). Isi file dan proses game tidak disentuh. Hanya folder game itu yang dicatat, di `%APPDATA%\Bernka PC Maintenance\muat`.
+- Di sesi berikutnya, bagian itu dibaca lebih dulu ke cache Windows, paling banyak 6 GB atau setengah RAM yang longgar setelah disisakan 2 GB. Cache ini langsung dilepas bila game membutuhkan RAM.
+- Pembacaannya memakai prioritas drive rendah supaya tidak berebut dengan game.
+- File yang berubah karena pembaruan game dipelajari ulang. Game yang membaca langsung dari drive tanpa cache Windows tidak bisa dibantu, dan aplikasi menuliskannya.
 
 ## Aturan analisis
 

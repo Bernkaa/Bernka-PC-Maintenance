@@ -17,7 +17,7 @@ Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**
 | Beranda | Peta RAM (dipakai, cache, kosong), tombol **Bersihkan RAM**, pemakai RAM terbesar |
 | Perawatan | Tune up 1 klik: file sementara, cache browser, laporan error, DNS, TRIM SSD, RAM. Opsional: Recycle Bin, sisa Windows Update, DISM + SFC. Cache shader game tidak pernah dihapus |
 | Kesehatan Drive | Kondisi, sisa umur, suhu, jam pakai, sektor rusak, rincian SMART, dan uji baca |
-| Mode Game | Paket daya High performance, jeda layanan latar, tutup aplikasi pilihan, naikkan prioritas game. Bisa menyala sendiri saat game dibuka |
+| Mode Game | Paket daya High performance, jeda layanan latar, tutup aplikasi pilihan, naikkan prioritas game, siapkan file game di RAM. Bisa menyala sendiri saat game dibuka |
 | Setelan Windows | Game Mode, perekaman latar Xbox, penjadwalan GPU, akselerasi mouse, animasi, dan lainnya |
 | Performa | Dampak Mode Game pada FPS, keandalan aplikasi, dan kirim masukan |
 | Startup | Pilih aplikasi yang ikut berjalan saat Windows dinyalakan |
@@ -71,7 +71,7 @@ C# dengan .NET Framework 4.8 dan WinForms, keduanya bawaan Windows. **Tidak ada 
 
 - `Steam.cs`: daftar dan deteksi game. `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Game.cs`: Mode Game. `Tweaks.cs`: setelan dan startup
 - `Setup.cs`: pemasangan dan penghapusan. `Update.cs`: nomor versi, catatan rilis, pembaruan. `Ui.cs`, `App.cs`: tampilan
-- `Perf.cs`: log performa dan laporan. `Banding.cs`: perbandingan dalam satu sesi. `Frames.cs`: pengukur FPS. `Masukan.cs`: menu Performa. `alat/analisis.py`: analisis laporan
+- `Perf.cs`: log performa dan laporan. `Banding.cs`: perbandingan dalam satu sesi. `Muat.cs`: menyiapkan file game di RAM. `Frames.cs`: pengukur FPS. `Masukan.cs`: menu Performa. `alat/analisis.py`: analisis laporan
 - `tests/SelfTest.cs`: uji otomatis di Windows 11, Server 2022, dan Server 2025 lewat GitHub Actions. Hasil baca drive dibandingkan dengan smartctl, yang hanya dipakai di mesin uji
 
 Alat build (tidak ikut dibagikan), di Ubuntu: `apt install mono-complete binutils-mingw-w64-x86-64 gcc`, lalu `./build.sh`. Cara menerbitkan versi baru ada di [RELEASE.md](RELEASE.md).

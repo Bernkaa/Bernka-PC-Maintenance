@@ -240,7 +240,7 @@ static class Tracker
             if (g == null) { if (game != null && ++gone >= 3) Shut(); return; }
             gone = 0; if (game != null && (game != g || mode != m)) Close(); if (game == null) { Open(g, m, pids); return; }
             if (meter != null) meter.Pids = pids; if (!warm) { if (Perf.Clock - began >= WarmSeconds) { warm = true; if (meter != null) meter.Reset(); } return; }
-            if (!abAsked) { abAsked = true; if (m && meter != null && Config.Cur.AutoMeasure && (Pauser != GameMode.Pause || GameMode.CanPause) && Perf.NeedMeasure(g)) ab = new Banding(() => Perf.Clock, meter.Stats, meter.Reset, Pauser); }
+            if (!abAsked && !Muat.Loading) { abAsked = true; if (m && meter != null && Config.Cur.AutoMeasure && (Pauser != GameMode.Pause || GameMode.CanPause) && Perf.NeedMeasure(g)) ab = new Banding(() => Perf.Clock, meter.Stats, meter.Reset, Pauser); }
             if (ab != null) { ab.Step(Focused(pids)); if (!ab.Ended) return; FinishTest(); meter.Reset(); cpu.Clear(); ram.Clear(); began = Perf.Clock - WarmSeconds; return; }
             cpu.Add(cpuNow); ram.Add(ramNow);
         }

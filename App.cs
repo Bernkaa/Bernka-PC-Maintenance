@@ -98,7 +98,7 @@ partial class Main_ : Form
         }
         if (e.CloseReason == CloseReason.UserClosing && tuneBusy && !forced && !Ui.Ask(this, "Perawatan masih berjalan. Tetap keluar?")) { e.Cancel = true; quit = false; return; }
         tick.Stop(); if (GameMode.Active) { Cursor = Cursors.WaitCursor; try { GameMode.Stop(); } catch (Exception x) { Log.Write(x.ToString()); } }
-        Tracker.Stop(); Perf.End(e.CloseReason == CloseReason.WindowsShutDown ? "windows" : forced ? "pembaruan" : "pengguna");
+        Muat.Stop(); Tracker.Stop(); Perf.End(e.CloseReason == CloseReason.WindowsShutDown ? "windows" : forced ? "pembaruan" : "pengguna");
         tray.Visible = false; tray.Dispose(); base.OnFormClosing(e);
     }
 
@@ -143,12 +143,12 @@ partial class Main_ : Form
         if (n_ % 900 == 0 && c.LastDrive != "" && c.LastDrive != DateTime.Today.ToString("yyyy-MM-dd") && !GameMode.Active) LoadDrives();
         if (n_ % 900 == 0 && !Visible && !tuneBusy && !GameMode.Active) AutoUpdate();   // tetap dicek walau berhari-hari di tray
         if (n_ % 300 == 0) LoadSteam();   // game yang baru dipasang dari Steam ikut terdeteksi
-        if (hasGames && (c.AutoGame || c.PerfLog) && !watching && !gameBusy)
+        if (hasGames && (c.AutoGame || c.PerfLog || c.Preload) && !watching && !gameBusy)
         {
             watching = true; full = cp >= 90 ? Math.Min(full + 1, 8) : cp < 75 ? Math.Max(full - 1, 0) : full; if (full >= 3) crowded = true; else if (full == 0) crowded = false;
             bool boost = c.GamePriority && GameMode.Active && !crowded;   // prosesor penuh (misalnya game menyusun shader): beri giliran ke Steam dan aplikasi lain
             ShowTest();
-            Bg(() => { int[] ids; var x = GameMode.Running(boost, out ids); Tracker.Update(x, ids, GameMode.Active, cp, m.Percent); return x; }, g =>
+            Bg(() => { int[] ids; var x = GameMode.Running(boost, out ids); Tracker.Update(x, ids, GameMode.Active, cp, m.Percent); Muat.Update(x, GameMode.Active); return x; }, g =>
             {
                 watching = false; if (gameBusy) return;
                 if (g != null)
@@ -160,10 +160,11 @@ partial class Main_ : Form
             }, x => watching = false);
         }
     }
-    int full; bool crowded, manualOff, hasGames; string testShown = "";
+    int full; bool crowded, manualOff, hasGames; string testShown = "", loadShown = "";
     // Kemajuan pengukuran, supaya jelas kenapa Mode Game sempat dijeda
     void ShowTest()
     {
+        var q = Muat.Status; if (q != loadShown && GameMode.Active && !gameBusy && Tracker.Status == "") { loadShown = q; if (q != "") gLog.Text = gameInfo.Text = q; } else if (!GameMode.Active) loadShown = "";
         var s = Tracker.Status; if (s == testShown) return; testShown = s; var t = s != "" ? s : Tracker.HasResult ? "Pengukuran selesai. Hasilnya ada di menu Performa." : "Belum ada hasil: game kurang lama dimainkan, atau FPS-nya tidak terbaca (Vulkan, OpenGL)."; if (GameMode.Active && !gameBusy) gLog.Text = gameInfo.Text = t; pInfo.Text = t;
     }
     void CleanRam(bool balloon, bool auto = false)
@@ -264,7 +265,7 @@ partial class Main_ : Form
         var c = Ui.CardAt(p, 28, 74, 684, 116); gState = Ui.Lbl(c, "", 20, 14, 460, 28, 13, true); gLog = Ui.Lbl(c, "", 20, 46, 470, 62, 9.5, false, Ui.Muted); gBtn = Ui.Button(c, "Nyalakan", 512, 36, 150, ToggleGame, true, 42);
         Ui.Lbl(p, "Yang dilakukan saat aktif", 28, 208, 330, 26, 11.5, true); var k = Config.Cur; int y = 240;
         Opt(p, 28, ref y, "Paket daya High performance", k.GamePower, v => k.GamePower = v); Opt(p, 28, ref y, "Jeda pengindeks, SysMain, telemetri", k.GameServices, v => k.GameServices = v);
-        Opt(p, 28, ref y, "Lepas cache RAM lama saat mulai", k.GameRam, v => k.GameRam = v); Opt(p, 28, ref y, "Naikkan prioritas game terdaftar", k.GamePriority, v => k.GamePriority = v); Opt(p, 28, ref y, "Nyala sendiri saat game dibuka", k.AutoGame, v => k.AutoGame = v);
+        Opt(p, 28, ref y, "Lepas cache RAM lama saat mulai", k.GameRam, v => k.GameRam = v); Opt(p, 28, ref y, "Naikkan prioritas game terdaftar", k.GamePriority, v => k.GamePriority = v); Opt(p, 28, ref y, "Siapkan gambar dan file game di RAM", k.Preload, v => k.Preload = v); Opt(p, 28, ref y, "Nyala sendiri saat game dibuka", k.AutoGame, v => k.AutoGame = v);
         Btn cl = null; cl = Ui.Button(p, "", 28, y + 8, 316, () =>
         {
             var open = new SortedSet<string>(StringComparer.OrdinalIgnoreCase); foreach (var x in Process.GetProcesses()) using (x) try { if (x.MainWindowHandle != IntPtr.Zero && x.MainWindowTitle != "" && !new[] { "explorer", "BernkaPC", "ApplicationFrameHost", "SystemSettings", "TextInputHost", "ShellExperienceHost" }.Contains(x.ProcessName, StringComparer.OrdinalIgnoreCase)) open.Add(x.ProcessName); } catch { }

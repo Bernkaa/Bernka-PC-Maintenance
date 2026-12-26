@@ -29,11 +29,11 @@ static class Cleaner
     [DllImport("kernel32")] static extern bool DeviceIoControl(IntPtr h, int code, int[] i, int il, byte[] o, int ol, out int ret, IntPtr ov);
 
     // true = SSD, false = hard disk, null = tidak diketahui
-    public static bool? IsSsd()
+    public static bool? IsSsd(string drive = null)
     {
         try
         {
-            var h = CreateFile(@"\\.\" + Sys.WinDir.Substring(0, 2), 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+            var h = CreateFile(@"\\.\" + (drive ?? Sys.WinDir.Substring(0, 2)), 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
             if (h == new IntPtr(-1)) return null;
             var o = new byte[12]; int r; bool ok = DeviceIoControl(h, 0x2D1400, new[] { 7, 0, 0 }, 12, o, 12, out r, IntPtr.Zero); CloseHandle(h);
             return ok && r >= 9 ? (bool?)(o[8] == 0) : null;
