@@ -14,6 +14,7 @@ static class Dx
 {
     [StructLayout(LayoutKind.Sequential)] struct Desc { public int Width, Height, RateNum, RateDen, Format, Scan, Scaling, Samples, Quality, Usage, Buffers; public IntPtr Window; public int Windowed, Effect, Flags; }
     [DllImport("d3d11")] static extern int D3D11CreateDeviceAndSwapChain(IntPtr a, int type, IntPtr sw, int flags, IntPtr lv, int n, int sdk, ref Desc d, out ISwapChain s, out IntPtr dev, out int level, out IntPtr ctx);
+    public static double Extra;   // tambahan ms per frame, untuk meniru PC yang lebih lambat
     // Menampilkan frame setiap ms milidetik; tiap 2 detik ada satu frame yang sengaja telat 150 ms. Mengembalikan jumlah frame.
     public static int Run(double seconds, double ms, Action tick, out double elapsed)
     {
@@ -23,7 +24,7 @@ static class Dx
             var w = Stopwatch.StartNew(); double next = 0, slow = 2000, tk = 0; int n = 0;
             while (w.Elapsed.TotalSeconds < seconds)
             {
-                while (w.Elapsed.TotalMilliseconds < next) { if (next - w.Elapsed.TotalMilliseconds > 3) Thread.Sleep(1); else Thread.SpinWait(50); } s.Present(0, 0); n++; double t = w.Elapsed.TotalMilliseconds; next = Math.Max(next + ms, t - ms); if (t > slow) { slow += 2000; next = t + 150; } if (t > tk) { tk += 250; Application.DoEvents(); if (tick != null) tick(); }
+                while (w.Elapsed.TotalMilliseconds < next) { if (next - w.Elapsed.TotalMilliseconds > 3) Thread.Sleep(1); else Thread.SpinWait(50); } s.Present(0, 0); n++; double t = w.Elapsed.TotalMilliseconds; next = Math.Max(next + ms + Extra, t - ms); if (t > slow) { slow += 2000; next = t + 150; } if (t > tk) { tk += 250; Application.DoEvents(); if (tick != null) tick(); }
             }
             elapsed = w.Elapsed.TotalSeconds; Marshal.ReleaseComObject(s); Marshal.Release(dev); Marshal.Release(ctx); return n;
         }

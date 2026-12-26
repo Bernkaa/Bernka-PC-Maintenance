@@ -145,22 +145,25 @@ partial class Main_ : Form
         if (n_ % 300 == 0) LoadSteam();   // game yang baru dipasang dari Steam ikut terdeteksi
         if (hasGames && (c.AutoGame || c.PerfLog) && !watching && !gameBusy)
         {
-            watching = true; bool boost = c.GamePriority && GameMode.Active;
+            watching = true; bool boost = c.GamePriority && GameMode.Active; ShowTest();
             Bg(() => { int[] ids; var x = GameMode.Running(boost, out ids); Tracker.Update(x, ids, GameMode.Active, cp, m.Percent); return x; }, g =>
             {
                 watching = false; if (gameBusy) return;
                 if (g != null)
                 {
                     gone = 0; if (!c.AutoGame || GameMode.Active || manualOff) return;
-                    // Uji banding: sesi setelah sesi ber-Mode Game sengaja dibiarkan biasa, supaya ada pembandingnya
-                    if (c.AutoCompare && c.PerfLog && Perf.LastMode(g) == true) { manualOff = true; gLog.Text = "Sesi pembanding untuk " + g + ": Mode Game sengaja tidak dinyalakan. Matikan Uji banding di menu Performa bila tidak diinginkan."; tray.ShowBalloonTip(4000, "Sesi pembanding", g + " berjalan tanpa Mode Game untuk dibandingkan.", ToolTipIcon.Info); return; }
                     autoStarted = true; SetGame(true, g);
                 }
-                else { manualOff = false; if (GameMode.Active && autoStarted && ++gone >= 3) { gone = 0; autoStarted = false; SetGame(false, null); } }
+                else { var res = Tracker.TakeResult(); if (res != null) { var ln = res.Split('\n'); tray.ShowBalloonTip(10000, "Hasil ukur " + ln[0], ln[1], ToolTipIcon.Info); if (pages[7].Visible) LoadPerf(); } manualOff = false; if (GameMode.Active && autoStarted && ++gone >= 3) { gone = 0; autoStarted = false; SetGame(false, null); } }
             }, x => watching = false);
         }
     }
-    bool manualOff, hasGames;
+    bool manualOff, hasGames; string testShown = "";
+    // Kemajuan pengukuran, supaya jelas kenapa Mode Game sempat dijeda
+    void ShowTest()
+    {
+        var s = Tracker.Status; if (s == testShown) return; testShown = s; var t = s != "" ? s : Tracker.HasResult ? "Pengukuran selesai. Hasilnya ada di menu Performa." : "Belum ada hasil: game kurang lama dimainkan, atau FPS-nya tidak terbaca (Vulkan, OpenGL)."; if (GameMode.Active && !gameBusy) gLog.Text = gameInfo.Text = t; pInfo.Text = t;
+    }
     void CleanRam(bool balloon)
     {
         if (ramBusy) return; ramBusy = true; bRam.Enabled = false; bRam.Text = "Membersihkan..."; bool trim = !GameMode.Active;   // saat bermain cukup kosongkan cache, jangan ganggu aplikasi

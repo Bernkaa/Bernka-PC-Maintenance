@@ -18,6 +18,22 @@ static class GameMode
     static readonly object gate = new object();
 
     public static bool Active { get { return Config.Cur.GameActive; } }
+    static readonly HashSet<int> boosted = new HashSet<int>(); static volatile bool paused;
+    public static bool Paused { get { return paused; } }
+    // Ada sesuatu yang berubah saat Mode Game menyala, jadi ada yang bisa dibandingkan
+    public static bool CanPause { get { var c = Config.Cur; return c.GameActive && (c.OldPlan != "" || c.StoppedServices.Count > 0 || c.GamePriority); } }
+    // Menjeda sementara untuk pengukuran. Catatan keadaan asli tetap tersimpan, jadi Stop tetap bisa memulihkan semuanya.
+    public static bool Pause(bool on)
+    {
+        lock (gate)
+        {
+            var c = Config.Cur; if (!c.GameActive) { paused = false; return !on; } if (paused == on) return true; bool ok = true; Guid old;
+            if (Guid.TryParse(c.OldPlan, out old)) { var hp = HighPerf; var now = Plan(); if (on && now == hp) ok = PowerSetActiveScheme(IntPtr.Zero, ref old) == 0; else if (!on && now == old) ok = PowerSetActiveScheme(IntPtr.Zero, ref hp) == 0; }
+            if (on) ok &= Services.Start(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList()); else Services.Stop(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList());
+            if (c.GamePriority) lock (boosted) foreach (var id in boosted) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == (on ? ProcessPriorityClass.AboveNormal : ProcessPriorityClass.Normal)) p.PriorityClass = on ? ProcessPriorityClass.Normal : ProcessPriorityClass.AboveNormal; } catch { }
+            paused = on; return ok;
+        }
+    }
     public static Guid Plan() { IntPtr p; if (PowerGetActiveScheme(IntPtr.Zero, out p) != 0) return Guid.Empty; var g = (Guid)Marshal.PtrToStructure(p, typeof(Guid)); LocalFree(p); return g; }
 
     public static List<string> Start()
@@ -57,7 +73,7 @@ static class GameMode
     {
         lock (gate)
         {
-            var c = Config.Cur; if (!c.GameActive) return true; bool ok = true; Guid g;
+            paused = false; var c = Config.Cur; if (!c.GameActive) return true; bool ok = true; Guid g;
             // Bila paket daya sudah diganti orangnya sendiri di tengah jalan, pilihan itu dibiarkan
             if (Guid.TryParse(c.OldPlan, out g) && Plan() == HighPerf) ok = PowerSetActiveScheme(IntPtr.Zero, ref g) == 0;
             ok &= Services.Start(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList());
@@ -69,7 +85,7 @@ static class GameMode
     public static string Running(bool boost, out int[] pids)
     {
         var g = GameList.Running().FirstOrDefault(); pids = g.Key == null ? new int[0] : g.Value.ToArray();
-        if (boost) foreach (var id in pids) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == ProcessPriorityClass.Normal || p.PriorityClass == ProcessPriorityClass.BelowNormal) p.PriorityClass = ProcessPriorityClass.AboveNormal; } catch { } // game dengan anti-cheat menolak: biarkan
+        lock (boosted) boosted.IntersectWith(pids); if (boost && !paused) foreach (var id in pids) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == ProcessPriorityClass.Normal || p.PriorityClass == ProcessPriorityClass.BelowNormal) { p.PriorityClass = ProcessPriorityClass.AboveNormal; lock (boosted) boosted.Add(id); } } catch { } // game dengan anti-cheat menolak: biarkan
         return g.Key;
     }
     public static string Running(bool boost) { int[] p; return Running(boost, out p); }

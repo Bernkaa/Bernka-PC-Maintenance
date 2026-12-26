@@ -29,15 +29,19 @@ File `%APPDATA%\Bernka PC Maintenance\performa.jsonl`, satu baris JSON per kejad
 | `macet` | Tampilan tidak merespons lebih dari 6 detik | Lama, sedang apa | Pekerjaan mana yang menahan tampilan? |
 | `diri` | Tiap 10 menit | Prosesor, RAM, handle, GDI, thread milik aplikasi | Apakah aplikasi ini sendiri membebani PC? |
 | `dampak` | Sekitar 30 detik setelah Mode Game menyala | Perubahan RAM, jumlah proses, dan prosesor | Apa yang langsung berubah? |
-| `sesi_game` | Selesai bermain game terdaftar | FPS, 1% low, sendatan per menit, dengan atau tanpa Mode Game | Apakah Mode Game benar-benar membantu? |
+| `uji_mode` | Selesai mengukur dalam satu sesi | FPS, 1% low, dan sendatan dengan dan tanpa Mode Game, serta selisih tiap pasangan | Apakah Mode Game benar-benar membantu? |
+| `sesi_game` | Selesai bermain game terdaftar | FPS, 1% low, sendatan per menit, dengan atau tanpa Mode Game | Bagaimana kelancaran game sehari-hari? |
 
 ## Cara dampak Mode Game diukur
 
 - FPS dibaca dari catatan Windows (ETW) setiap kali game menampilkan frame lewat DirectX 9 sampai 12. Aplikasi tidak menyentuh proses game. Game Vulkan dan OpenGL belum terbaca.
 - 45 detik pertama tiap sesi dibuang karena berisi layar muat. Sesi yang terukur kurang dari 2 menit tidak dipakai.
 - **1% low** adalah FPS pada 1% frame paling lambat, yang paling terasa sebagai tersendat.
-- Kesimpulan baru diberikan bila ada minimal 2 sesi dengan dan 2 sesi tanpa Mode Game, selisihnya minimal 3%, dan hasil tiap sesinya konsisten. Selain itu tertulis "tidak ada beda" atau "masih naik turun".
-- **Uji banding** menyelingi sesi secara otomatis. Supaya adil, mainkan bagian game dan setelan grafis yang sama.
+- Pengguna cukup menyalakan Mode Game dan bermain. Setelah 45 detik, aplikasi mengukur 8 bagian masing-masing 30 detik dengan urutan jalan, jeda, jeda, jalan, jalan, jeda, jeda, jalan. Urutan ini membuat perubahan adegan yang perlahan saling meniadakan.
+- Setelah setiap pergantian, 10 detik dibuang. Saat pindah jendela, bagian yang sedang diukur diulang.
+- Yang ikut dijeda: paket daya, layanan latar, dan prioritas game. Pembersihan RAM dan aplikasi yang ditutup hanya terjadi sekali saat Mode Game menyala, jadi pengaruhnya **tidak** termasuk dalam selisih.
+- "Lebih lancar" atau "lebih lambat" hanya ditulis bila rata-rata selisih 4 pasang bagian minimal 3% dan rentang kepercayaan 95%-nya tidak menyentuh nol. "Tidak ada beda" berarti rentangnya di dalam 5%. Selain itu hasilnya belum pasti dan diukur lagi pada sesi berikutnya, paling banyak 3 kali lalu digabung.
+- Game yang hasilnya sudah jelas diukur lagi setelah 14 hari, atau lewat tombol **Ukur ulang**.
 
 ## Aturan analisis
 

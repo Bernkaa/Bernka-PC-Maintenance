@@ -30,7 +30,7 @@ static class SelfTest
     static List<Perf.Impact> SamplePerf()
     {
         Func<int, double, double, Perf.Side> s = (n, f, l) => new Perf.Side { Sessions = n, Fps = f, Low1 = l, Min = f - 1, Max = f + 1 };
-        return new List<Perf.Impact> { new Perf.Impact { Game = "Contoh Game A", Off = s(4, 58, 39), On = s(4, 63, 47), Delta = 8.6, Verdict = "lebih_baik", Text = "Lebih lancar dengan Mode Game" }, new Perf.Impact { Game = "Contoh Game B", Off = s(3, 142, 101), On = s(3, 143, 104), Delta = 0.7, Verdict = "sama", Text = "Tidak ada beda berarti" }, new Perf.Impact { Game = "Contoh Game C", On = s(1, 88, 60), Verdict = "kurang_data", Text = "Perlu 2 sesi tanpa dan 1 sesi dengan Mode Game" } };
+        return new List<Perf.Impact> { new Perf.Impact { Game = "Contoh Game A", Off = s(4, 58, 39), On = s(4, 63, 47), Delta = 8.6, Verdict = "lebih_baik", Text = "Lebih lancar dengan Mode Game" }, new Perf.Impact { Game = "Contoh Game B", Off = s(3, 142, 101), On = s(3, 143, 104), Delta = 0.7, Verdict = "sama", Text = "Tidak ada beda berarti" }, new Perf.Impact { Game = "Contoh Game C", On = s(1, 88, 60), Verdict = "kurang_data", Text = "Belum diukur. Nyalakan Mode Game lalu main sekitar 7 menit" } };
     }
     // Data contoh untuk gambar layar
     static List<Drive> Sample()
@@ -133,8 +133,29 @@ static class SelfTest
         });
         T("Performa: sesi game dipecah per Mode Game", () =>
         {
-            File.Delete(Perf.FilePath); Tracker.WarmSeconds = 1; Tracker.MinSeconds = 3; int me = Process.GetCurrentProcess().Id; double el; bool mode = false; var w = Stopwatch.StartNew(); Dx.Run(14, 16.6667, () => { if (w.Elapsed.TotalSeconds > 7) mode = true; Tracker.Update("Uji", new[] { me }, mode, 20, 50); }, out el); Tracker.Stop(); Tracker.WarmSeconds = 45; Tracker.MinSeconds = 120;
-            var l = Perf.Read(1).Where(x => Perf.S(x, "e") == "sesi_game").ToList(); Is(l.Count == 2 && !Perf.B(l[0], "mode") && Perf.B(l[1], "mode"), l.Count + " sesi"); Is(l.All(x => Perf.N(x, "fps") > 50 && Perf.N(x, "fps") < 61), "fps " + string.Join(", ", l.Select(x => Perf.S(x, "fps")))); Is(Perf.LastMode("Uji") == true, "mode terakhir"); return string.Join(" dan ", l.Select(x => Perf.S(x, "fps") + " FPS"));
+            File.Delete(Perf.FilePath); Config.Cur.AutoMeasure = false; Tracker.WarmSeconds = 1; Tracker.MinSeconds = 3; int me = Process.GetCurrentProcess().Id; double el; bool mode = false; var w = Stopwatch.StartNew(); Dx.Run(14, 16.6667, () => { if (w.Elapsed.TotalSeconds > 7) mode = true; Tracker.Update("Uji", new[] { me }, mode, 20, 50); }, out el); Tracker.Stop(); Tracker.WarmSeconds = 45; Tracker.MinSeconds = 120;
+            var l = Perf.Read(1).Where(x => Perf.S(x, "e") == "sesi_game").ToList(); Is(l.Count == 2 && !Perf.B(l[0], "mode") && Perf.B(l[1], "mode"), l.Count + " sesi"); Is(l.All(x => Perf.N(x, "fps") > 50 && Perf.N(x, "fps") < 61), "fps " + string.Join(", ", l.Select(x => Perf.S(x, "fps")))); return string.Join(" dan ", l.Select(x => Perf.S(x, "fps") + " FPS"));
+        });
+        T("Uji satu sesi: urutan, pindah jendela, dan kesimpulan", () =>
+        {
+            double t = 0, fps = 100; bool jeda = false; int ganti = 0; double mulai = 0; bool rusak = false; Func<FrameStats> st = () => rusak ? null : new FrameStats { Fps = fps * (jeda ? .9 : 1) * (1 + t / 5000), Low1 = 50, Seconds = t - mulai, Frames = 3000 };
+            Func<Banding> baru = () => new Banding(() => t, st, () => mulai = t, p => { jeda = p; ganti++; t += 3; return true; }); var b = baru(); var w0 = t; while (!b.Ended) { b.Step(true); t += 2; } double lama = t - w0; Is(!jeda && ganti == 4, "pergantian " + ganti); double m; var h = b.Result(); var v = Banding.Verdict((double[])h["pasangan"], out m); Is(v == "lebih_baik" && Math.Abs(m - 11.1) < .3, v + " " + m); Is(lama < 360, "lama " + lama);
+            b = baru(); while (!jeda) { b.Step(true); t += 2; } for (int i = 0; i < 40; i++) { b.Step(false); t += 2; } Is(!jeda, "dibiarkan terjeda saat pindah jendela"); while (!b.Ended) { b.Step(true); t += 2; } v = Banding.Verdict((double[])b.Result()["pasangan"], out m); Is(v == "lebih_baik", "setelah kembali " + v + " " + m);
+            rusak = true; ganti = 0; b = baru(); while (!b.Ended) { b.Step(true); t += 2; } Is(ganti == 0 && b.Result() == null, "game tak terbaca tetap dijeda"); rusak = false; b = baru(); while (!jeda) { b.Step(true); t += 2; } b.End(); Is(!jeda && b.Result() == null, "berhenti di tengah");
+            Is(Banding.Verdict(new[] { .2, -.3, .1, 0 }, out m) == "sama" && Banding.Verdict(new[] { 20.0, -12, 15, -3 }, out m) == "belum_pasti" && Banding.Verdict(new[] { -8.0, -9, -7, -8 }, out m) == "lebih_buruk" && Banding.Verdict(new[] { 9.0, 9 }, out m) == "kurang_data", "kesimpulan"); return "pengukuran " + (int)lama + " detik, 2 kali jeda";
+        });
+        T("Uji satu sesi: Mode Game dijeda di Windows", () =>
+        {
+            foreach (var n in GameMode.ServiceList) try { using (var s = new ServiceController(n)) if (s.Status == ServiceControllerStatus.Stopped) { s.Start(); s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20)); } } catch { }
+            Sys.Run("powercfg.exe", "/setactive 381b4222-f694-41f0-9685-ff5bb260df2e"); var p0 = GameMode.Plan(); var s0 = Svc(); GameMode.Start(); var p1 = GameMode.Plan(); var s1 = Svc(); Is(p1 != p0 && s1 != s0, "tidak ada yang berubah"); Is(GameMode.Pause(true) && GameMode.Paused && GameMode.Active, "jeda"); Is(GameMode.Plan() == p0 && Svc() == s0, "jeda tidak seperti semula: " + Svc());
+            Is(GameMode.Pause(false) && GameMode.Plan() == p1 && Svc() == s1, "tidak lanjut: " + Svc()); GameMode.Pause(true); Is(GameMode.Stop() && !GameMode.Paused && GameMode.Plan() == p0 && Svc() == s0, "mati saat terjeda: " + Svc()); Is(!GameMode.Pause(true) && GameMode.Plan() == p0, "jeda saat mati"); return "";
+        });
+        T("Uji satu sesi: dengan program DirectX", () =>
+        {
+            File.Delete(Perf.FilePath); Config.Cur.AutoMeasure = true; double w = Tracker.WarmSeconds, a = Banding.Segment, b = Banding.Settle, el; var pf = Tracker.Pauser; var ff = Tracker.Focused; int me = Process.GetCurrentProcess().Id; string hasil = null; var seen = new HashSet<string>();
+            try { Tracker.WarmSeconds = 1; Banding.Segment = 4; Banding.Settle = 1.5; Tracker.Focused = x => true; Tracker.Pauser = p => { Dx.Extra = p ? 3.3333 : 0; return true; }; Dx.Run(46, 16.6667, () => { Tracker.Update("Uji", new[] { me }, true, 20, 50); seen.Add(Tracker.Status); }, out el); hasil = Tracker.TakeResult(); }
+            finally { Tracker.Stop(); Tracker.WarmSeconds = w; Banding.Segment = a; Banding.Settle = b; Tracker.Pauser = pf; Tracker.Focused = ff; Dx.Extra = 0; }
+            var i = Perf.Impacts(Perf.Read(1)).Single(); Is(hasil != null, "tidak ada hasil"); Is(i.Verdict == "lebih_baik" && i.Runs == 1 && i.Delta > 12 && i.Delta < 24, i.Verdict + " " + i.Delta); Is(!Perf.NeedMeasure("Uji"), "diukur lagi padahal sudah jelas"); Config.Cur.MeasureAfter = "2999"; Is(Perf.NeedMeasure("Uji"), "Ukur ulang tidak berlaku"); Config.Cur.MeasureAfter = ""; Is(seen.Count >= 9, "status " + seen.Count); return hasil.Replace("\n", ": ") + " Selisih " + i.Delta + "% (sebenarnya sekitar 18%)";
         });
         T("Performa: kesimpulan dampak", () =>
         {

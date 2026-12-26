@@ -17,12 +17,13 @@ using System.Web.Script.Serialization;
 class Config
 {
     public bool AutoRam = false; public int AutoRamPercent = 85;
-    public bool CloseToTray = true, TrayHint = false, AutoGame = true, AutoUpdate = true, PerfLog = true, AutoCompare = false, ShareGames = true, SteamGames = true;
+    public bool CloseToTray = true, TrayHint = false, AutoGame = true, AutoUpdate = true, PerfLog = true, AutoMeasure = true, ShareGames = true, SteamGames = true;
     public List<string> SteamOff = new List<string>();   // appid Steam yang diabaikan
     public bool GamePower = true, GameServices = true, GameRam = true, GamePriority = true;
     public List<string> Games = new List<string>(), CloseApps = new List<string>();
     public Dictionary<string, bool> Clean = new Dictionary<string, bool>();
     public Dictionary<string, List<string>> Backup = new Dictionary<string, List<string>>();
+    public string MeasureAfter = "";   // hasil ukur sebelum waktu ini diabaikan (tombol Ukur ulang)
     public string LastTune = ""; public long LastFreed = 0, TotalFreed = 0;
     public string LastCheck = "", LastSeen = "", SkipVersion = "";
     public string LastDrive = ""; public Dictionary<string, string> Drives = new Dictionary<string, string>();   // hasil pemeriksaan drive terakhir
@@ -166,6 +167,7 @@ static class Ram
     [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
     [DllImport("user32")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32")] static extern int GetWindowThreadProcessId(IntPtr w, out int pid);
+    public static int ForegroundPid() { int id; GetWindowThreadProcessId(GetForegroundWindow(), out id); return id; }
     [DllImport("kernel32")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
 
     const int ListInfo = 80, FlushModified = 3, PurgeStandby = 4;

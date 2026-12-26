@@ -22,8 +22,8 @@ partial class Main_
         var k = Ui.CardAt(p, 28, 346, 684, 126); Ui.Lbl(k, "Keandalan 30 hari", 20, 14, 400, 26, 12, true); pStat = new Label[8]; var st = new[] { "Aplikasi berjalan", "Berhenti mendadak", "Fitur gagal", "Beban aplikasi ini" };
         for (int i = 0; i < 4; i++) { Ui.Lbl(k, st[i], 20 + i * 164, 48, 160, 18, 9, false, Ui.Muted); pStat[i] = Ui.Lbl(k, "", 20 + i * 164, 66, 160, 26, 12, true); pStat[i + 4] = Ui.Lbl(k, "", 20 + i * 164, 94, 160, 20, 9, false, Ui.Muted); }
         int y = 484; var g = Config.Cur; Opt(p, 28, ref y, "Catat performa di PC ini (tidak dikirim otomatis)", g.PerfLog, v => { g.PerfLog = v; if (!v) System.Threading.ThreadPool.QueueUserWorkItem(_ => Tracker.Stop()); });
-        Opt(p, 28, ref y, "Uji banding: selang-seling sesi dengan dan tanpa Mode Game", g.AutoCompare, v => g.AutoCompare = v);
-        Ui.Button(p, "Kirim masukan", 28, 580, 170, Feedback, true, 42); Ui.Button(p, "Muat ulang", 208, 580, 120, LoadPerf, false, 42); Ui.Button(p, "Buka folder log", 338, 580, 150, () => Process.Start(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + Config.Dir + "\""), false, 42);
+        Opt(p, 28, ref y, "Ukur dampak otomatis saat bermain dengan Mode Game", g.AutoMeasure, v => g.AutoMeasure = v);
+        Ui.Button(p, "Kirim masukan", 28, 580, 170, Feedback, true, 42); Ui.Button(p, "Ukur ulang", 208, 580, 120, () => { if (!Ui.Ask(this, "Hasil ukur sekarang disembunyikan, dan tiap game diukur lagi saat dimainkan berikutnya.\n\nLanjutkan?")) return; Config.Cur.MeasureAfter = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"); Config.Save(); LoadPerf(); }, false, 42); Ui.Button(p, "Buka folder log", 338, 580, 150, () => Process.Start(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + Config.Dir + "\""), false, 42);
     }
     void LoadPerf()
     {
@@ -33,8 +33,8 @@ partial class Main_
     public void ShowPerf(List<Perf.Impact> im, Dictionary<string, object> s)
     {
         foreach (Control c in pGames.Controls.Cast<Control>().ToArray()) c.Dispose(); int y = 0;
-        pInfo.Text = Tracker.Current != null ? "Sedang mencatat " + Tracker.Current + "." : "FPS diukur saat game terdaftar dimainkan lebih dari 3 menit.";
-        if (im.Count == 0) Ui.Lbl(pGames, "Belum ada data. Daftarkan game di menu Mode Game, lalu mainkan minimal " + Perf.NeedSessions + " sesi dengan dan " + Perf.NeedSessions + " sesi tanpa Mode Game. Nyalakan Uji banding di bawah supaya sesinya diatur otomatis. FPS terbaca untuk game DirectX, belum untuk Vulkan dan OpenGL.", 8, 6, 620, 90, 10, false, Ui.Muted);
+        pInfo.Text = Tracker.Status != "" ? Tracker.Status : Tracker.Current != null ? "Sedang mencatat " + Tracker.Current + "." : "Cukup nyalakan Mode Game lalu bermain. Sekitar 7 menit kemudian hasilnya muncul di sini.";
+        if (im.Count == 0) Ui.Lbl(pGames, "Belum ada hasil. Nyalakan Mode Game, lalu mainkan game di daftar selama sekitar 7 menit. Aplikasi menjeda Mode Game dua kali, masing-masing sekitar 1 menit, untuk mengukur FPS tanpa Mode Game. FPS terbaca untuk game DirectX, belum untuk Vulkan dan OpenGL.", 8, 6, 620, 90, 10, false, Ui.Muted);
         foreach (var i in im)
         {
             Func<Perf.Side, string> f = v => v == null ? "-" : Fmt(v.Fps) + " FPS\n1% low " + Fmt(v.Low1); var a = Ui.Lbl(pGames, i.Game, 8, y + 2, 172, 38, 10, true); a.AutoEllipsis = true; Ui.Lbl(pGames, f(i.Off), 188, y + 2, 116, 40, 9.5); Ui.Lbl(pGames, f(i.On), 308, y + 2, 116, 40, 9.5);
