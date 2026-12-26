@@ -49,6 +49,8 @@ Sisa umur SSD adalah hitungan pabrik berdasarkan jumlah penulisan, bukan ramalan
 ## Yang perlu diketahui
 
 - Aplikasi meminta izin Administrator karena membaca SMART, mengosongkan cache RAM, menjeda layanan, dan membersihkan folder sistem membutuhkannya.
+- Tombol X menyembunyikan aplikasi ke dekat jam. Untuk benar-benar menutup, klik kanan ikonnya lalu **Keluar**, atau matikan pilihannya di Pengaturan.
+- Hanya versi terbaru yang bisa diunduh. File versi lama dihapus otomatis setiap ada rilis baru.
 - Semua perubahan setelan bisa dikembalikan. Nilai aslinya dicatat sebelum diubah, dan saat aplikasi dihapus Anda ditawari untuk memulihkannya.
 - File yang dihapus oleh tune up tidak masuk Recycle Bin. Yang dihapus hanya file sementara, cache, dan laporan error.
 - Cache RAM bukan sampah. Windows memakainya supaya aplikasi terbuka lebih cepat, jadi bersihkan seperlunya, misalnya sebelum membuka game berat.

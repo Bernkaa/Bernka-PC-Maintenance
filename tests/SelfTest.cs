@@ -114,7 +114,8 @@ static class SelfTest
             using (var ev2 = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var ev = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var f = new Main_(false, ev, ev2))
             {
                 f.Show(); for (int i = 0; i < 8; i++) { f.Go(i); if (i == 2) { var ld = DateTime.UtcNow.AddSeconds(4); while (DateTime.UtcNow < ld) { Application.DoEvents(); Thread.Sleep(20); } f.ShowDrives(Sample()); } var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
-                Is(f.Controls.OfType<Panel>().SelectMany(x => x.Controls.OfType<Toggle>()).All(x => x.Enabled), "ada tombol geser yang macet nonaktif"); Config.Cur.Tray = false; f.Close();
+                Is(f.Controls.OfType<Panel>().SelectMany(x => x.Controls.OfType<Toggle>()).All(x => x.Enabled), "ada tombol geser yang macet nonaktif"); Is(Config.Cur.CloseToTray, "bawaan tombol X"); f.Close(); Application.DoEvents(); Is(!f.IsDisposed && !f.Visible, "tombol X tidak menyembunyikan ke tray");
+                ev.Set(); var tw = DateTime.UtcNow.AddSeconds(3); while (DateTime.UtcNow < tw && !f.Visible) { Application.DoEvents(); Thread.Sleep(20); } Is(f.Visible, "tidak terbuka lagi dari tray"); Config.Cur.CloseToTray = false; f.Close(); Is(f.IsDisposed || !f.IsHandleCreated, "tidak menutup saat pilihan dimatikan");
             }
             using (var s = new SetupForm()) { s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "pasang.png")); } }
             return "8 halaman";

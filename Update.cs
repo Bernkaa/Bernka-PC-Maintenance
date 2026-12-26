@@ -23,7 +23,8 @@ static class AppInfo
     public static readonly string[][] Notes =
     {
         new[] { "1.2.0", "26 Desember 2026",
-            "Kesehatan Drive menampilkan bar persentase untuk setiap drive, lengkap dengan asal angkanya." },
+            "Kesehatan Drive menampilkan bar persentase untuk setiap drive, lengkap dengan asal angkanya.",
+            "Tombol X menyembunyikan aplikasi ke dekat jam. Bisa dimatikan di Pengaturan." },
         new[] { "1.1.2", "26 Desember 2026",
             "File aplikasi ditandatangani dengan sertifikat pengembang yang dibuat sendiri." },
         new[] { "1.1.1", "26 Desember 2026",

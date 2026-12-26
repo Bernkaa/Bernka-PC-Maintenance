@@ -71,7 +71,7 @@ class Main_ : Form
         Home(pages[0]); Care(pages[1]); DrivePage(pages[2]); Game(pages[3]); Settings(pages[4]); StartupPage(pages[5]); Update_(pages[6]); Options(pages[7]); Go(0);
 
         var menu = new ContextMenuStrip(); menu.Items.Add("Buka aplikasi", null, (s, e) => ShowMe()); menu.Items.Add("Bersihkan RAM", null, (s, e) => CleanRam(true)); menu.Items.Add("Mode Game nyala/mati", null, (s, e) => ToggleGame()); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("Keluar", null, (s, e) => { quit = true; Close(); });
-        tray = new NotifyIcon { Icon = Icon, Text = AppInfo.Name, ContextMenuStrip = menu, Visible = true }; tray.DoubleClick += (s, e) => ShowMe();
+        tray = new NotifyIcon { Icon = Icon, Text = AppInfo.Name, ContextMenuStrip = menu, Visible = true }; tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowMe(); };
         var th = new Thread(() => { var w = new WaitHandle[] { show, close }; while (WaitHandle.WaitAny(w) == 0) Post(ShowMe); Post(() => { quit = forced = true; Close(); }); }) { IsBackground = true }; th.Start();
         tick.Tick += (s, e) => Tick(); GC.KeepAlive(h); tick.Start(); Tick();
         // Mode Game tersisa dari sesi yang mati mendadak
@@ -88,7 +88,12 @@ class Main_ : Form
     }
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (e.CloseReason == CloseReason.UserClosing && !quit && Config.Cur.Tray) { e.Cancel = true; Hide(); return; }
+        if (e.CloseReason == CloseReason.UserClosing && !quit && Config.Cur.CloseToTray)
+        {
+            e.Cancel = true; Hide();
+            if (!Config.Cur.TrayHint) { Config.Cur.TrayHint = true; Config.Save(); tray.ShowBalloonTip(6000, AppInfo.Name, "Aplikasi tetap berjalan di dekat jam. Klik ikonnya untuk membuka, atau klik kanan lalu Keluar untuk menutup.", ToolTipIcon.Info); }
+            return;
+        }
         if (e.CloseReason == CloseReason.UserClosing && tuneBusy && !forced && !Ui.Ask(this, "Perawatan masih berjalan. Tetap keluar?")) { e.Cancel = true; quit = false; return; }
         tick.Stop(); if (GameMode.Active) { Cursor = Cursors.WaitCursor; try { GameMode.Stop(); } catch (Exception x) { Log.Write(x.ToString()); } }
         tray.Visible = false; tray.Dispose(); base.OnFormClosing(e);
@@ -133,6 +138,7 @@ class Main_ : Form
         var c = Config.Cur;
         if (c.AutoRam && m.Percent >= c.AutoRamPercent && !ramBusy && !tuneBusy && DateTime.UtcNow - lastAuto > TimeSpan.FromMinutes(10)) { lastAuto = DateTime.UtcNow; CleanRam(false); }
         if (n_ % 900 == 0 && c.LastDrive != "" && c.LastDrive != DateTime.Today.ToString("yyyy-MM-dd") && !GameMode.Active) LoadDrives();
+        if (n_ % 900 == 0 && !Visible && !tuneBusy && !GameMode.Active) AutoUpdate();   // tetap dicek walau berhari-hari di tray
         if (c.Games.Count > 0 && c.AutoGame && !watching && !gameBusy)
         {
             watching = true; bool boost = c.GamePriority && GameMode.Active;
@@ -251,7 +257,7 @@ class Main_ : Form
             if (open.Count == 0) { Ui.Info(this, "Buka dulu aplikasi yang ingin ditutup saat bermain, lalu coba lagi."); return; }
             using (var d = new PickForm("Tutup saat bermain", "Aplikasi diminta menutup dengan cara biasa, jadi dokumen yang belum disimpan tetap ditanyakan.", open.ToList(), new HashSet<string>(k.CloseApps, StringComparer.OrdinalIgnoreCase))) if (d.ShowDialog(this) == DialogResult.OK) { k.CloseApps = d.Picked; Config.Save(); cl.Text = CloseText(); }
         }); cl.Text = CloseText();
-        Ui.Lbl(p, "Semua dikembalikan seperti semula saat Mode Game dimatikan atau aplikasi ini ditutup.", 28, y + 56, 316, 60, 9.5, false, Ui.Muted);
+        Ui.Lbl(p, "Semua dikembalikan seperti semula saat Mode Game dimatikan atau saat keluar dari aplikasi ini.", 28, y + 56, 316, 60, 9.5, false, Ui.Muted);
         Ui.Lbl(p, "Daftar game", 378, 208, 200, 26, 11.5, true); gList = Ui.Scroll(p, 378, 240, 340, 300);
         Ui.Button(p, "Tambah game (.exe)", 378, 556, 180, () =>
         {
@@ -371,7 +377,7 @@ class Main_ : Form
         Ui.Lbl(p, "Mulai membersihkan pada", 86, y + 4, 180, 24, 10, false, Ui.Muted);
         var num = Ui.At(new NumericUpDown { Minimum = 50, Maximum = 95, Increment = 5, Value = k.AutoRamPercent, BackColor = Ui.Card, ForeColor = Ui.Text, BorderStyle = BorderStyle.FixedSingle, Font = Ui.F(10), AccessibleName = "Batas persen RAM" }, 268, y, 64, 28); num.ValueChanged += (s, e) => { k.AutoRamPercent = (int)num.Value; Config.Save(); }; p.Controls.Add(num);
         Ui.Lbl(p, "% RAM terpakai, paling sering sekali per 10 menit", 340, y + 4, 370, 24, 10, false, Ui.Muted); y += 48;
-        Opt(p, 28, ref y, "Tetap berjalan di dekat jam saat jendela ditutup", k.Tray, v => k.Tray = v);
+        Opt(p, 28, ref y, "Tombol X menyembunyikan aplikasi ke dekat jam", k.CloseToTray, v => k.CloseToTray = v);
         Opt(p, 28, ref y, "Periksa pembaruan di GitHub sekali sehari", k.AutoUpdate, v => k.AutoUpdate = v);
         Toggle self = null; Opt(p, 28, ref y, "Mulai bersama Windows (tersembunyi di dekat jam)", false, v => { if (self == null || !self.Enabled) return; self.Enabled = false; Bg(() => { Startup.SelfSet(v); return true; }, _ => self.Enabled = true, x => { self.Checked = !v; self.Enabled = true; Ui.Info(this, x.Message); }); }, false);
         var tg = p.Controls.OfType<Toggle>().Last(); tg.Enabled = false; Bg(() => Startup.SelfOn, on => { tg.Checked = on; tg.Enabled = true; self = tg; });

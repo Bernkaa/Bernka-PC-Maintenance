@@ -83,3 +83,6 @@ jobs:
           { cat notes.md; echo; echo "SHA-256: $(sha256sum "hasil/$FILE" | cut -d' ' -f1)"
             if [ -f /tmp/ttd.txt ]; then echo; echo "Sertifikat penanda tangan (dibuat sendiri), $(grep "Sidik jari" /tmp/ttd.txt | sed "s/^S/s/")"; fi; } > final.md
           gh release edit "$TAG" --notes-file final.md
+      - name: Hapus file unduhan versi lama
+        if: github.event_name == 'release'
+        run: alat/bersihkan-rilis.sh "$TAG"
