@@ -110,7 +110,7 @@ static class Cleaner
         L.Add(new CleanTask { Id = "disk", Title = ssd == false ? "Defrag hard disk sistem" : ssd == true ? "Optimalkan SSD sistem (TRIM)" : "Optimalkan drive sistem", Default = ssd == true,
             Note = ssd == false ? "Merapikan data di hard disk. Bisa memakan waktu berjam-jam, jalankan saat PC tidak dipakai." : ssd == null ? "Jenis drive tidak dikenali, jadi Windows yang memilih cara optimasinya." : "Memberi tahu SSD blok mana yang sudah kosong. Bukan defrag, tidak mengurangi umur SSD.",
             Run = c => { int x = Sys.Run("defrag.exe", w.Substring(0, 2) + (ssd == true ? " /L" : " /O"), 6 * 3600 * 1000); return x == 0 ? "Selesai" : "Drive ini tidak mendukung optimasi (kode " + x + ")"; } });
-        L.Add(new CleanTask { Id = "ram", Title = "Bersihkan RAM", Note = "Melepas memori aplikasi latar dan mengosongkan cache.", Default = true, Run = c => Ram.Clean(true).Text.TrimEnd('.') });
+        L.Add(new CleanTask { Id = "ram", Title = "Bersihkan RAM", Note = "Melepas memori aplikasi latar dan mengosongkan cache.", Default = true, Run = c => Ram.Clean().Text.TrimEnd('.') });
         var bin = new CleanTask { Id = "bin", Title = "Kosongkan Recycle Bin", Note = "Isi Recycle Bin dihapus permanen dan tidak bisa dikembalikan.", Default = false, Measure = BinSize };
         bin.Run = c => { long n = BinSize(); if (n == 0) return "Sudah kosong"; int h = SHEmptyRecycleBin(IntPtr.Zero, null, 7); if (h != 0) return "Tidak berhasil"; bin.Freed = n; return Sys.Size(n) + " dibersihkan"; };
         L.Add(bin);

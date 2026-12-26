@@ -46,7 +46,19 @@ static class SelfTest
         Directory.CreateDirectory(dir); Config.Dir = Path.Combine(dir, "config");
         T("Hak admin", () => { Is(Sys.IsAdmin, "bukan admin"); return Environment.OSVersion.VersionString + ", 64-bit: " + Environment.Is64BitProcess; });
         T("Baca RAM", () => { var m = Ram.Read(); Is(m.Total > 1L << 30 && m.Used > 0 && m.Used < m.Total, "angka tidak masuk akal"); Is(m.Standby > 0, "cache tidak terbaca"); Is(Math.Abs(m.Used + m.Standby + m.Free - m.Total) < 1 << 20, "jumlah tidak cocok"); return Sys.Size(m.Used) + " dipakai, " + Sys.Size(m.Standby) + " cache, " + Sys.Size(m.Free) + " kosong"; });
-        T("Bersihkan RAM", () => { var r = Ram.Clean(true); Is(r.CacheOk, "purge ditolak"); Is(r.CacheAfter < r.CacheBefore, "cache tidak turun"); return r.Text; });
+        T("Bersihkan RAM", () => { var r = Ram.Clean(); Is(r.CacheOk, "purge ditolak"); Is(r.CacheAfter < r.CacheBefore, "cache tidak turun"); return r.Text; });
+        T("RAM: aplikasi lain tetap siap pakai", () =>
+        {
+            // Aplikasi tiruan yang mengisi 400 MB lalu, tiap ada perintah, menyentuh semuanya lagi dan melaporkan lamanya
+            var si = new ProcessStartInfo("powershell.exe", "-NoProfile -Command \"$b = New-Object byte[] 419430400; (New-Object Random).NextBytes($b); $h = [Security.Cryptography.SHA256]::Create(); 'siap'; while ($l = [Console]::ReadLine()) { $w = [Diagnostics.Stopwatch]::StartNew(); $null = $h.ComputeHash($b); $w.ElapsedMilliseconds }\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true };
+            using (var p = Process.Start(si)) try
+            {
+                Is(p.StandardOutput.ReadLine() == "siap", "tiruan tidak siap"); Func<int> pakai = () => { p.StandardInput.WriteLine("x"); return int.Parse(p.StandardOutput.ReadLine()); }; pakai(); int awal = pakai(); p.Refresh(); long w0 = p.WorkingSet64; Is(w0 > 400L << 20, "ukuran " + (w0 >> 20));
+                var r = Ram.Light(); p.Refresh(); Is(r.CacheOk, "pembersihan ringan ditolak"); Is(p.WorkingSet64 > w0 * 95 / 100, "pembersihan ringan menyentuh aplikasi lain"); int ringan = pakai();
+                Ram.Clean(); p.Refresh(); Is(p.WorkingSet64 < w0 / 2, "tidak dilepas"); int penuh = pakai(); Is(penuh < awal * 2 + 1000, "lambat setelah dibersihkan: " + awal + " > " + penuh + " ms"); return "400 MB dipakai lagi: awal " + awal + " ms, setelah ringan " + ringan + " ms, setelah penuh " + penuh + " ms";
+            }
+            finally { try { p.Kill(); } catch { } }
+        });
         T("Proses terbesar", () => { var l = Ram.Top(4); Is(l.Count == 4 && l[0].Value >= l[3].Value, "urutan salah"); return l[0].Key; });
 
         T("Hapus file: umur, file terkunci, junction", () =>
@@ -98,14 +110,14 @@ static class SelfTest
         {
             foreach (var n in GameMode.ServiceList) Sys.Run("sc.exe", "config " + n + " start= demand");   // di mesin uji layanan ini dinonaktifkan
             foreach (var n in GameMode.ServiceList) try { using (var s = new ServiceController(n)) if (s.Status == ServiceControllerStatus.Stopped) { s.Start(); s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20)); } } catch { }
-            var bal = new Guid("381b4222-f694-41f0-9685-ff5bb260df2e"); Sys.Run("powercfg.exe", "/setactive " + bal); var p0 = GameMode.Plan(); var s0 = Svc(); var r = GameMode.Start(); var p1 = GameMode.Plan(); var s1 = Svc(); Is(s0.Contains("Running"), "tidak ada layanan berjalan untuk diuji: " + s0); Is(!s1.Contains("SysMain=Running"), "layanan tidak berhenti: " + s1); Is(p1 != p0, "paket daya tidak berubah"); Is(GameMode.Active, "tidak aktif");
+            var bal = new Guid("381b4222-f694-41f0-9685-ff5bb260df2e"); Sys.Run("powercfg.exe", "/setactive " + bal); var p0 = GameMode.Plan(); var s0 = Svc(); var r = GameMode.Start(); var p1 = GameMode.Plan(); var s1 = Svc(); Is(s0.Contains("Running"), "tidak ada layanan berjalan untuk diuji: " + s0); Is(s1.Contains("SysMain=Running") != (Cleaner.IsSsd() == true), "SysMain keliru: " + s1); Is(!s1.Contains("WSearch=Running"), "layanan tidak berhenti: " + s1); Is(p1 != p0, "paket daya tidak berubah"); Is(GameMode.Active, "tidak aktif");
             Is(File.ReadAllText(Path.Combine(Config.Dir, "config.json")).Contains("\"GameActive\":true"), "keadaan tidak tersimpan"); Is(GameMode.Stop(), "Stop melaporkan gagal"); Is(GameMode.Plan() == p0, "paket daya tidak pulih"); Is(Svc() == s0, "layanan tidak pulih: " + s0 + " / " + Svc());
             return r.Count + " langkah; daya " + p0.ToString().Substring(0, 8) + " > " + p1.ToString().Substring(0, 8) + " > pulih; " + s0 + " > " + s1 + " > pulih";
         });
         T("Deteksi game dan prioritas", () =>
         {
             var g = Path.Combine(dir, "GameUji.exe"); File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), g, true); Config.Cur.Games.Add(g); Is(GameMode.Running(false) == null, "terdeteksi sebelum jalan");
-            using (var p = Process.Start(new ProcessStartInfo(g, "-n 20 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })) { Thread.Sleep(800); Is(GameMode.Running(true) == "GameUji", "tidak terdeteksi"); p.Refresh(); var c = p.PriorityClass; p.Kill(); Config.Cur.Games.Clear(); Is(c == ProcessPriorityClass.AboveNormal, c.ToString()); return c.ToString(); }
+            using (var p = Process.Start(new ProcessStartInfo(g, "-n 20 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })) { Thread.Sleep(800); Is(GameMode.Running(true) == "GameUji", "tidak terdeteksi"); p.Refresh(); var c = p.PriorityClass; GameMode.Running(false); p.Refresh(); var c2 = p.PriorityClass; p.Kill(); Is(c2 == ProcessPriorityClass.Normal, "prioritas tidak kembali: " + c2); Config.Cur.Games.Clear(); Is(c == ProcessPriorityClass.AboveNormal, c.ToString()); return c.ToString(); }
         });
         T("Steam: daftar dan deteksi", () =>
         {

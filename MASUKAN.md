@@ -39,7 +39,7 @@ File `%APPDATA%\Bernka PC Maintenance\performa.jsonl`, satu baris JSON per kejad
 - **1% low** adalah FPS pada 1% frame paling lambat, yang paling terasa sebagai tersendat.
 - Pengguna cukup menyalakan Mode Game dan bermain. Setelah 45 detik, aplikasi mengukur 8 bagian masing-masing 30 detik dengan urutan jalan, jeda, jeda, jalan, jalan, jeda, jeda, jalan. Urutan ini membuat perubahan adegan yang perlahan saling meniadakan.
 - Setelah setiap pergantian, 10 detik dibuang. Saat pindah jendela, bagian yang sedang diukur diulang.
-- Yang ikut dijeda: paket daya, layanan latar, dan prioritas game. Pembersihan RAM dan aplikasi yang ditutup hanya terjadi sekali saat Mode Game menyala, jadi pengaruhnya **tidak** termasuk dalam selisih.
+- Yang ikut dijeda: paket daya, layanan latar, dan prioritas game. Pelepasan cache RAM dan aplikasi yang ditutup hanya terjadi sekali saat Mode Game menyala, jadi pengaruhnya **tidak** termasuk dalam selisih.
 - "Lebih lancar" atau "lebih lambat" hanya ditulis bila rata-rata selisih 4 pasang bagian minimal 3% dan rentang kepercayaan 95%-nya tidak menyentuh nol. "Tidak ada beda" berarti rentangnya di dalam 5%. Selain itu hasilnya belum pasti dan diukur lagi pada sesi berikutnya, paling banyak 3 kali lalu digabung.
 - Game yang hasilnya sudah jelas diukur lagi setelah 14 hari, atau lewat tombol **Ukur ulang**.
 

@@ -139,13 +139,14 @@ partial class Main_ : Form
         }
         n_++; Perf.Beat(); ImpactTick(cp);
         var c = Config.Cur;
-        if (c.AutoRam && m.Percent >= c.AutoRamPercent && !ramBusy && !tuneBusy && DateTime.UtcNow - lastAuto > TimeSpan.FromMinutes(10)) { lastAuto = DateTime.UtcNow; CleanRam(false); }
+        if (c.AutoRam && m.Percent >= c.AutoRamPercent && !ramBusy && !tuneBusy && DateTime.UtcNow - lastAuto > TimeSpan.FromMinutes(10)) { lastAuto = DateTime.UtcNow; CleanRam(false, true); }
         if (n_ % 900 == 0 && c.LastDrive != "" && c.LastDrive != DateTime.Today.ToString("yyyy-MM-dd") && !GameMode.Active) LoadDrives();
         if (n_ % 900 == 0 && !Visible && !tuneBusy && !GameMode.Active) AutoUpdate();   // tetap dicek walau berhari-hari di tray
         if (n_ % 300 == 0) LoadSteam();   // game yang baru dipasang dari Steam ikut terdeteksi
         if (hasGames && (c.AutoGame || c.PerfLog) && !watching && !gameBusy)
         {
-            watching = true; bool boost = c.GamePriority && GameMode.Active; ShowTest();
+            watching = true; full = cp >= 90 ? Math.Min(full + 1, 8) : cp < 75 ? Math.Max(full - 1, 0) : full; if (full >= 3) crowded = true; else if (full == 0) crowded = false;
+            bool boost = c.GamePriority && GameMode.Active && !crowded;   // prosesor penuh (misalnya game menyusun shader): beri giliran ke Steam dan aplikasi lain ShowTest();
             Bg(() => { int[] ids; var x = GameMode.Running(boost, out ids); Tracker.Update(x, ids, GameMode.Active, cp, m.Percent); return x; }, g =>
             {
                 watching = false; if (gameBusy) return;
@@ -158,16 +159,16 @@ partial class Main_ : Form
             }, x => watching = false);
         }
     }
-    bool manualOff, hasGames; string testShown = "";
+    int full; bool crowded, manualOff, hasGames; string testShown = "";
     // Kemajuan pengukuran, supaya jelas kenapa Mode Game sempat dijeda
     void ShowTest()
     {
         var s = Tracker.Status; if (s == testShown) return; testShown = s; var t = s != "" ? s : Tracker.HasResult ? "Pengukuran selesai. Hasilnya ada di menu Performa." : "Belum ada hasil: game kurang lama dimainkan, atau FPS-nya tidak terbaca (Vulkan, OpenGL)."; if (GameMode.Active && !gameBusy) gLog.Text = gameInfo.Text = t; pInfo.Text = t;
     }
-    void CleanRam(bool balloon)
+    void CleanRam(bool balloon, bool auto = false)
     {
-        if (ramBusy) return; ramBusy = true; bRam.Enabled = false; bRam.Text = "Membersihkan..."; bool trim = !GameMode.Active;   // saat bermain cukup kosongkan cache, jangan ganggu aplikasi
-        Bg(() => Perf.Time("ram", () => Ram.Clean(trim), x => x.CacheOk), r => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = r.Text; Tick(); if (balloon) tray.ShowBalloonTip(3000, AppInfo.Name, r.Text, ToolTipIcon.Info); }, x => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = x.Message; });
+        if (ramBusy) return; ramBusy = true; bRam.Enabled = false; bRam.Text = "Membersihkan..."; bool light = auto || GameMode.Active;   // saat bermain atau berjalan sendiri, jangan ganggu aplikasi yang terbuka
+        Bg(() => Perf.Time("ram", () => light ? Ram.Light() : Ram.Clean(), x => x.CacheOk), r => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = r.Text; Tick(); if (balloon) tray.ShowBalloonTip(3000, AppInfo.Name, r.Text, ToolTipIcon.Info); }, x => { ramBusy = false; bRam.Enabled = true; bRam.Text = "Bersihkan RAM"; ramResult.Text = x.Message; });
     }
 
     // ---------- Perawatan
@@ -262,7 +263,7 @@ partial class Main_ : Form
         var c = Ui.CardAt(p, 28, 74, 684, 116); gState = Ui.Lbl(c, "", 20, 14, 460, 28, 13, true); gLog = Ui.Lbl(c, "", 20, 46, 470, 62, 9.5, false, Ui.Muted); gBtn = Ui.Button(c, "Nyalakan", 512, 36, 150, ToggleGame, true, 42);
         Ui.Lbl(p, "Yang dilakukan saat aktif", 28, 208, 330, 26, 11.5, true); var k = Config.Cur; int y = 240;
         Opt(p, 28, ref y, "Paket daya High performance", k.GamePower, v => k.GamePower = v); Opt(p, 28, ref y, "Jeda pengindeks, SysMain, telemetri", k.GameServices, v => k.GameServices = v);
-        Opt(p, 28, ref y, "Bersihkan RAM saat mulai", k.GameRam, v => k.GameRam = v); Opt(p, 28, ref y, "Naikkan prioritas game terdaftar", k.GamePriority, v => k.GamePriority = v); Opt(p, 28, ref y, "Nyala sendiri saat game dibuka", k.AutoGame, v => k.AutoGame = v);
+        Opt(p, 28, ref y, "Lepas cache RAM lama saat mulai", k.GameRam, v => k.GameRam = v); Opt(p, 28, ref y, "Naikkan prioritas game terdaftar", k.GamePriority, v => k.GamePriority = v); Opt(p, 28, ref y, "Nyala sendiri saat game dibuka", k.AutoGame, v => k.AutoGame = v);
         Btn cl = null; cl = Ui.Button(p, "", 28, y + 8, 316, () =>
         {
             var open = new SortedSet<string>(StringComparer.OrdinalIgnoreCase); foreach (var x in Process.GetProcesses()) using (x) try { if (x.MainWindowHandle != IntPtr.Zero && x.MainWindowTitle != "" && !new[] { "explorer", "BernkaPC", "ApplicationFrameHost", "SystemSettings", "TextInputHost", "ShellExperienceHost" }.Contains(x.ProcessName, StringComparer.OrdinalIgnoreCase)) open.Add(x.ProcessName); } catch { }
@@ -395,7 +396,7 @@ partial class Main_ : Form
     void Options(Panel p)
     {
         var k = Config.Cur; int y = 78;
-        Opt(p, 28, ref y, "Bersihkan RAM otomatis saat pemakaian tinggi", k.AutoRam, v => k.AutoRam = v);
+        Opt(p, 28, ref y, "Lepas cache RAM otomatis saat pemakaian tinggi", k.AutoRam, v => k.AutoRam = v);
         Ui.Lbl(p, "Mulai membersihkan pada", 86, y + 4, 180, 24, 10, false, Ui.Muted);
         var num = Ui.At(new NumericUpDown { Minimum = 50, Maximum = 95, Increment = 5, Value = k.AutoRamPercent, BackColor = Ui.Card, ForeColor = Ui.Text, BorderStyle = BorderStyle.FixedSingle, Font = Ui.F(10), AccessibleName = "Batas persen RAM" }, 268, y, 64, 28); num.ValueChanged += (s, e) => { k.AutoRamPercent = (int)num.Value; Config.Save(); }; p.Controls.Add(num);
         Ui.Lbl(p, "% RAM terpakai, paling sering sekali per 10 menit", 340, y + 4, 370, 24, 10, false, Ui.Muted); y += 48;

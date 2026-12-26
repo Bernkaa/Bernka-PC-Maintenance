@@ -91,7 +91,7 @@ def periksa(r, terbaru=None):
         elif v == "sama":
             h.append((4, "mode-game", f"{nama}: Mode Game tidak mengubah FPS", "Wajar bila PC tidak kekurangan RAM atau dibatasi kartu grafis."))
         if v in ("sama", "lebih_baik") and angka(g, "selisih_low1") <= -5:
-            h.append((2, "mode-game", f"{nama}: rata-rata FPS baik, tetapi 1% low turun {f(abs(angka(g, 'selisih_low1')), 1)}%", "Curigai pembersihan RAM saat mulai."))
+            h.append((2, "mode-game", f"{nama}: rata-rata FPS baik, tetapi 1% low turun {f(abs(angka(g, 'selisih_low1')), 1)}%", "Di versi sebelum 1.2.5, curigai pembersihan RAM saat mulai."))
     for d in daftar(kamus(r, "pc"), "drive", 8):
         if d.get("status") == "Tidak diketahui" and d.get("bus") in ("SATA", "NVMe", "RAID", "ATA"):
             h.append((3, "drive", f"Kondisi {teks(d.get('model'), 50)} ({teks(d.get('bus'), 10)}) tidak terbaca", "Minta isi tombol Rincian, tanpa nomor seri."))

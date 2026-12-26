@@ -170,7 +170,7 @@ static class Ram
     public static int ForegroundPid() { int id; GetWindowThreadProcessId(GetForegroundWindow(), out id); return id; }
     [DllImport("kernel32")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
 
-    const int ListInfo = 80, FlushModified = 3, PurgeStandby = 4;
+    const int ListInfo = 80, PurgeStandby = 4, PurgeLow = 5;
     static bool priv;
     static void Priv() { if (priv) return; Sys.Privilege("SeProfileSingleProcessPrivilege"); Sys.Privilege("SeDebugPrivilege"); priv = true; }
 
@@ -195,36 +195,37 @@ static class Ram
         return r;
     }
 
-    public class Result { public long UsedBefore, UsedAfter, CacheBefore, CacheAfter; public bool CacheOk;
+    public class Result { public long UsedBefore, UsedAfter, CacheBefore, CacheAfter; public bool CacheOk, Ringan;
         public string Text { get {
             long u = UsedBefore - UsedAfter, c = CacheBefore - CacheAfter;
+            if (Ringan) return c > 1 << 20 ? Sys.Size(c) + " cache lama dilepas." : "Tidak ada cache lama yang perlu dilepas.";
             var s = u > 1 << 20 ? Sys.Size(u) + " RAM dilepas dari aplikasi latar" : "Tidak ada RAM aplikasi yang perlu dilepas";
             if (!CacheOk) return s + ". Cache tidak bisa dikosongkan di PC ini.";
             return s + (c > 1 << 20 ? ", " + Sys.Size(c) + " cache dikosongkan." : "."); } } }
 
-    // trim: minta aplikasi latar mengembalikan memori yang tidak sedang dipakai. Jendela aktif dan game dilewati supaya tidak tersendat.
-    public static Result Clean(bool trim)
+    // Pembersihan penuh, untuk tombol Bersihkan RAM dan tune up. Cache dikosongkan DULU, baru memori aplikasi latar dilepas.
+    // Dengan urutan ini memori yang dilepas tetap ada di RAM sebagai cadangan, jadi aplikasi yang dibuka lagi tidak perlu membacanya ulang dari drive.
+    public static Result Clean()
     {
-        Priv(); var a = Read(); var r = new Result { UsedBefore = a.Used, CacheBefore = a.Standby };
-        if (trim)
+        Priv(); var a = Read(); var r = new Result { UsedBefore = a.Used, CacheBefore = a.Standby }; int c = PurgeStandby; try { r.CacheOk = NtSetSystemInformation(ListInfo, ref c, 4) == 0; } catch { }
+        r.CacheAfter = Read().Standby; int fg = ForegroundPid(); var games = new HashSet<int>(GameList.Running().SelectMany(x => x.Value));
+        foreach (var p in Process.GetProcesses()) using (p)
         {
-            int fg; GetWindowThreadProcessId(GetForegroundWindow(), out fg);
-            var games = new HashSet<int>(GameList.Running().SelectMany(x => x.Value));
-            foreach (var p in Process.GetProcesses()) using (p)
+            try
             {
-                try
-                {
-                    if (p.Id <= 4 || p.Id == fg || games.Contains(p.Id)) continue;
-                    var h = OpenProcess(0x0500, false, p.Id); if (h == IntPtr.Zero) continue;
-                    EmptyWorkingSet(h); CloseHandle(h);
-                }
-                catch { }
+                if (p.Id <= 4 || p.Id == fg || games.Contains(p.Id)) continue;
+                var h = OpenProcess(0x0500, false, p.Id); if (h == IntPtr.Zero) continue;
+                EmptyWorkingSet(h); CloseHandle(h);
             }
-            int f = FlushModified; try { NtSetSystemInformation(ListInfo, ref f, 4); } catch { }
+            catch { }
         }
-        int c = PurgeStandby; try { r.CacheOk = NtSetSystemInformation(ListInfo, ref c, 4) == 0; } catch { }
-        Thread.Sleep(700); var z = Read(); r.UsedAfter = z.Used; r.CacheAfter = z.Standby;
-        Log.Write("RAM: " + r.Text); return r;
+        Thread.Sleep(700); r.UsedAfter = Read().Used; Log.Write("RAM: " + r.Text); return r;
+    }
+    // Pembersihan ringan, untuk Mode Game dan pembersihan otomatis: hanya cache yang paling jarang dipakai. Memori aplikasi lain tidak disentuh.
+    public static Result Light()
+    {
+        Priv(); var a = Read(); var r = new Result { UsedBefore = a.Used, UsedAfter = a.Used, CacheBefore = a.Standby, Ringan = true }; int c = PurgeLow; try { r.CacheOk = NtSetSystemInformation(ListInfo, ref c, 4) == 0; } catch { }
+        r.CacheAfter = Read().Standby; Log.Write("RAM: " + r.Text); return r;
     }
 
     static long pi, pt;
