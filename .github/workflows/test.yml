@@ -7,16 +7,22 @@ on:
 permissions:
   contents: read
 jobs:
+  pulau:
+    uses: ./.github/workflows/pulau.yml
   build:
+    needs: pulau
     runs-on: ubuntu-24.04
+    env: { WAJIB_PULAU: "1" }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pulau, path: pulau }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete binutils-mingw-w64-x86-64 gcc
       - run: |
           python3 tests/uji_analisis.py
           python3 tests/uji_unduhan.py
           ./build.sh TEST && mkdir out && mv build/BernkaPC.exe out/BernkaPC-uji.exe
-          ./build.sh && cp build/Bernka-PC-Maintenance-Setup.exe out/
+          ./build.sh && cp build/Bernka-PC-Utility-Setup.exe out/
       - uses: actions/upload-artifact@v4
         with: { name: uji, path: out }
   windows:
@@ -54,7 +60,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'; trap { $l = (Get-Content "$env:APPDATA\Bernka PC Maintenance\catatan.log" -Raw -ErrorAction SilentlyContinue) -replace "`r?`n",'%0A'; Write-Host "::error title=Installer::$_%0A$l"; exit 1 }
-          $n = 'Bernka - PC Maintenance'; $d = "$env:ProgramFiles\$n"; $e = "$d\BernkaPC.exe"; $setup = '.\Bernka-PC-Maintenance-Setup.exe'
+          $n = 'Bernka - PC Utility'; $d = "$env:ProgramFiles\$n"; $e = "$d\BernkaPC.exe"; $setup = '.\Bernka-PC-Utility-Setup.exe'
           function Jalan { @(Get-Process BernkaPC -ErrorAction SilentlyContinue) }
           # Tiruan pemasangan RinganPC 1.0.0
           $o = "$env:ProgramFiles\RinganPC"; New-Item -ItemType Directory $o, "$env:APPDATA\RinganPC" -Force | Out-Null
@@ -64,7 +70,17 @@ jobs:
           if (-not (Test-Path $e)) { throw 'Tidak terpasang' }
           if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\$n.lnk")) { throw 'Pintasan tidak ada' }
           if (Test-Path $o) { throw 'RinganPC lama tidak dibersihkan' }
-          schtasks /query /tn 'Bernka PC Maintenance' | Out-Null; if ($LASTEXITCODE) { throw 'Mulai bersama Windows tidak dipindahkan' }
+          schtasks /query /tn 'Bernka PC Utility' | Out-Null; if ($LASTEXITCODE) { throw 'Mulai bersama Windows tidak dipindahkan' }
+          # Pindahan dari versi 1.8.0 ke bawah, yang bernama Bernka - PC Maintenance: aplikasi lama terbuka, dan pembaruan dijalankan dari folder datanya
+          $l = 'Bernka - PC Maintenance'; $m = "$env:ProgramFiles\$l"; New-Item -ItemType Directory "$m\data" -Force | Out-Null; Copy-Item $e "$m\BernkaPC.exe"; Copy-Item $setup "$m\data\Bernka-PC-Maintenance-Setup.exe"
+          Remove-Item $d -Recurse -Force; schtasks /delete /f /tn 'Bernka PC Utility' | Out-Null; Remove-Item 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BernkaPCUtility'; $w = New-Object -ComObject WScript.Shell
+          foreach ($x in "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:PUBLIC\Desktop") { Remove-Item "$x\$n.lnk" -ErrorAction SilentlyContinue; $k = $w.CreateShortcut("$x\$l.lnk"); $k.TargetPath = "$m\BernkaPC.exe"; $k.Save() }
+          New-Item 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BernkaPCMaintenance' -Force | Out-Null; schtasks /create /f /tn 'Bernka PC Maintenance' /tr "'$m\BernkaPC.exe' --tray" /sc onlogon | Out-Null
+          $a = Start-Process "$m\BernkaPC.exe" -PassThru; Start-Sleep 6; $s = Start-Process "$m\data\Bernka-PC-Maintenance-Setup.exe" '--pasang --buka --diam' -PassThru; $null = $s.Handle; if (-not $s.WaitForExit(90000)) { throw 'Pindahan macet' }; if ($s.ExitCode) { throw 'Pindahan gagal' }
+          if (-not $a.HasExited) { throw 'Versi lama tidak menutup' }; Start-Sleep 6; $q = @(Jalan); if ($q.Count -ne 1 -or $q[0].Path -ne $e) { throw "Versi baru tidak terbuka: $($q.Path)" }
+          if (Test-Path "$m\BernkaPC.exe") { throw 'Program lama tersisa' }; if (Test-Path "$env:PUBLIC\Desktop\$l.lnk") { throw 'Pintasan lama tersisa' }; if (-not (Test-Path "$env:PUBLIC\Desktop\$n.lnk")) { throw 'Pintasan desktop tidak dipindahkan' }
+          if (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BernkaPCMaintenance') { throw 'Daftar aplikasi lama tersisa' }; schtasks /query /tn 'Bernka PC Utility' | Out-Null; if ($LASTEXITCODE) { throw 'Mulai bersama Windows tidak ikut pindah' }
+          cmd /c "schtasks /query /tn `"Bernka PC Maintenance`" 2>nul" | Out-Null; if (-not $LASTEXITCODE) { throw 'Tugas lama tersisa' }; Stop-Process -Id $q[0].Id -Force; Start-Sleep 2
           $a = Start-Process $e -PassThru; Start-Sleep 8; if ($a.HasExited) { throw 'Aplikasi tertutup sendiri' }
           $c = Get-Content "$env:APPDATA\Bernka PC Maintenance\config.json" -Raw | ConvertFrom-Json; if ($c.AutoRamPercent -ne 70 -or $c.Games.Count -ne 1) { throw 'Pengaturan lama tidak terbawa' }
           # Pembaruan saat aplikasi terbuka: menutup dengan rapi, menimpa, lalu membuka lagi
@@ -72,9 +88,9 @@ jobs:
           if (-not $a.HasExited) { throw 'Aplikasi lama tidak menutup' }; Start-Sleep 5; if ((Jalan).Count -ne 1) { throw 'Tidak dibuka lagi setelah pembaruan' }
           $p = Start-Process $e '--hapus --diam' -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(90000)) { throw 'Penghapusan macet' }; if ($p.ExitCode) { throw 'Penghapusan gagal' }; Start-Sleep 8
           if ((Jalan).Count) { throw 'Aplikasi masih berjalan setelah dihapus' }; if (Test-Path $d) { throw "Folder tersisa: $(Get-ChildItem $d -Recurse)" }
-          if (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BernkaPCMaintenance') { throw 'Registry tersisa' }
-          cmd /c "schtasks /query /tn `"Bernka PC Maintenance`" 2>nul" | Out-Null; if (-not $LASTEXITCODE) { throw 'Tugas terjadwal tersisa' }
-          Write-Host '::notice title=Installer::Pemasangan, pindahan dari RinganPC, pembaruan, dan penghapusan: LULUS'; exit 0
+          if (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BernkaPCUtility') { throw 'Registry tersisa' }
+          cmd /c "schtasks /query /tn `"Bernka PC Utility`" 2>nul" | Out-Null; if (-not $LASTEXITCODE) { throw 'Tugas terjadwal tersisa' }
+          Write-Host '::notice title=Installer::Pemasangan, pindahan dari RinganPC dan dari PC Maintenance, pembaruan, dan penghapusan: LULUS'; exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "hasil-${{ matrix.os }}", path: hasil }
@@ -102,7 +118,7 @@ jobs:
         with: { name: kunci-uji, path: kunci }
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode && mkdir ttd
-          SIGN_PFX_BASE64=$(cat kunci/pfx.txt) SIGN_PASS=$(cat kunci/sandi.txt) alat/tandatangani.sh uji/Bernka-PC-Maintenance-Setup.exe ttd/Bernka-PC-Maintenance-Setup.exe ttd/uji.cer
+          SIGN_PFX_BASE64=$(cat kunci/pfx.txt) SIGN_PASS=$(cat kunci/sandi.txt) alat/tandatangani.sh uji/Bernka-PC-Utility-Setup.exe ttd/Bernka-PC-Utility-Setup.exe ttd/uji.cer
       - uses: actions/upload-artifact@v4
         with: { name: ttd, path: ttd }
   periksa-tandatangan:
@@ -114,13 +130,13 @@ jobs:
       - shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'; trap { Write-Host "::error title=Tanda tangan::$_"; exit 1 }
-          $f = "$pwd\Bernka-PC-Maintenance-Setup.exe"; $a = Get-AuthenticodeSignature $f
+          $f = "$pwd\Bernka-PC-Utility-Setup.exe"; $a = Get-AuthenticodeSignature $f
           if (-not $a.SignerCertificate) { throw 'Tidak bertanda tangan' }; if ($a.Status -eq 'Valid') { throw 'Seharusnya belum dipercaya' }
           foreach ($s in 'Root', 'TrustedPublisher') { Import-Certificate "$pwd\uji.cer" -CertStoreLocation "Cert:\LocalMachine\$s" | Out-Null }
           $b = Get-AuthenticodeSignature $f; if ($b.Status -ne 'Valid') { throw "Setelah dipercaya: $($b.Status) $($b.StatusMessage)" }
           # Pasang file yang sudah ditandatangani, lalu periksa hasil pasangnya
           $p = Start-Process $f '--pasang --diam' -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(90000) -or $p.ExitCode) { throw 'File bertanda tangan gagal dipasang' }
-          $t = Get-AuthenticodeSignature "$env:ProgramFiles\Bernka - PC Maintenance\BernkaPC.exe"; if ($t.Status -ne 'Valid') { throw "Terpasang: $($t.Status)" }
+          $t = Get-AuthenticodeSignature "$env:ProgramFiles\Bernka - PC Utility\BernkaPC.exe"; if ($t.Status -ne 'Valid') { throw "Terpasang: $($t.Status)" }
           $x = [IO.File]::ReadAllBytes($f); $x[5000] = $x[5000] -bxor 1; [IO.File]::WriteAllBytes("$pwd\ubah.exe", $x)
           $c = Get-AuthenticodeSignature "$pwd\ubah.exe"; if ($c.Status -ne 'HashMismatch') { throw "File diubah tidak ketahuan: $($c.Status)" }
           Write-Host "::notice title=Tanda tangan::Belum dipercaya: $($a.Status). Dipercaya: $($b.Status), $($b.SignerCertificate.Subject), cap waktu: $([bool]$b.TimeStamperCertificate). Terpasang: $($t.Status). Diubah: $($c.Status). LULUS"

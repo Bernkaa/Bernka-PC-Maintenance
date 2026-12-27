@@ -140,7 +140,9 @@ static class Startup
     }
 
     // Aplikasi ini butuh hak admin, jadi mulai otomatisnya lewat Task Scheduler (tanpa jendela UAC setiap login)
-    const string Task = "\"Bernka PC Maintenance\"";
+    const string Task = "\"Bernka PC Utility\"", OldTask = "\"Bernka PC Maintenance\"";
+    public static bool OldOn { get { try { return Sys.Run("schtasks.exe", "/query /tn " + OldTask) == 0; } catch { return false; } } }
+    public static void OldOff() { Sys.Run("schtasks.exe", "/delete /f /tn " + OldTask); }
     public static bool SelfOn { get { try { return Sys.Run("schtasks.exe", "/query /tn " + Task) == 0; } catch { return false; } } }
     public static void SelfSet(bool on, string exe = null)
     {

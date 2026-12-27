@@ -87,8 +87,8 @@ class IslandForm : Form
         Ui.Lbl(this, "Pulau kecil di atas layar untuk musik, pencarian, catatan, dan papan klip, ditambah dock di bawah untuk membuka aplikasi.", 24, 252, 492, 44, 10.5, false, Ui.Muted);
         var t = Ui.At(new Toggle { Checked = true, AccessibleName = "Ganti taskbar Windows dengan dock" }, 24, 306, 50, 30); t.CheckedChanged += (s, e) => WantDock = art.Dock_ = t.Checked; Controls.Add(t);
         Ui.Lbl(this, "Ganti taskbar Windows dengan dock", 82, 310, 430, 22, 10.5, true); Ui.Lbl(this, PixelPerch.Old ? "Bisa dikembalikan kapan saja. Di Windows 10, dock ini masih baru." : "Taskbar Windows bisa dikembalikan kapan saja.", 82, 332, 430, 20, 9, false, Ui.Muted);
-        var c = Ui.CardAt(this, 24, 368, 492, 128); Ui.Lbl(c, "Yang akan dipasang", 18, 12, 400, 22, 10, true);
-        Ui.Lbl(c, "PixelPerch " + PixelPerch.Version + " buatan Rover1218, gratis, sekitar 3 MB, diunduh dari GitHub resminya. Ikut terbuka saat masuk Windows. Riwayat papan klip dan waktu pemakaian aplikasi disimpan di PC ini saja.\nBisa dimatikan kapan saja dari Beranda.", 18, 36, 456, 88, 9.5, false, Ui.Muted);
+        var c = Ui.CardAt(this, 24, 368, 492, 128); Ui.Lbl(c, "Yang perlu diketahui", 18, 12, 400, 22, 10, true);
+        Ui.Lbl(c, "Sudah termasuk di aplikasi ini, jadi tidak ada yang diunduh. Ikut terbuka saat masuk Windows. Riwayat papan klip dan waktu pemakaian aplikasi disimpan di PC ini saja. Bisa dimatikan kapan saja dari Beranda.\nBerdasarkan PixelPerch " + PixelPerch.Version + " buatan Rover1218 (lisensi MIT).", 18, 36, 456, 88, 9.5, false, Ui.Muted);
         Ui.Button(this, "Aktifkan sekarang", 336, 512, 180, () => DialogResult = DialogResult.OK, true, 42); CancelButton = Ui.Button(this, "Nanti saja", 206, 512, 120, () => DialogResult = DialogResult.Cancel, false, 42);
     }
 }
@@ -151,8 +151,8 @@ partial class Main_
     void ToggleIsland() { if (PixelPerch.Installed) SetIsland(!PixelPerch.Running); else OfferIsland(); }
     void SetIsland(bool on, Action done = null, bool? dock = null)
     {
-        if (islBusy) return; islBusy = true; islStep = on ? "Membuka..." : "Menutup..."; IslandUi(); bool pasang = on && !PixelPerch.Installed;
-        Bg(() => { if (pasang) PixelPerch.Install(pc => Post(() => { islStep = pc < 100 ? "Mengunduh " + pc + "%" : "Memasang..."; IslandUi(); })); if (dock != null) PixelPerch.SetDock(dock.Value); return PixelPerch.Set(on); }, _ => { islBusy = false; IslandUi(); if (done != null) done(); }, x => { islBusy = false; IslandUi(); Ui.Info(this, x.Message); });
+        if (islBusy) return; islBusy = true; islStep = on ? "Membuka..." : "Menutup..."; IslandUi();
+        Bg(() => { if (on) PixelPerch.Ensure(); if (dock != null) PixelPerch.SetDock(dock.Value); return PixelPerch.Set(on); }, _ => { islBusy = false; IslandUi(); if (done != null) done(); }, x => { islBusy = false; IslandUi(); Ui.Info(this, x.Message); });
     }
     void OfferIsland()
     {

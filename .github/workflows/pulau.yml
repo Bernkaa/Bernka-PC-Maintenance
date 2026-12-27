@@ -1,0 +1,30 @@
+# Membangun mesin Dynamic Island dari kode PixelPerch (MIT) pada commit yang dikunci, setelah disesuaikan oleh dynamic-island/ubah.py.
+# Hasilnya disimpan di cache selama isi dynamic-island/ dan ikon tidak berubah.
+name: Bangun Dynamic Island
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  bangun:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: simpan
+        with:
+          path: pulau
+          key: pulau-${{ hashFiles('dynamic-island/**', 'app.ico', '.github/workflows/pulau.yml') }}
+      - if: steps.simpan.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          read -r SHA V < <(tr -d '\r' < dynamic-island/VERSI)
+          git init -q "$RUNNER_TEMP/pp" && cd "$RUNNER_TEMP/pp" && git config core.autocrlf false && git fetch -q --depth 1 https://github.com/Rover1218/PixelPerch "$SHA" && git checkout -q FETCH_HEAD
+          [ "$(git rev-parse HEAD)" = "$SHA" ] && grep -q "^version = \"$V\"" Cargo.toml || { echo "::error::Kode PixelPerch tidak cocok dengan dynamic-island/VERSI"; exit 1; }
+          PYTHONUTF8=1 python "$GITHUB_WORKSPACE/dynamic-island/ubah.py" .
+          rustup toolchain install stable --profile minimal --no-self-update && rustup default stable && rustc --version
+          cargo build --release --locked 2>&1 | tail -60; test "${PIPESTATUS[0]}" = 0
+          mkdir -p "$GITHUB_WORKSPACE/pulau" && cp target/release/pixelperch.exe "$GITHUB_WORKSPACE/pulau/BernkaIsland.exe" && ls -l "$GITHUB_WORKSPACE/pulau"
+      - uses: actions/upload-artifact@v4
+        with: { name: pulau, path: pulau, if-no-files-found: error }

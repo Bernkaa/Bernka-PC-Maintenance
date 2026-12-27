@@ -60,7 +60,7 @@ partial class Main_ : Form
         try { Icon = Icon.ExtractAssociatedIcon(Sys.Exe); } catch { }
         var h = Handle;   // hasil pekerjaan latar hanya bisa diterima setelah handle ada
         var side = Ui.At(new Panel { BackColor = Ui.Side }, 0, 0, 216, H);
-        Ui.Lbl(side, "Bernka", 24, 24, 170, 34, 18, true); Ui.Lbl(side, "PC Maintenance", 25, 57, 170, 20, 9, false, Ui.Muted);
+        Ui.Lbl(side, "Bernka", 24, 24, 170, 34, 18, true); Ui.Lbl(side, "PC Utility", 25, 57, 170, 20, 9, false, Ui.Muted);
         // Nomor halaman tetap; menu hanya menampilkan tujuh tujuan. Halaman yang satu urusan digabung dengan pilihan di kanan atas.
         var title = new[] { "", "Rapikan PC", "Kesehatan drive", "Game", "Windows", "Windows", "Pengaturan", "Game", "Pengaturan", "Dynamic Island Mode", "Pengaturan", "Defragment" };
         var names = new[] { "Beranda", "Rapikan PC", "Game", "Kesehatan drive", "Defragment", "Dynamic Island", "Windows", "Pengaturan" }; var first = new[] { 0, 1, 3, 2, 11, 9, 4, 8 }; var icon = new[] { "\uE80F", "\uE90F", "\uE7FC", "\uEDA2", "\uE80A", "\uE7F4", "\uE770", "\uE713" };
@@ -80,6 +80,8 @@ partial class Main_ : Form
         // Mode Game tersisa dari sesi yang mati mendadak
         if (GameMode.Active) Bg(() => GameMode.Stop(), ok => { GameUi(); Balon(4000, AppInfo.Name, "Mode Game dari sesi sebelumnya sudah dimatikan dan dikembalikan.", ToolTipIcon.Info); });
         GameUi(); LoadSteam(); LoadDrives(); AutoUpdate();
+        // Mesin Dynamic Island ikut diperbarui, dan PixelPerch dari versi lama digantikan
+        if (Config.Cur.IslandAsked && PixelPerch.Supported && PixelPerch.Installed && Sys.OtherLoginUser() == null) { islBusy = true; islStep = "Menyiapkan..."; Bg(() => { PixelPerch.Ensure(); return 0; }, _ => { islBusy = false; IslandUi(); }, x => { islBusy = false; IslandUi(); Log.Write("Dynamic Island: " + x); }); }
     }
     protected override void SetVisibleCore(bool v) { if (hidden) { v = false; } base.SetVisibleCore(v); }
     void ShowMe() { hidden = false; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
@@ -267,7 +269,7 @@ partial class Main_ : Form
         Ui.Switch(g, ref y, 48, "Siapkan file game di RAM", "Senjata dan inventory lebih cepat muncul.", k.Preload, v => { k.Preload = v; Config.Save(); }); int at = y; closeNote = Ui.Row(g, ref y, 48, "Tutup aplikasi lain", CloseText(), 110).Parent.Controls.OfType<Label>().Last();
         Ui.Button(g, "Pilih", 274, at + 7, 74, () =>
         {
-            var open = new SortedSet<string>(StringComparer.OrdinalIgnoreCase); foreach (var x in Process.GetProcesses()) using (x) try { if (x.MainWindowHandle != IntPtr.Zero && x.MainWindowTitle != "" && !new[] { "explorer", "BernkaPC", "pixelperch", "ApplicationFrameHost", "SystemSettings", "TextInputHost", "ShellExperienceHost" }.Contains(x.ProcessName, StringComparer.OrdinalIgnoreCase)) open.Add(x.ProcessName); } catch { }
+            var open = new SortedSet<string>(StringComparer.OrdinalIgnoreCase); foreach (var x in Process.GetProcesses()) using (x) try { if (x.MainWindowHandle != IntPtr.Zero && x.MainWindowTitle != "" && !new[] { "explorer", "BernkaPC", "BernkaIsland", "pixelperch", "ApplicationFrameHost", "SystemSettings", "TextInputHost", "ShellExperienceHost" }.Contains(x.ProcessName, StringComparer.OrdinalIgnoreCase)) open.Add(x.ProcessName); } catch { }
             foreach (var x in k.CloseApps) open.Add(x);
             if (open.Count == 0) { Ui.Info(this, "Buka dulu aplikasi yang ingin ditutup saat bermain, lalu coba lagi."); return; }
             using (var d = new PickForm("Tutup saat bermain", "Aplikasi diminta menutup dengan cara biasa, jadi dokumen yang belum disimpan tetap ditanyakan.", open.ToList(), new HashSet<string>(k.CloseApps, StringComparer.OrdinalIgnoreCase))) if (d.ShowDialog(this) == DialogResult.OK) { k.CloseApps = d.Picked; Config.Save(); closeNote.Text = CloseText(); }

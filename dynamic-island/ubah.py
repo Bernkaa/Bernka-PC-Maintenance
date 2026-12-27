@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Alvian William Yudhistira
+# SPDX-License-Identifier: MIT
+"""Menyesuaikan kode PixelPerch (MIT, (c) 2026 Rover1218) menjadi mesin Dynamic Island milik Bernka - PC Utility.
+
+ubah.py <folder kode PixelPerch>
+
+Tiap perubahan memastikan teks lamanya ada tepat satu kali, jadi versi baru PixelPerch yang berbeda akan gagal dibangun, bukan diam-diam salah.
+"""
+import pathlib, re, shutil, sys
+A = pathlib.Path(sys.argv[1]); SINI = pathlib.Path(__file__).parent; NAMA = 'Bernka - PC Utility'
+
+def ganti(f, *l):
+    p = A / f; s = p.read_text(encoding='utf-8')
+    for a, b in l:
+        if s.count(a) != 1: raise SystemExit(f'::error::{f}: ada {s.count(a)} kali, seharusnya 1: {a!r}')
+        s = s.replace(a, b)
+    p.write_text(s, encoding='utf-8', newline='\n')
+
+V = re.search(r'^version = "([\d.]+)"', (A / 'Cargo.toml').read_text(encoding='utf-8'), re.M)[1]
+
+# Identitas di Task Manager dan properti file. Hak cipta pembuat aslinya tetap tercantum.
+shutil.copy(SINI.parent / 'app.ico', A / 'res/pixelperch.ico')
+(A / 'res/app.rc').write_text(f'''#define RT_MANIFEST 24
+1 RT_MANIFEST "app.manifest"
+1 ICON "pixelperch.ico"
+1 VERSIONINFO
+FILEVERSION {V.replace('.', ',')},0
+PRODUCTVERSION {V.replace('.', ',')},0
+BEGIN
+BLOCK "StringFileInfo"
+BEGIN
+BLOCK "040904B0"
+BEGIN
+VALUE "FileDescription","{NAMA}"
+VALUE "ProductName","{NAMA}"
+VALUE "CompanyName","Alvian William Yudhistira"
+VALUE "InternalName","BernkaIsland"
+VALUE "OriginalFilename","BernkaIsland.exe"
+VALUE "Comments","Dynamic Island, based on PixelPerch {V} by Rover1218"
+VALUE "LegalCopyright","PixelPerch (c) 2026 Rover1218. Changes (c) 2026 Alvian William Yudhistira. MIT License"
+VALUE "FileVersion","{V}"
+VALUE "ProductVersion","{V}"
+END
+END
+BLOCK "VarFileInfo"
+BEGIN
+VALUE "Translation",0x409,0x4B0
+END
+END
+''', encoding='ascii', newline='\n')
+# Tanpa paket identitas milik PixelPerch, yang membuat Windows menyebutnya PixelPerch
+m = A / 'res/app.manifest'; s = m.read_text(encoding='utf-8'); n = [x for x in s.split('\n') if '<msix ' not in x and "package's real name" not in x]
+if len(n) != len(s.split('\n')) - 2: raise SystemExit('::error::app.manifest berubah')
+m.write_text('\n'.join(n).replace('name="PixelPerch.Personal"', 'name="Bernka.DynamicIsland"'), encoding='utf-8', newline='\n')
+
+ganti('src/autostart.rs', ('const VALUE: PCWSTR = w!("PixelPerch");', 'const VALUE: PCWSTR = w!("Bernka Dynamic Island");'))
+ganti('src/taskmgr/calc.rs', ('const PROTECTED: [&str; 13]', 'const PROTECTED: [&str; 15]'), ('    "pixelperch.exe",\n', '    "pixelperch.exe",\n    "bernkaisland.exe",\n    "bernkapc.exe",\n'))
+# Ikon di dekat jam mati sejak awal. Menunya tetap ada lewat klik kanan pada pulau atau dock.
+s = (A / 'src/config/mod.rs').read_text(encoding='utf-8'); a = 'updates: true, show_tray_icon: true,'
+if s.count(a) != 1: raise SystemExit('::error::bawaan show_tray_icon berubah')
+(A / 'src/config/mod.rs').write_text(s.replace(a, 'updates: false, show_tray_icon: false,'), encoding='utf-8', newline='\n')
+# Diperbarui bersama Bernka, bukan dari rilis PixelPerch
+p = A / 'src/update/mod.rs'; s = p.read_text(encoding='utf-8')
+if s.count('    if STORE {') != 3: raise SystemExit('::error::update/mod.rs berubah')
+p.write_text(s.replace('    if STORE {', '    if STORE || OURS {').replace('use crate::store::STORE;', 'use crate::store::{OURS, STORE};'), encoding='utf-8', newline='\n')
+ganti('src/store.rs', ('pub const STORE: bool = cfg!(feature = "store");', 'pub const STORE: bool = cfg!(feature = "store");\n/// Built as a part of Bernka - PC Utility, which brings the updates.\npub const OURS: bool = true;'))
+ganti('src/settings/window.rs',
+    ('Status::Unknown if crate::store::STORE => check(tr("Updates come from the Microsoft Store")),', 'Status::Unknown if crate::store::OURS => check(tr("Updates come with Bernka - PC Utility")),'),
+    ('fn update_buttons(status: &Status) -> [(&\'static str, Hit); 5] {', 'fn update_buttons(status: &Status) -> [(&\'static str, Hit); 1] {'),
+    ('    let (_, label, hit) = update_words(status);\n    [(label, hit), (tr("What\'s new"), Hit::WhatsNew), (tr("Project page"), Hit::Project), ("YouTube", Hit::Channel), (tr("Support PixelPerch"), Hit::Support)]', '    let _ = update_words(status);\n    [("PixelPerch by Rover1218 (MIT)", Hit::Project)]'),
+    ('view: View { pages: pages(), page: 0,', 'view: View { pages: pages().into_iter().filter(|p| p.title != "Notifications").collect(), page: 0,'),
+    ('if let Some(r) = support_spot(h, self.pages.len()) {', 'if let Some(r) = support_spot(h, self.pages.len()).filter(|_| !crate::store::OURS) {'))
+ganti('src/settings/model.rs', ('row(k!("Look for updates"), k!("On GitHub, every hour; they are installed when you say so"), toggle("general", "updates", |c| c.general.updates)),', ''))
+# Tab notifikasi butuh paket identitas PixelPerch
+ganti('src/app.rs', ('.filter(|id| !(windows_quick && *id == PanelId::Controls))', '.filter(|id| *id != PanelId::Notifications && !(windows_quick && *id == PanelId::Controls))'))
+
+# Nama yang terlihat pengguna. Nama kelas jendela, kunci, dan format data dibiarkan.
+lewati = {'src/net.rs', 'src/store.rs', 'src/autostart.rs', 'src/setup/identity.rs', 'src/update/offer.rs', 'src/i18n/keys.rs'}; jml = 0
+for f in sorted((A / 'src').rglob('*.rs')):
+    r = f.relative_to(A).as_posix()
+    if r in lewati: continue
+    s = f.read_text(encoding='utf-8')
+    b = re.sub(r'"(?:[^"\\\n]|\\.)*"', lambda m: m[0] if 'by Rover1218' in m[0] else re.sub(r"(?<!/)PixelPerch(?=[ '\"])", 'Dynamic Island', m[0]), s)
+    if b != s: jml += 1; f.write_text(b, encoding='utf-8', newline='\n')
+for f in (A / 'src/i18n/lang').glob('*.txt'): f.write_text(f.read_text(encoding='utf-8').replace('PixelPerch', 'Dynamic Island'), encoding='utf-8', newline='\n')
+if jml < 8: raise SystemExit(f'::error::hanya {jml} file yang namanya terganti')
+print(f'PixelPerch {V} disesuaikan, nama terganti di {jml} file')

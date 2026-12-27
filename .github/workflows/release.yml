@@ -8,7 +8,10 @@ on:
 permissions:
   contents: read
 jobs:
+  pulau:
+    uses: ./.github/workflows/pulau.yml
   installer:
+    needs: pulau
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     permissions:
@@ -19,7 +22,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.event.release.tag_name }}
-      FILE: Bernka-PC-Maintenance-Setup.exe
+      FILE: Bernka-PC-Utility-Setup.exe
+      LAMA: Bernka-PC-Maintenance-Setup.exe   # versi 1.8.0 ke bawah hanya mengenali nama ini saat memperbarui diri
+      WAJIB_PULAU: "1"
       ADA_SERTIFIKAT: ${{ secrets.SIGN_PFX_BASE64 != '' && vars.SIGNPATH_ORGANIZATION_ID == '' }}
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +38,14 @@ jobs:
         run: |
           echo "::error::Secret SIGN_PFX_BASE64 dan SIGN_PASS belum ada. Jalankan alat/buat-sertifikat.ps1 di PC Anda, lalu klik Re-run jobs di halaman ini."; exit 1
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete binutils-mingw-w64-x86-64 gcc osslsigncode
+      - uses: actions/download-artifact@v4
+        with: { name: pulau, path: pulau }
+      - name: Tanda tangani mesin Dynamic Island
+        if: env.ADA_SERTIFIKAT == 'true'
+        env:
+          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+          SIGN_PASS: ${{ secrets.SIGN_PASS }}
+        run: alat/tandatangani.sh pulau/BernkaIsland.exe /tmp/pulau.exe /tmp/pulau.cer && mv /tmp/pulau.exe pulau/BernkaIsland.exe
       - run: ./build.sh && mkdir hasil && cp "build/$FILE" hasil/
       - name: Simpan file yang akan ditandatangani
         id: mentah
@@ -80,7 +93,7 @@ jobs:
       - name: Lampirkan installer dan catatan
         if: github.event_name == 'release'
         run: |
-          gh release upload "$TAG" hasil/* --clobber
+          cp "hasil/$FILE" "hasil/$LAMA"; gh release upload "$TAG" hasil/* --clobber
           gh release view "$TAG" --json body -q .body | sed '/^SHA-256:/d' > notes.md
           if ! grep -q '[^[:space:]]' notes.md && [ -f "release-notes/$V.md" ]; then cp "release-notes/$V.md" notes.md; fi
           { cat notes.md; echo; echo "SHA-256: $(sha256sum "hasil/$FILE" | cut -d' ' -f1)"

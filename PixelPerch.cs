@@ -11,8 +11,8 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
-// Menyalakan dan mematikan PixelPerch, aplikasi terpisah buatan Rover1218 (MIT, https://github.com/Rover1218/PixelPerch).
-// Tidak ada kode atau file PixelPerch di sini. Bila pengguna setuju, installer resminya diunduh dari GitHub pembuatnya.
+// Menyalakan dan mematikan mesin Dynamic Island. Mesinnya dibangun dari PixelPerch buatan Rover1218 (MIT, https://github.com/Rover1218/PixelPerch),
+// disesuaikan oleh dynamic-island/ubah.py, lalu disertakan di dalam .exe ini. Ia tetap proses tersendiri dengan hak biasa.
 static class PixelPerch
 {
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
@@ -20,63 +20,103 @@ static class PixelPerch
     [DllImport("user32")] static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
     const uint Quit = 0x8000 + 11, EndSession = 0x16;   // pesan keluar yang juga dipakai installer PixelPerch, dan pesan tutup baku Windows sebagai cadangan
     const string Family = "Rover1218.PixelPerch_307vtpx71x2z8", TaskKey = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\" + Family + @"\PixelPerch";
-    const string SiteUrl = "https://github.com/Rover1218/PixelPerch";
     public static bool Supported { get { return Environment.OSVersion.Version.Build >= 19041; } }
 
     public static bool Old { get { return Environment.OSVersion.Version.Build < 22000; } }   // Windows 10
-    // Lokasi salinan dari GitHub, atau null
-    public static string Exe
+    // Mesin Dynamic Island dibuat dari kode PixelPerch (dynamic-island/ubah.py), tersimpan di dalam .exe ini, dan memakai identitas Bernka PC
+    static string Home { get { return Path.Combine(Sys.Local, @"Programs\Bernka Dynamic Island"); } }
+    public static string Exe { get { return Path.Combine(Home, "BernkaIsland.exe"); } }
+    // Salinan PixelPerch asli yang dipasang versi 1.4.0 sampai 1.8.0, atau null
+    static string OldExe
     {
         get
         {
-            string d = null; try { using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var k = r.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\PixelPerch")) d = k == null ? null : k.GetValue("InstallLocation") as string; } catch { }
+            string d = null; try { using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var k = r.OpenSubKey(OldKey)) d = k == null ? null : k.GetValue("InstallLocation") as string; } catch { }
             foreach (var x in new[] { d, Path.Combine(Sys.Local, @"Programs\PixelPerch") }) try { if (!string.IsNullOrEmpty(x) && Path.IsPathRooted(x)) { var f = Path.Combine(x, "pixelperch.exe"); if (File.Exists(f)) return f; } } catch (ArgumentException) { }
             return null;
         }
     }
-    public static bool FromStore { get { return Directory.Exists(Path.Combine(Sys.Local, "Packages", Family)); } }
-    public static bool Installed { get { return Exe != null || FromStore; } }
+    const string OldKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\PixelPerch", RunName = "Bernka Dynamic Island";
+    static bool FromStore { get { return Directory.Exists(Path.Combine(Sys.Local, "Packages", Family)); } }
+    public static bool Installed { get { return File.Exists(Exe) || OldExe != null || FromStore; } }
+
+    static readonly object gate = new object(); static byte[] engine;
+    static byte[] Engine
+    {
+        get
+        {
+            if (engine != null) return engine; using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("pulau.gz")) { if (s == null) return null; using (var z = new System.IO.Compression.GZipStream(s, System.IO.Compression.CompressionMode.Decompress)) using (var m = new MemoryStream()) { z.CopyTo(m); return engine = m.ToArray(); } }
+        }
+    }
+    static bool Current { get { try { var e = Engine; if (e == null) return File.Exists(Exe); var f = new FileInfo(Exe); return f.Exists && f.Length == e.Length && File.ReadAllBytes(Exe).SequenceEqual(e); } catch (IOException) { return false; } } }
+
+    // Memasang atau memperbarui mesinnya, dan memindahkan pengaturan dari PixelPerch asli. Yang sedang menyala dinyalakan lagi.
+    public static void Ensure()
+    {
+        lock (gate)
+        {
+            bool punya = File.Exists(Exe); var lama = OldExe; bool toko = !punya && FromStore; if (Current && lama == null && !toko) return; var isi = Engine; if (isi == null) throw new Exception("Mesin Dynamic Island tidak ada di versi ini."); bool nyala = Running, masuk = nyala || AtSignIn; Close();
+            Directory.CreateDirectory(Home); if ((File.GetAttributes(Home) & FileAttributes.ReparsePoint) != 0) throw new Exception("Folder Dynamic Island tidak seperti biasanya, jadi tidak diubah."); var data = Path.Combine(Home, "data");
+            if (!Directory.Exists(data)) try
+            {
+                var dari = lama != null ? Path.Combine(Path.GetDirectoryName(lama), "data") : null; if (dari != null && Directory.Exists(dari)) { var tmp = data + ".baru"; if (Directory.Exists(tmp)) Directory.Delete(tmp, true); Copy(dari, tmp); Directory.Move(tmp, data); }
+                else if (toko) { var c = Path.Combine(Sys.Local, "Packages", Family, @"LocalState\config.toml"); if (File.Exists(c)) { Directory.CreateDirectory(data); File.Copy(c, Path.Combine(data, "config.toml")); } }   // catatan versi Store terenkripsi untuk aplikasinya sendiri
+                var cf = Path.Combine(data, "config.toml"); if (File.Exists(cf)) File.WriteAllText(cf, HideTray(File.ReadAllText(cf)), new UTF8Encoding(false));
+            }
+            catch (Exception e) { throw new Exception("Pengaturan Dynamic Island yang lama tidak bisa dipindahkan: " + e.Message); }
+            var baru = Exe + ".baru"; File.WriteAllBytes(baru, isi); for (int i = 0; ; i++) try { if (File.Exists(Exe)) File.Delete(Exe); File.Move(baru, Exe); break; } catch (Exception e) { if (i >= 30 || !(e is IOException || e is UnauthorizedAccessException)) throw; Thread.Sleep(200); }
+            File.WriteAllText(Path.Combine(Home, "LISENSI.txt"), AppInfo.IslandLicense.Replace("\n", "\r\n")); if (lama != null) RemoveOld(lama); if (toko) StoreOff();
+            Log.Write("Mesin Dynamic Island " + Version + (lama != null || toko ? " menggantikan PixelPerch" : " siap")); if (nyala) { Launch(); Wait(true, 20); } else if (masuk) try { using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var k = r.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) k.SetValue(RunName, "\"" + Exe + "\" --startup"); } catch (Exception e) { Log.Write(e.Message); }
+        }
+    }
+    public static string HideTray(string t) { return Regex.Replace(t, @"^(\s*show_tray_icon\s*=\s*)true\b", "$1false", RegexOptions.Multiline); }
+    static void Copy(string a, string b) { Directory.CreateDirectory(b); foreach (var f in Directory.GetFiles(a)) File.Copy(f, Path.Combine(b, Path.GetFileName(f)), true); foreach (var d in Directory.GetDirectories(a)) if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0) Copy(d, Path.Combine(b, Path.GetFileName(d))); }
+    // Hanya file dan catatan milik PixelPerch. Datanya sudah disalin, jadi folder lamanya ikut dibuang.
+    static void RemoveOld(string exe)
+    {
+        try
+        {
+            var d = Path.GetDirectoryName(exe); foreach (var f in new[] { "pixelperch.exe", "pixelperch.old", "pixelperch.new" }) for (int i = 0; i < 25; i++) try { File.Delete(Path.Combine(d, f)); break; } catch (Exception e) { if (!(e is IOException || e is UnauthorizedAccessException)) throw; Thread.Sleep(200); }
+            if (Path.GetFileName(d).Equals("PixelPerch", StringComparison.OrdinalIgnoreCase) && Directory.Exists(Path.Combine(d, "data")) && Directory.Exists(Path.Combine(Home, "data"))) Directory.Delete(Path.Combine(d, "data"), true); if (Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
+            using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) { r.DeleteSubKeyTree(OldKey, false); foreach (var x in new[] { "Run", @"Explorer\StartupApproved\Run" }) using (var k = r.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\" + x, true)) if (k != null) k.DeleteValue("PixelPerch", false); }
+            File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "PixelPerch.lnk"));
+        }
+        catch (Exception e) { Log.Write("Sisa PixelPerch tidak terhapus semua: " + e.Message); }
+    }
+    // Saat Bernka PC dihapus. Catatan dan riwayat milik pengguna di folder data dibiarkan.
+    public static void Remove()
+    {
+        try { if (!File.Exists(Exe)) return; SignIn(false); Close(); using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) foreach (var x in new[] { "Run", @"Explorer\StartupApproved\Run" }) using (var k = r.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\" + x, true)) if (k != null) k.DeleteValue(RunName, false); for (int i = 0; i < 25; i++) try { File.Delete(Exe); break; } catch { Thread.Sleep(200); } File.Delete(Path.Combine(Home, "LISENSI.txt")); if (!Directory.EnumerateFileSystemEntries(Home).Any()) Directory.Delete(Home); } catch (Exception e) { Log.Write("Dynamic Island: " + e.Message); }
+    }
 
     static IntPtr Window(out int pid)
     {
         pid = 0; var w = FindWindow("PixelPerchOverlay", null); if (w == IntPtr.Zero) return w; GetWindowThreadProcessId(w, out pid);
-        try { using (var p = Process.GetProcessById(pid)) if (p.ProcessName.Equals("pixelperch", StringComparison.OrdinalIgnoreCase)) return w; } catch { } return IntPtr.Zero;
+        try { using (var p = Process.GetProcessById(pid)) if (p.ProcessName.Equals("pixelperch", StringComparison.OrdinalIgnoreCase) || p.ProcessName.Equals("BernkaIsland", StringComparison.OrdinalIgnoreCase)) return w; } catch { } return IntPtr.Zero;
     }
     public static bool Running { get { int p; return Window(out p) != IntPtr.Zero; } }
 
     // Dibuka lewat Explorer supaya berjalan dengan hak biasa. Bernka PC berjalan sebagai Administrator, dan hak itu tidak boleh ikut ke aplikasi lain.
     static void Open(string what) { using (Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + what + "\"") { UseShellExecute = false })) { } }
-    static void Launch() { var e = Exe; if (e == null && !FromStore) throw new Exception("Dynamic Island belum terpasang."); Open(e ?? @"shell:AppsFolder\" + Family + "!PixelPerch"); }
+    static void Launch() { if (!File.Exists(Exe)) throw new Exception("Dynamic Island belum terpasang."); Open(Exe); }
     public static void OpenSettings() { Launch(); }   // dibuka saat sudah berjalan berarti menampilkan pengaturannya
 
-    // Versi yang diunduh dikunci beserta sidik jarinya. Setelah terpasang, PixelPerch memperbarui dirinya sendiri.
-    public const string Version = "1.4.0"; const string HashX64 = "b670a45898d5eb151ce22671685125fc7ecfed6b5e36475b9a1c5bceb818c7fd", HashArm = "b5cacb3f0c35920cc4e1c48b450c1de088e586edef3319efe53772ba0ed95cef";
-    static bool Arm { get { using (var r = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) using (var k = r.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")) return k != null && "ARM64".Equals(k.GetValue("PROCESSOR_ARCHITECTURE") as string, StringComparison.OrdinalIgnoreCase); } }
-    public static void Install(Action<int> progress)
-    {
-        bool arm = Arm; string file = Path.Combine(Sys.SafeDir(), "PixelPerch-Setup.exe"), link = Path.Combine(Sys.SafeDir(), "PixelPerch.lnk");
-        try
-        {
-            Updater.Fetch(SiteUrl + "/releases/download/v" + Version + "/PixelPerch-Setup" + (arm ? "-arm64" : "") + ".exe", file, 0, progress); if (Updater.Hash(file) != (arm ? HashArm : HashX64)) throw new Exception("File Dynamic Island tidak cocok dengan sidik jari resminya, jadi dibatalkan dan dihapus.");
-            // Lewat pintasan yang dibuka Explorer, supaya installernya berjalan dengan hak biasa
-            progress(100); Setup.Shortcut(link, file, "--install-to \"" + Path.Combine(Sys.Local, @"Programs\PixelPerch") + "\""); Open(link);
-            var end = DateTime.UtcNow.AddSeconds(60); while (DateTime.UtcNow < end && !(Exe != null && Running)) Thread.Sleep(300); if (Exe == null) throw new Exception("Dynamic Island tidak jadi terpasang. Mungkin diblokir Windows atau antivirus."); Log.Write("PixelPerch " + Version + " terpasang");
-        }
-        finally { foreach (var f in new[] { link, file }) for (int i = 0; i < 10; i++) try { File.Delete(f); break; } catch { Thread.Sleep(300); } }
-    }
+    public const string Version = "1.4.1";   // versi PixelPerch yang menjadi dasarnya, lihat dynamic-island/VERSI
 
     // Nyala atau mati sekarang, dan juga saat masuk Windows berikutnya
     public static bool Set(bool on)
     {
-        if (on) { SignIn(true); if (!Running) Launch(); if (!Wait(true, 20)) throw new Exception("Dynamic Island tidak mau terbuka. Coba buka PixelPerch sekali dari Start Menu."); }
-        else
-        {
-            SignIn(false); int pid; var w = Window(out pid); if (w != IntPtr.Zero) { PostMessage(w, Quit, IntPtr.Zero, IntPtr.Zero); if (!Wait(false, 8)) { w = Window(out pid); if (w != IntPtr.Zero) PostMessage(w, EndSession, (IntPtr)1, (IntPtr)1); if (!Wait(false, 8)) throw new Exception("Dynamic Island tidak mau tertutup. Tutup lewat menu klik kanan ikonnya."); } }
-        }
-        Log.Write("PixelPerch " + (on ? "dinyalakan" : "dimatikan")); return on;
+        if (on) { Ensure(); SignIn(true); if (!Running) Launch(); if (!Wait(true, 20)) throw new Exception("Dynamic Island tidak mau terbuka. Coba mulai ulang PC."); }
+        else { SignIn(false); Close(); }
+        Log.Write("Dynamic Island " + (on ? "dinyalakan" : "dimatikan")); return on;
+    }
+    static void Close()
+    {
+        int pid; var w = Window(out pid); if (w == IntPtr.Zero) return; PostMessage(w, Quit, IntPtr.Zero, IntPtr.Zero); if (Wait(false, 8)) return;
+        w = Window(out pid); if (w != IntPtr.Zero) PostMessage(w, EndSession, (IntPtr)1, (IntPtr)1); if (!Wait(false, 8)) throw new Exception("Dynamic Island tidak mau tertutup. Tutup lewat Task Manager, lalu coba lagi.");
     }
     // ---------- Dock pengganti taskbar: satu baris di file pengaturan PixelPerch, yang dibacanya lagi begitu berubah
-    static string DataDir { get { var e = Exe; return e != null ? Path.Combine(Path.GetDirectoryName(e), "data") : FromStore ? Path.Combine(Sys.Local, "Packages", Family, "LocalState") : null; } }
+    static string DataDir { get { if (File.Exists(Exe)) return Path.Combine(Home, "data"); var e = OldExe; return e != null ? Path.Combine(Path.GetDirectoryName(e), "data") : FromStore ? Path.Combine(Sys.Local, "Packages", Family, "LocalState") : null; } }
     static readonly Regex head = new Regex(@"^\s*\[\s*(?:""([^""]*)""|'([^']*)'|([^\]""'\[]*?))\s*\]\s*(#.*)?$"), entry = new Regex(@"^(\s*(?:enabled|""enabled""|'enabled')\s*=\s*)(true|false)\b");
     // Nomor baris judul [taskbar] dan baris enabled di bawahnya, atau -1
     static void Find(string[] l, out int title, out int line)
@@ -107,9 +147,9 @@ static class PixelPerch
     public static bool? Dock { get { try { var f = Path.Combine(DataDir ?? "", "config.toml"); return DataDir != null && File.Exists(f) ? ReadDock(File.ReadAllText(f)) : null; } catch { return null; } } }
     public static void SetDock(bool on)
     {
-        var d = DataDir; if (d == null) throw new Exception("Dynamic Island belum terpasang."); Directory.CreateDirectory(d); var f = Path.Combine(d, "config.toml"); bool ada = File.Exists(f);
+        Ensure(); var d = DataDir; if (d == null) throw new Exception("Dynamic Island belum terpasang."); Directory.CreateDirectory(d); var f = Path.Combine(d, "config.toml"); bool ada = File.Exists(f);
         if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0 || ada && (File.GetAttributes(f) & FileAttributes.ReparsePoint) != 0) throw new Exception("Folder pengaturan Dynamic Island tidak seperti biasanya, jadi tidak diubah.");
-        var baru = WriteDock(ada ? File.ReadAllText(f) : "", on); var tmp = f + ".bernka"; File.WriteAllText(tmp, baru, new UTF8Encoding(false)); if (ada) File.Replace(tmp, f, null); else File.Move(tmp, f); Log.Write("Dock PixelPerch " + (on ? "menggantikan taskbar" : "dimatikan"));
+        var baru = WriteDock(ada ? File.ReadAllText(f) : "", on); var tmp = f + ".bernka"; File.WriteAllText(tmp, baru, new UTF8Encoding(false)); if (ada) File.Replace(tmp, f, null); else File.Move(tmp, f); Log.Write("Dock Dynamic Island " + (on ? "menggantikan taskbar" : "dimatikan"));
     }
     static bool Wait(bool want, int sec) { var end = DateTime.UtcNow.AddSeconds(sec); while (DateTime.UtcNow < end) { if (Running == want) return true; Thread.Sleep(200); } return Running == want; }
     // Keadaan sebenarnya di Windows, karena pengguna juga bisa mengubahnya dari pengaturan PixelPerch atau Task Manager
@@ -121,7 +161,7 @@ static class PixelPerch
             {
                 using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64))
                 {
-                    if (Exe != null) using (var k = r.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) if (k != null && k.GetValue("PixelPerch") != null) return new StartupItem { Key = "PixelPerch", Approved = "Run" }.Enabled;
+                    foreach (var nama in new[] { RunName, "PixelPerch" }) using (var k = r.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) if (k != null && k.GetValue(nama) != null) return new StartupItem { Key = nama, Approved = "Run" }.Enabled;
                     using (var k = r.OpenSubKey(TaskKey)) { var s = k == null ? null : k.GetValue("State"); return s is int && ((int)s == 2 || (int)s == 4); }
                 }
             }
@@ -133,9 +173,10 @@ static class PixelPerch
     {
         try
         {
-            if (Exe != null) new StartupItem { Name = "PixelPerch", Key = "PixelPerch", Approved = "Run" }.Enabled = on;
-            using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var k = r.OpenSubKey(TaskKey, true)) if (k != null && k.GetValue("State") is int) k.SetValue("State", on ? 2 : 1, RegistryValueKind.DWord);
+            foreach (var nama in new[] { RunName, "PixelPerch" }) using (var a = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var b = a.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) if (b != null && b.GetValue(nama) != null) new StartupItem { Name = nama, Key = nama, Approved = "Run" }.Enabled = on;
+            using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var k = r.OpenSubKey(TaskKey, true)) if (k != null && k.GetValue("State") is int) k.SetValue("State", 1, RegistryValueKind.DWord);   // salinan dari Store tidak ikut terbuka, karena hanya satu yang bisa berjalan
         }
-        catch (Exception e) { Log.Write("Startup PixelPerch: " + e.Message); }
+        catch (Exception e) { Log.Write("Startup Dynamic Island: " + e.Message); }
     }
+    static void StoreOff() { try { using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var k = r.OpenSubKey(TaskKey, true)) if (k != null && k.GetValue("State") is int) k.SetValue("State", 1, RegistryValueKind.DWord); } catch (Exception e) { Log.Write(e.Message); } }
 }
