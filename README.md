@@ -55,7 +55,7 @@ Nyalakan Mode Game lalu main sekitar 7 menit: aplikasi mengukur sendiri FPS game
 
 ## Dynamic Island Mode
 
-Pulau kecil di atas layar untuk musik, pencarian, catatan, dan papan klip, dinyalakan dan dimatikan dari Beranda. Fitur ini dijalankan oleh [PixelPerch](https://github.com/Rover1218/PixelPerch), aplikasi terpisah buatan Rover1218 yang berlisensi MIT dan tidak terkait dengan aplikasi ini. Filenya tidak ada di installer ini. Setelah pengguna setuju, versi yang sudah dikunci sidik jarinya diunduh dari GitHub pembuatnya dan dipasang dengan hak biasa, bukan Administrator. Menghapus Bernka - PC Maintenance tidak ikut menghapus PixelPerch.
+Pulau kecil di atas layar untuk musik, pencarian, catatan, dan papan klip, dinyalakan dan dimatikan dari Beranda. Fitur ini dijalankan oleh [PixelPerch](https://github.com/Rover1218/PixelPerch), aplikasi terpisah buatan Rover1218 yang berlisensi MIT dan tidak terkait dengan aplikasi ini. Filenya tidak ada di installer ini. Setelah pengguna setuju, versi yang sudah dikunci sidik jarinya diunduh dari GitHub pembuatnya dan dipasang dengan hak biasa, bukan Administrator. Dock pengganti taskbar menyala secara bawaan dan bisa dimatikan sebelum memasang atau kapan saja di menu Dynamic Island. Menghapus Bernka - PC Maintenance tidak ikut menghapus PixelPerch.
 
 ## Yang perlu diketahui
 

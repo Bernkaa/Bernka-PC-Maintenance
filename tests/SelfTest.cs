@@ -14,6 +14,8 @@ using System.Windows.Forms;
 
 static class SelfTest
 {
+    [System.Runtime.InteropServices.DllImport("user32", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+    [System.Runtime.InteropServices.DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
     static readonly StringBuilder o = new StringBuilder(); static int bad;
     static void T(string n, Func<string> f) { string s; bool ok = true; try { s = f(); } catch (Exception e) { ok = false; s = e.GetType().Name + ": " + e.Message; } if (!ok) bad++; o.AppendLine((ok ? "LULUS  " : "GAGAL  ") + n + (string.IsNullOrEmpty(s) ? "" : "  -> " + s)); }
     static void Is(bool b, string m) { if (!b) throw new Exception(m); }
@@ -151,6 +153,12 @@ static class SelfTest
             for (int sesi = 0; sesi < 2; sesi++) { using (var p = Process.Start(new ProcessStartInfo(asli, "-n 60 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })) { var z = DateTime.UtcNow.AddSeconds(20); bool dibaca = false; while (DateTime.UtcNow < z) { int[] ids; var x = GameMode.Running(false, out ids); Is(x == "Pembuka" && ids.Contains(p.Id), "game Unreal tidak dikenali: " + x); Muat.Update(x, true); if (!dibaca && (sesi == 1 || Muat.Status.StartsWith("Mempelajari"))) { dibaca = true; if (sesi == 0) { Thread.Sleep(1500); Ram.Clean(); } main(null); z = DateTime.UtcNow.AddSeconds(6); } if (Muat.Status != "" && (st.Count == 0 || st.Last() != Muat.Status)) st.Add(Muat.Status); Thread.Sleep(200); } p.Kill(); } Muat.Update(null, true); Muat.Stop(); }
             Is(st.Any(x => x.StartsWith("Mempelajari")) && st.Last().Contains("siap di RAM"), "status: " + string.Join(" | ", st.Take(3)) + " ... " + st.LastOrDefault() + " / " + string.Join(" ", Perf.Read(1).Where(x => Perf.S(x, "e") == "siap_file" || Perf.S(x, "e") == "galat").Select(x => string.Join(",", x.Select(y => y.Key + "=" + y.Value))))); Config.Cur.Games.Clear(); Directory.Delete(Path.Combine(dir, "GameMuat"), true); return info;
         });
+        T("Dynamic Island: mengubah satu baris pengaturan dock", () =>
+        {
+            Is(PixelPerch.ReadDock("") == null && PixelPerch.WriteDock("", true) == "[taskbar]\nenabled = true\n", "kosong"); var a = "# milik saya\r\n[island]\r\nenabled = false\r\n\r\n[ \"taskbar\" ] # dock\r\nshape = \"notch\"\r\n  enabled = false   # nanti\r\n[popups]\r\nenabled = false\r\n"; Is(PixelPerch.ReadDock(a) == false, "baca");
+            Is(PixelPerch.WriteDock(a, true) == a.Replace("  enabled = false   # nanti", "  enabled = true   # nanti"), "ganti"); var b = "[taskbar]\nshape = \"notch\"\n# enabled = true\n[popups]\nenabled = true\n"; Is(PixelPerch.ReadDock(b) == null, "komentar terbaca"); var c = PixelPerch.WriteDock(b, true); Is(c == b.Replace("[taskbar]\n", "[taskbar]\nenabled = true\n") && PixelPerch.ReadDock(c) == true, "sisip: " + c);
+            var d = PixelPerch.WriteDock("[general]\nupdates = true", true); Is(d == "[general]\nupdates = true\n\n[taskbar]\nenabled = true\n", "tambah: " + d); Is(PixelPerch.ReadDock(PixelPerch.WriteDock("[taskbar]", true)) == true && PixelPerch.ReadDock("[[taskbar]]\nenabled = true") == null, "tepi"); return "";
+        });
         T("Dynamic Island: pasang, nyala, dan mati", () =>
         {
             Is(PixelPerch.Supported && !PixelPerch.Installed && !PixelPerch.Running, "keadaan awal"); try { PixelPerch.Set(true); Is(false, "terbuka padahal belum terpasang"); } catch (Exception x) { Is(x.Message.Contains("belum terpasang"), x.Message); }
@@ -162,6 +170,10 @@ static class SelfTest
                 var w = Stopwatch.StartNew(); PixelPerch.Set(false); var a1 = w.ElapsedMilliseconds; Thread.Sleep(1000); Is(!PixelPerch.Running && masuk() != true && !PixelPerch.AtSignIn, "tidak mati, saat masuk: " + masuk()); w.Restart(); PixelPerch.Set(true); var b1 = w.ElapsedMilliseconds; var tg = DateTime.UtcNow.AddSeconds(20); while (DateTime.UtcNow < tg && masuk() == null) Thread.Sleep(300); Thread.Sleep(1500);
                 Is(PixelPerch.Running && masuk() == true && PixelPerch.AtSignIn, "tidak nyala: " + PixelPerch.Running + ", saat masuk: " + masuk() + ", " + info); info += "; mati " + a1 + " ms, nyala " + b1 + " ms";
             }
+            // Dock: taskbar Windows tersembunyi saat menyala, dan kembali saat dimatikan atau saat pulau ditutup
+            Func<string> tb = () => { var h = FindWindow("Shell_TrayWnd", null); return h == IntPtr.Zero ? "tidak ada" : IsWindowVisible(h) ? "tampil" : "tersembunyi"; }; Func<bool> dok = () => { var h = FindWindow("PixelPerchBar", null); return h != IntPtr.Zero && IsWindowVisible(h); }; Func<string, bool, string> tunggu = (t, dd) => { var e = DateTime.UtcNow.AddSeconds(12); while (DateTime.UtcNow < e && !(tb() == t && dok() == dd)) Thread.Sleep(200); return tb() + "/" + dok(); };
+            Is(PixelPerch.Dock != true, "dock awal " + PixelPerch.Dock); var t0 = tb(); PixelPerch.SetDock(true); var t1 = tunggu("tersembunyi", true); Is(PixelPerch.Dock == true, "dock tidak tersimpan"); PixelPerch.SetDock(false); var t2 = tunggu("tampil", false); PixelPerch.SetDock(true); var t3 = tunggu("tersembunyi", true); PixelPerch.Set(false); var t4 = tunggu("tampil", false);
+            info += "; taskbar/dock: awal " + t0 + ", dock nyala " + t1 + ", dock mati " + t2 + ", nyala lagi " + t3 + ", pulau dimatikan " + t4; Is(t0 != "tampil" || t1 == "tersembunyi/True" && t2 == "tampil/False" && t3 == t1 && t4 == t2, info); PixelPerch.SetDock(false); PixelPerch.Set(true); Thread.Sleep(2000);
             Is(Process.GetProcessesByName("pixelperch").Length >= 1, "proses"); PixelPerch.Set(false); Thread.Sleep(1500); Is(Process.GetProcessesByName("pixelperch").Length == 0, "proses tersisa"); return info;
         });
         T("Startup: matikan lalu nyalakan", () =>
@@ -244,7 +256,7 @@ static class SelfTest
             Ui.K = 1; Config.Cur.LastCheck = DateTime.Today.ToString("yyyy-MM-dd"); Config.Cur.LastSeen = AppInfo.Version; Config.Cur.Games.Add(@"C:\Games\Contoh Game.exe");
             using (var ev2 = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var ev = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var f = new Main_(false, ev, ev2))
             {
-                Config.Cur.IslandAsked = true;
+                Config.Cur.IslandAsked = Config.Cur.DockAsked = true;
                 f.Show(); for (int i = 0; i < 10; i++) { f.Go(i); if (i == 2) { var ld = DateTime.UtcNow.AddSeconds(4); while (DateTime.UtcNow < ld) { Application.DoEvents(); Thread.Sleep(20); } f.ShowDrives(Sample()); } if (i == 7) { var lp = DateTime.UtcNow.AddSeconds(2); while (DateTime.UtcNow < lp) { Application.DoEvents(); Thread.Sleep(20); } f.ShowPerf(SamplePerf(), Perf.Summary(Perf.Read(30), 30)); } var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
                 Perf.Step = "uji_tidur"; Thread.Sleep(9000); var tm = DateTime.UtcNow.AddSeconds(4); while (DateTime.UtcNow < tm) { Application.DoEvents(); Thread.Sleep(20); } Latar.Drain(3000); var mc = Perf.Read(1).LastOrDefault(x => Perf.S(x, "e") == "macet"); Is(mc != null && Perf.S(mc, "langkah") == "uji_tidur" && Perf.S(mc, "keadaan").StartsWith("Wait"), "macet tidak tercatat: " + (mc == null ? "" : string.Join(",", mc.Select(x => x.Key + "=" + x.Value))));
                 var st = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static; var tt = typeof(Tracker); tt.GetField("game", st).SetValue(null, "Uji"); tt.GetField("ab", st).SetValue(null, new Banding(() => Perf.Clock, () => null, () => { }, z => true)); var info = (Label)typeof(Main_).GetField("pInfo", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(f); bool tampil = false; var ti = DateTime.UtcNow.AddSeconds(10); while (DateTime.UtcNow < ti && !tampil) { Application.DoEvents(); Thread.Sleep(20); tampil = info.Text.StartsWith("Mengukur Uji: bagian 1 dari 8"); } tt.GetField("ab", st).SetValue(null, null); tt.GetField("game", st).SetValue(null, null); Is(tampil, "kemajuan pengukuran tidak tampil: " + info.Text);
@@ -257,6 +269,7 @@ static class SelfTest
             }
             using (var s = new FeedbackForm(Perf.Report(30, true, Sample()), Perf.Report(30, false, Sample()))) { s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "masukan.png")); } }
             using (var s = new IslandForm()) { s.Show(); var ti = DateTime.UtcNow.AddSeconds(1.5); while (DateTime.UtcNow < ti) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "pulau.png")); } }
+            using (var s = new DockForm()) { s.Show(); var ti = DateTime.UtcNow.AddSeconds(1.5); while (DateTime.UtcNow < ti) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "dock.png")); } }
             using (var s = new SetupForm()) { s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "pasang.png")); } }
             return "10 halaman";
         });
