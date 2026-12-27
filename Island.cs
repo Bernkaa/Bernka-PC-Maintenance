@@ -121,7 +121,7 @@ partial class Main_
     {
         IslandCard(p, 76, false); dockT = Ui.At(new Toggle { AccessibleName = "Ganti taskbar Windows dengan dock" }, 28, 264, 50, 30); p.Controls.Add(dockT); dockT.CheckedChanged += (s, e) => { if (!dockSync) SetDock(dockT.Checked); };
         Ui.Lbl(p, "Ganti taskbar Windows dengan dock", 86, 269, 300, 22, 10); int y = 306; Ui.Lbl(p, "Yang bisa dilakukan", 28, y, 600, 26, 11.5, true); y += 30;
-        var isi = new[] { "Musik", "Lihat dan atur lagu yang sedang diputar.", "Pencarian", "Tekan Alt + Spasi untuk mencari aplikasi dan file.", "Catatan dan pengingat", "Tulis cepat tanpa membuka aplikasi lain.", "Papan klip", "Temukan lagi yang pernah disalin.", "Tangkapan layar", "Tekan Ctrl + Print Screen untuk mengambil gambar.", "Dock", "Tekan Win + 1 sampai 9 untuk membuka aplikasinya." };
+        var isi = new[] { "Musik", "Lihat dan atur lagu yang sedang diputar.", "Pencarian", "Tekan Alt + Spasi untuk mencari aplikasi dan file.", "Catatan dan pengingat", "Tulis cepat tanpa membuka aplikasi lain.", "Papan klip", "Temukan lagi yang pernah disalin.", "Tangkapan layar", "Tekan Ctrl + Print Screen.", "Dock", "Win + 1 sampai 9 untuk membuka aplikasi." };
         for (int i = 0; i < 6; i++) { var k = Ui.CardAt(p, 28 + i % 2 * 350, y + i / 2 * 90, 334, 80); Ui.Lbl(k, isi[i * 2], 20, 14, 300, 24, 11, true); Ui.Lbl(k, isi[i * 2 + 1], 20, 41, 304, 24, 9.5, false, Ui.Muted); }
     }
     Toggle dockT; bool dockSync, dockBusy; bool? dockOn;
