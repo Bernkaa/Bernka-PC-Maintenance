@@ -65,22 +65,33 @@ static class Defrag
         if (busy) return "Drive lain masih dirapikan."; busy = true; stop = false;
         try
         {
-            if (GameMode.Active) return "Matikan Mode Game dulu, supaya game tidak berebut drive.";
-            var args = v.Letter + (v.Ssd == true ? " /L" : v.Ssd == false ? " /D /U" : " /O /U");   // jenis tidak dikenali: Windows yang memilih caranya
-            using (var p = new Process { StartInfo = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "defrag.exe"), args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } })
+            if (v.Ssd == true) return Once(v, progress); if (v.Frag == null) Check(v);
+            // Windows kadang menyatakan selesai padahal data masih terpecah. Hasilnya diperiksa, lalu diulang selama masih ada kemajuan.
+            for (Passes = 1; ; Passes++)
             {
-                p.Start(); var baca = new Thread(() => Read(p.StandardOutput.BaseStream, progress)) { IsBackground = true }; baca.Start(); p.ErrorDataReceived += (s, e) => { }; p.BeginErrorReadLine();
-                while (!p.WaitForExit(300)) if (stop || GameMode.Active)
-                {
-                    bool g = GameMode.Active; try { p.Kill(); } catch { } p.WaitForExit(5000);
-                    // Pekerjaannya dilakukan layanan Windows, jadi layanannya ikut dihentikan
-                    try { using (var s = new ServiceController("defragsvc")) if (s.Status != ServiceControllerStatus.Stopped) { s.Stop(); s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(20)); } } catch (Exception e) { Log.Write("Hentikan defrag: " + e.Message); }
-                    return g ? "Dihentikan karena Mode Game menyala. Lanjutkan setelah selesai bermain." : "";
-                }
-                baca.Join(2000); int c = p.ExitCode; return c == 0 ? null : v.Ssd == true ? "SSD ini tidak mendukung TRIM (kode " + c + ")." : "Windows tidak bisa merapikan drive ini (kode " + c + ").";
+                long before = v.Pieces; int? f = v.Frag; var w = Stopwatch.StartNew(); var r = Once(v, progress); if (r != null) return r; Check(v); Log.Write("Defrag " + v.Letter + " putaran " + Passes + ": " + f + "% > " + v.Frag + "%, potongan " + before + " > " + v.Pieces + ", " + w.ElapsedMilliseconds + " ms");
+                if (stop) return ""; if (v.Frag == null || v.Frag < 10 || Passes >= 4 || v.Pieces > before * 9 / 10) return null;
             }
         }
         finally { busy = false; }
+    }
+    public static int Passes;
+    static string Once(Vol v, Action<int> progress)
+    {
+        if (GameMode.Active) return "Matikan Mode Game dulu, supaya game tidak berebut drive.";
+        var args = v.Letter + (v.Ssd == true ? " /L" : v.Ssd == false ? " /D /U" : " /O /U");   // jenis tidak dikenali: Windows yang memilih caranya
+        using (var p = new Process { StartInfo = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "defrag.exe"), args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } })
+        {
+            p.Start(); var baca = new Thread(() => Read(p.StandardOutput.BaseStream, progress)) { IsBackground = true }; baca.Start(); p.ErrorDataReceived += (s, e) => { }; p.BeginErrorReadLine();
+            while (!p.WaitForExit(300)) if (stop || GameMode.Active)
+            {
+                bool g = GameMode.Active; try { p.Kill(); } catch { } p.WaitForExit(5000);
+                // Pekerjaannya dilakukan layanan Windows, jadi layanannya ikut dihentikan
+                try { using (var s = new ServiceController("defragsvc")) if (s.Status != ServiceControllerStatus.Stopped) { s.Stop(); s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(20)); } } catch (Exception e) { Log.Write("Hentikan defrag: " + e.Message); }
+                return g ? "Dihentikan karena Mode Game menyala. Lanjutkan setelah selesai bermain." : "";
+            }
+            baca.Join(2000); int c = p.ExitCode; return c == 0 ? null : v.Ssd == true ? "SSD ini tidak mendukung TRIM (kode " + c + ")." : "Windows tidak bisa merapikan drive ini (kode " + c + ").";
+        }
     }
     // Yang diambil hanya angka sebelum tanda persen, jadi tidak tergantung bahasa Windows
     static void Read(Stream s, Action<int> progress)
@@ -125,10 +136,10 @@ partial class Main_
             if (SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline) q += "\n\nLaptop sedang memakai baterai. Sebaiknya sambungkan charger."; if (!Ui.Ask(this, q + "\n\nMulai sekarang?", "Mulai defrag")) return; if (fBusy) return;
         }
         fBusy = true; fRun = v; fCheck.Enabled = false; b.Text = "Hentikan"; big.Text = ""; bar.Value = 0; int awal = v.Frag ?? -1; info.Text = ssd ? "Mengoptimalkan..." : "Merapikan..."; var mulai = DateTime.Now; Log.Write((ssd ? "TRIM " : "Defrag ") + v.Letter + " dimulai");
-        Bg(() => { var r = Defrag.Run(v, pc => Post(() => { if (info.IsDisposed || !Defrag.Busy) return; if (bar.Parent == null) { info.SetBounds(Ui.S(112), Ui.S(98), Ui.S(624), Ui.S(38)); info.Parent.Controls.Add(bar); } big.Text = pc + "%"; bar.Value = pc; })); if (!ssd) Defrag.Check(v); return r; }, r =>
+        Bg(() => { var r = Defrag.Run(v, pc => Post(() => { if (info.IsDisposed || !Defrag.Busy) return; if (bar.Parent == null) { info.SetBounds(Ui.S(112), Ui.S(98), Ui.S(624), Ui.S(38)); info.Parent.Controls.Add(bar); } big.Text = pc + "%"; bar.Value = pc; })); if (!ssd && r != null) Defrag.Check(v); return r; }, r =>
         {
             fBusy = false; fRun = null; fCheck.Enabled = true; if (r == null) { Config.Cur.Defrags[v.Letter] = (ssd ? "Terakhir dioptimalkan " : "Terakhir dirapikan ") + DateTime.Now.ToString("d MMM yyyy", new System.Globalization.CultureInfo("id-ID")) + (!ssd && awal >= 0 && v.Frag != null ? ", data terpecah dari " + awal + "% menjadi " + v.Frag + "%" : "") + "."; Config.Save(); }
-            Log.Write((ssd ? "TRIM " : "Defrag ") + v.Letter + ": " + (r == null ? "selesai" : r == "" ? "dihentikan" : r)); if (quit) return; fBusy = true; Bg(() => { var l = Defrag.Volumes(lastDrives); foreach (var z in l) { if (z.Letter == v.Letter) { z.Frag = v.Frag; z.Files = v.Files; z.Pieces = v.Pieces; z.Error = v.Error; } else if (z.Can && z.Ssd != true) Defrag.Check(z); } return l; }, l => { fBusy = false; ShowVols(l); fInfo.Text = "Drive " + v.Letter + ": " + (r == null ? "selesai." : r == "" ? "dihentikan. Data tetap aman." : r); }, x => { fBusy = false; });
+            Log.Write((ssd ? "TRIM " : "Defrag ") + v.Letter + ": " + (r == null ? "selesai" : r == "" ? "dihentikan" : r)); if (quit) return; fBusy = true; Bg(() => { var l = Defrag.Volumes(lastDrives); foreach (var z in l) { if (z.Letter == v.Letter) { z.Frag = v.Frag; z.Files = v.Files; z.Pieces = v.Pieces; z.Error = v.Error; } else if (z.Can && z.Ssd != true) Defrag.Check(z); } return l; }, l => { fBusy = false; ShowVols(l); fInfo.Text = "Drive " + v.Letter + ": " + (r == null ? v.Frag >= 10 ? "selesai, tetapi sebagian file tidak bisa dirapikan Windows." : "selesai." : r == "" ? "dihentikan. Data tetap aman." : r); }, x => { fBusy = false; });
             if (r == null && DateTime.Now - mulai > TimeSpan.FromMinutes(1)) Balon(8000, "Defrag selesai", "Drive " + v.Letter + " sudah dirapikan.", ToolTipIcon.Info);
         }, x => { fBusy = false; fRun = null; fCheck.Enabled = true; b.Enabled = true; b.Text = ssd ? "Optimalkan" : "Defrag"; info.Text = x.Message; });
     }
