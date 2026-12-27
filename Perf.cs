@@ -107,7 +107,7 @@ static class Perf
             while (watching)
             {
                 Thread.Sleep(1000); if (Clock - lastTick < 4) { seen.Clear(); continue; }
-                try { using (var p = Process.GetCurrentProcess()) foreach (ProcessThread t in p.Threads) using (t) if (t.Id == id) { var k = t.ThreadState + (t.ThreadState == System.Diagnostics.ThreadState.Wait ? "/" + t.WaitReason : ""); int n; seen.TryGetValue(k, out n); seen[k] = n + 1; stuckStep = Step; stuckState = seen.OrderByDescending(x => x.Value).First().Key; } } catch { }
+                try { using (var p = Process.GetCurrentProcess()) foreach (ProcessThread t in p.Threads) using (t) if (t.Id == id) { var k = t.ThreadState + (t.ThreadState == System.Diagnostics.ThreadState.Wait ? "/" + t.WaitReason : ""); int n; seen.TryGetValue(k, out n); seen[k] = n + 1; var langkah = Step; if (langkah != "") stuckStep = langkah; stuckState = seen.OrderByDescending(x => x.Value).First().Key; } } catch { }
             }
         }) { IsBackground = true, Priority = ThreadPriority.Highest }; th.Start();
     }
