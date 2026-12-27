@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -119,9 +121,17 @@ partial class Main_
     void IslandPage(Panel p)
     {
         IslandCard(p, 88, false); var d = Ui.Group(p, 32, 298, 760); int y = 0; dockT = Ui.Switch(d, ref y, 62, "Ganti taskbar Windows dengan dock", "Taskbar Windows kembali saat pilihan ini atau Dynamic Island dimatikan.", false, v => { if (!dockSync) SetDock(v); });
-        Ui.Lbl(p, "Yang bisa dilakukan", 34, 378, 600, 26, 11.5, true); var g = Ui.CardAt(p, 32, 408, 760, 234); g.Lines.Add(78); g.Lines.Add(156);
+        bool lama = PixelPerch.Old; int top = 378, jml = 6;
+        if (lama)
+        {
+            // Windows 10 tidak punya kaca, huruf, dan ikon yang dipakai dock di Windows 11
+            Ui.Switch(d, ref y, 56, "Kaca buram seperti Windows 11", "Latar di belakang dock diburamkan selama Bernka PC berjalan.", Config.Cur.DockGlass, v => { Config.Cur.DockGlass = v; Config.Save(); Kaca.Want(v); });
+            bool ada; using (var f = new System.Drawing.Text.InstalledFontCollection()) ada = f.Families.Any(x => x.Name == "Segoe Fluent Icons"); int at = y; Ui.Row(d, ref y, 56, "Huruf dan ikon Windows 11", ada ? "Sudah terpasang dan dipakai dock." : "Unduh Segoe Fluent Icons dan Segoe UI Variable di situs Microsoft, pasang, lalu mulai ulang PC.", 170);
+            if (!ada) Ui.Button(d, "Buka situs", 616, at + 10, 120, () => Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"https://learn.microsoft.com/windows/apps/design/downloads/#fonts\"")), false, 36); top += 112; jml = 4;
+        }
+        Ui.Lbl(p, "Yang bisa dilakukan", 34, top, 600, 26, 11.5, true); int bar = lama ? 66 : 78; var g = Ui.CardAt(p, 32, top + 30, 760, jml / 2 * bar); for (int i = bar; i < jml / 2 * bar; i += bar) g.Lines.Add(i);
         var isi = new[] { "\uE8D6", "Musik", "Lihat dan atur lagu yang diputar", "\uE721", "Pencarian", "Alt + Spasi", "\uE70B", "Catatan", "Tulis cepat dan pasang pengingat", "\uE77F", "Papan klip", "Temukan lagi yang pernah disalin", "\uE722", "Tangkapan layar", "Ctrl + Print Screen", "\uE71D", "Dock", "Win + 1 sampai 9 membuka aplikasi" };
-        for (int i = 0; i < 6; i++) { int x = 24 + i % 2 * 372, yy = i / 2 * 78; var ic = Ui.Lbl(g, isi[i * 3], x, yy + 26, 30, 28, 10, false, Ui.Accent); ic.Font = new Font("Segoe MDL2 Assets", Ui.S(20), GraphicsUnit.Pixel); Ui.Lbl(g, isi[i * 3 + 1], x + 44, yy + 17, 290, 22, 10.5, true); Ui.Lbl(g, isi[i * 3 + 2], x + 44, yy + 40, 290, 20, 9, false, Ui.Muted); }
+        for (int i = 0; i < jml; i++) { int x = 24 + i % 2 * 372, yy = i / 2 * bar - (78 - bar) / 2; var ic = Ui.Lbl(g, isi[i * 3], x, yy + 26, 30, 28, 10, false, Ui.Accent); ic.Font = new Font("Segoe MDL2 Assets", Ui.S(20), GraphicsUnit.Pixel); Ui.Lbl(g, isi[i * 3 + 1], x + 44, yy + 17, 290, 22, 10.5, true); Ui.Lbl(g, isi[i * 3 + 2], x + 44, yy + 40, 290, 20, 9, false, Ui.Muted); }
     }
     Toggle dockT; bool dockSync, dockBusy; bool? dockOn;
     void DockUi() { dockSync = true; bool ok = PixelPerch.Supported && PixelPerch.Installed && !islBusy && !dockBusy; dockT.Checked = dockOn == true; dockT.Enabled = ok; dockSync = false; foreach (var v in isl) v.Art.Dock_ = dockOn == true || !PixelPerch.Installed; }

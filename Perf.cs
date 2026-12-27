@@ -156,7 +156,8 @@ static class Perf
     {
         l = l.Skip(Math.Max(0, l.Count - 3)).ToList(); double m; var i = new Impact { Game = game, Runs = l.Count, Off = Avg(l, "tanpa"), On = Avg(l, "dengan") }; i.Verdict = Banding.Verdict(l.SelectMany(x => Arr(x, "pasangan")).ToArray(), out m); i.Delta = Math.Round(m, 1); i.DeltaLow = Math.Round(l.SelectMany(x => Arr(x, "pasangan_low1")).DefaultIfEmpty(0).Average(), 1);
         DateTime.TryParse(S(l.Last(), "t"), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out i.Last); int cap = Caps.FirstOrDefault(c => Math.Abs(i.On.Fps / c - 1) < .01 && Math.Abs(i.Off.Fps / c - 1) < .01);
-        i.Text = i.Verdict == "lebih_baik" ? "Lebih lancar dengan Mode Game" : i.Verdict == "lebih_buruk" ? "Lebih lambat dengan Mode Game" : i.Verdict == "sama" ? (cap > 0 ? "Sama, FPS dibatasi di " + cap : "Tidak ada beda berarti") : i.Runs >= 3 ? "Terlalu naik turun untuk disimpulkan" : "Belum pasti, diukur lagi saat bermain berikutnya"; var z = l.Last(); Func<string, double> v = k => Has(z, k) ? N(z, k) : -1; i.Limit = GpuMeter.Advice(v("gpu"), v("cpu"), v("vram"), cap); return i;
+        i.Text = i.Verdict == "lebih_baik" ? "Lebih lancar dengan Mode Game" : i.Verdict == "lebih_buruk" ? "Lebih lambat dengan Mode Game" : i.Verdict == "sama" ? (cap > 0 ? "Sama, FPS dibatasi di " + cap : "Tidak ada beda berarti") : i.Runs >= 3 ? "Terlalu naik turun untuk disimpulkan" : "Belum pasti, diukur lagi saat bermain berikutnya"; var z = l.Last(); Func<string, double> v = k => Has(z, k) ? N(z, k) : -1; double gu = v("gpu"); i.Limit = GpuMeter.Advice(gu < 3 ? -1 : gu,   // 0% saat game berjalan berarti tidak terbaca
+            v("cpu"), v("vram"), cap); return i;
     }
     // Sudah jelas: ukur lagi setelah 14 hari. Belum jelas: ukur di sesi berikutnya, sampai 3 kali.
     public static bool NeedMeasure(string game) { var i = Impacts(Read(14)).FirstOrDefault(x => x.Game == game); return i == null || i.Runs == 0 || i.Runs < 3 && (i.Verdict == "belum_pasti" || i.Verdict == "kurang_data"); }
@@ -233,7 +234,7 @@ static class Tracker
     static void FinishTest()
     {
         var a = ab; if (a == null) return; a.End(); ab = null; var gp = gpu; gpu = null; if (gp != null) gp.Dispose(); var d = a.Result(); if (d == null) return; d["game"] = game;
-        if (abCpu.Count > 0) d["cpu"] = Math.Round(Perf.Med(abCpu), 0); if (gp != null && gp.Use.Count > 3) d["gpu"] = Math.Round(Perf.Med(gp.Use), 0); long tot = GpuMeter.TotalMemory(); if (gp != null && gp.Mem.Count > 3 && tot > 0) d["vram"] = Math.Round(Perf.Med(gp.Mem) * 100 / tot, 0); Perf.Write("uji_mode", d);
+        if (abCpu.Count > 0) d["cpu"] = Math.Round(Perf.Med(abCpu), 0); if (gp != null && gp.Use.Count > 3 && Perf.Med(gp.Use) >= 3) d["gpu"] = Math.Round(Perf.Med(gp.Use), 0); long tot = GpuMeter.TotalMemory(); if (gp != null && gp.Mem.Count > 3 && tot > 0) d["vram"] = Math.Round(Perf.Med(gp.Mem) * 100 / tot, 0); Perf.Write("uji_mode", d);
         var i = Perf.Impacts(Perf.Read(30)).FirstOrDefault(x => x.Game == game); if (i != null && i.Runs > 0) result = game + "\n" + Perf.Describe(i);
     }
     static void Open(string g, bool m, int[] pids) { abAsked = false; game = g; mode = m; warm = false; gone = 0; began = Perf.Clock; cpu.Clear(); ram.Clear(); if (meter == null) try { meter = new FrameMeter(); } catch (Exception e) { Perf.Fault("pencatat_frame", e); } if (meter != null) { meter.Pids = pids; meter.Reset(); } }

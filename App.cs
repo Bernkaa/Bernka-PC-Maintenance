@@ -110,7 +110,7 @@ partial class Main_ : Form
         if (e.CloseReason == CloseReason.UserClosing && Defrag.Busy && !forced && !Ui.Ask(this, "Drive masih dirapikan. Hentikan lalu keluar?", "Hentikan dan keluar")) { e.Cancel = true; quit = false; return; }
         if (Defrag.Busy) { quit = true; Defrag.Stop(); var tunggu = Stopwatch.StartNew(); while (Defrag.Busy && tunggu.ElapsedMilliseconds < 8000) Thread.Sleep(50); }
         tick.Stop(); Perf.Unwatch(); Latar.Drain(5000); Latar.OnUi = false; if (GameMode.Active) { Cursor = Cursors.WaitCursor; try { GameMode.Stop(); } catch (Exception x) { Log.Write(x.ToString()); } }
-        Muat.Stop(); Tracker.Stop(); Perf.End(e.CloseReason == CloseReason.WindowsShutDown ? "windows" : forced ? "pembaruan" : "pengguna");
+        Kaca.Stop(); Muat.Stop(); Tracker.Stop(); Perf.End(e.CloseReason == CloseReason.WindowsShutDown ? "windows" : forced ? "pembaruan" : "pengguna");
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= ThemeChanged; tray.Visible = false; tray.Dispose(); base.OnFormClosing(e);
     }
 
@@ -120,7 +120,7 @@ partial class Main_ : Form
     void Tick_()
     {
         var m = Ram.Read(); int cp = Ram.Cpu();
-        if (Visible && (pages[0].Visible || pages[9].Visible)) IslandUi(); if (n_ > 0) FirstIsland();
+        if (Visible && (pages[0].Visible || pages[9].Visible)) IslandUi(); if (n_ > 0) FirstIsland(); if (PixelPerch.Old) Kaca.Want(Config.Cur.DockGlass);
         if (Visible && pages[0].Visible || n_ == 0)
         {
             ramBig.Text = Sys.Size(m.Used) + " dipakai"; ramSub.Text = "dari total " + Sys.Size(m.Total); ring.Mem = m; HelloUi(m.Percent);

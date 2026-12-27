@@ -62,7 +62,7 @@ class GpuMeter : IDisposable
     public GpuMeter(int[] pids, string extra = null)
     {
         if (PdhOpenQuery(null, IntPtr.Zero, out q) != 0) { q = IntPtr.Zero; return; } IntPtr c; if (extra != null && PdhAddEnglishCounter(q, extra, IntPtr.Zero, out c) == 0) use.Add(c);
-        foreach (var p in pids.Take(4)) { if (PdhAddEnglishCounter(q, @"\GPU Engine(pid_" + p + @"_*engtype_3D)\Utilization Percentage", IntPtr.Zero, out c) == 0) use.Add(c); if (PdhAddEnglishCounter(q, @"\GPU Process Memory(pid_" + p + @"_*)\Dedicated Usage", IntPtr.Zero, out c) == 0) mem.Add(c); } PdhCollectQueryData(q);
+        foreach (var p in pids.Take(4)) { if (PdhAddEnglishCounter(q, @"\GPU Engine(pid_" + p + @"_*)\Utilization Percentage", IntPtr.Zero, out c) == 0) use.Add(c); if (PdhAddEnglishCounter(q, @"\GPU Process Memory(pid_" + p + @"_*)\Dedicated Usage", IntPtr.Zero, out c) == 0) mem.Add(c); } PdhCollectQueryData(q);
     }
     static List<double> Read(IntPtr c)
     {

@@ -28,5 +28,5 @@ END
 R
 x86_64-w64-mingw32-windres --preprocessor=gcc --preprocessor-arg=-E --preprocessor-arg=-xc-header --preprocessor-arg=-DRC_INVOKED -O res build/app.rc build/app.res
 mcs -nologo -warnaserror -nowarn:0649 -target:winexe -platform:anycpu -optimize+ -sdk:4.5 $D -win32res:build/app.res -out:build/BernkaPC.exe \
-  -r:System.Windows.Forms,System.Drawing,System.Web.Extensions,System.Core,System.ServiceProcess,System.Management,System.IO.Compression Core.cs Clean.cs Steam.cs Game.cs Tweaks.cs Update.cs Disk.cs Setup.cs Ui.cs Frames.cs Perf.cs Banding.cs Muat.cs Tenang.cs Defrag.cs PixelPerch.cs Island.cs Masukan.cs App.cs $X
+  -r:System.Windows.Forms,System.Drawing,System.Web.Extensions,System.Core,System.ServiceProcess,System.Management,System.IO.Compression Core.cs Clean.cs Steam.cs Game.cs Tweaks.cs Update.cs Disk.cs Setup.cs Ui.cs Frames.cs Perf.cs Banding.cs Muat.cs Tenang.cs Defrag.cs Kaca.cs PixelPerch.cs Island.cs Masukan.cs App.cs $X
 cp build/BernkaPC.exe build/Bernka-PC-Maintenance-Setup.exe   # file yang sama; nama berisi "Setup" membuka layar pemasangan

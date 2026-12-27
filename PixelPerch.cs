@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -94,6 +95,13 @@ static class PixelPerch
         if (n >= 0) { l[n] = entry.Replace(l[n], m => m.Groups[1].Value + v); return string.Join("\n", l); }
         if (t >= 0) { var a = l.ToList(); if (t == a.Count - 1) { a[t] += nl == "\n" ? "" : "\r"; a.Add("enabled = " + v + nl); return string.Join("\n", a); } a.Insert(t + 1, "enabled = " + v + (nl == "\n" ? "" : "\r")); return string.Join("\n", a); }
         return text + (text == "" || text.EndsWith("\n") ? "" : nl) + (text.Trim() == "" ? "" : nl) + "[taskbar]" + nl + "enabled = " + v + nl;
+    }
+    // Bentuk dock dan apakah selebar layar, dibaca dari pengaturan PixelPerch
+    public static KeyValuePair<string, bool> DockShape { get { try { var f = Path.Combine(DataDir ?? "", "config.toml"); if (DataDir != null && File.Exists(f)) return ReadShape(File.ReadAllText(f)); } catch { } return new KeyValuePair<string, bool>("notch", false); } }
+    public static KeyValuePair<string, bool> ReadShape(string text)
+    {
+        string shape = "notch", width = "fit"; int t, n; var l = text.Split('\n'); Find(l, out t, out n); for (int i = t + 1; t >= 0 && i < l.Length && !l[i].TrimStart().StartsWith("["); i++) { var m = Regex.Match(l[i], @"^\s*(shape|width)\s*=\s*[""'](\w+)[""']"); if (m.Success) if (m.Groups[1].Value == "shape") shape = m.Groups[2].Value; else width = m.Groups[2].Value; }
+        return new KeyValuePair<string, bool>(shape, width != "fit");
     }
     // null berarti belum pernah diatur, dan bawaan PixelPerch adalah mati
     public static bool? Dock { get { try { var f = Path.Combine(DataDir ?? "", "config.toml"); return DataDir != null && File.Exists(f) ? ReadDock(File.ReadAllText(f)) : null; } catch { return null; } } }
