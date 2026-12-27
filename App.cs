@@ -62,14 +62,14 @@ partial class Main_ : Form
         var side = Ui.At(new Panel { BackColor = Ui.Side }, 0, 0, 216, H);
         Ui.Lbl(side, "Bernka", 24, 24, 170, 34, 18, true); Ui.Lbl(side, "PC Maintenance", 25, 57, 170, 20, 9, false, Ui.Muted);
         // Nomor halaman tetap; menu hanya menampilkan tujuh tujuan. Halaman yang satu urusan digabung dengan pilihan di kanan atas.
-        var title = new[] { "", "Rapikan PC", "Kesehatan drive", "Game", "Windows", "Windows", "Pengaturan", "Game", "Pengaturan", "Dynamic Island Mode", "Pengaturan" };
-        var names = new[] { "Beranda", "Rapikan PC", "Game", "Kesehatan drive", "Dynamic Island", "Windows", "Pengaturan" }; var first = new[] { 0, 1, 3, 2, 9, 4, 8 }; var icon = new[] { "\uE80F", "\uE90F", "\uE7FC", "\uEDA2", "\uE7F4", "\uE770", "\uE713" };
+        var title = new[] { "", "Rapikan PC", "Kesehatan drive", "Game", "Windows", "Windows", "Pengaturan", "Game", "Pengaturan", "Dynamic Island Mode", "Pengaturan", "Defragment" };
+        var names = new[] { "Beranda", "Rapikan PC", "Game", "Kesehatan drive", "Defragment", "Dynamic Island", "Windows", "Pengaturan" }; var first = new[] { 0, 1, 3, 2, 11, 9, 4, 8 }; var icon = new[] { "\uE80F", "\uE90F", "\uE7FC", "\uEDA2", "\uE80A", "\uE7F4", "\uE770", "\uE713" };
         pages = new Panel[title.Length]; nav = new Btn[names.Length];
         for (int i = 0; i < names.Length; i++) { int n = first[i]; nav[i] = Ui.Button(side, names[i], 14, 104 + i * 48, 188, () => Go(n), false, 44); nav[i].Nav = true; nav[i].Icon = icon[i]; nav[i].Font = Ui.F(10.5); }
         for (int i = 0; i < title.Length; i++) { pages[i] = Ui.At(new Panel { BackColor = Ui.Bg, Visible = false }, 216, 0, W - 216, H); Controls.Add(pages[i]); if (i > 0) Ui.Lbl(pages[i], title[i], 31, 26, 400, 42, 21, true); }
         foreach (var g in tabs) foreach (var n in g) { var gg = g; Ui.Choice(pages[n], 792, 30, g.Select(x => tabName[x]).ToArray(), Array.IndexOf(g, n), i => Go(gg[i])); }
         verLbl = Ui.Lbl(side, "Versi " + AppInfo.Version, 26, H - 42, 170, 20, 9, false, Ui.Muted); verLbl.Cursor = Cursors.Hand; verLbl.Click += (s, e) => Go(6); Controls.Add(side);
-        Home(pages[0]); Care(pages[1]); DrivePage(pages[2]); Game(pages[3]); Settings(pages[4]); StartupPage(pages[5]); Update_(pages[6]); PerfPage(pages[7]); Options(pages[8]); IslandPage(pages[9]); ReportPage(pages[10]); IslandUi(); Go(0);
+        Home(pages[0]); Care(pages[1]); DrivePage(pages[2]); Game(pages[3]); Settings(pages[4]); StartupPage(pages[5]); Update_(pages[6]); PerfPage(pages[7]); Options(pages[8]); IslandPage(pages[9]); ReportPage(pages[10]); DefragPage(pages[11]); IslandUi(); Go(0);
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += ThemeChanged;
 
         var menu = new ContextMenuStrip(); menu.Items.Add("Buka aplikasi", null, (s, e) => ShowMe()); menu.Items.Add("Rapikan PC", null, (s, e) => { ShowMe(); Tune(); }); menu.Items.Add("Bersihkan RAM", null, (s, e) => CleanRam(true)); menu.Items.Add("Mode Game nyala/mati", null, (s, e) => ToggleGame()); menu.Items.Add("Dynamic Island nyala/mati", null, (s, e) => { if (!PixelPerch.Installed) { ShowMe(); Go(0); } ToggleIsland(); }); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("Keluar", null, (s, e) => { quit = true; Close(); });
@@ -85,12 +85,12 @@ partial class Main_ : Form
     void ShowMe() { hidden = false; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
     // Halaman yang satu urusan, dan nama pilihannya
     static readonly int[][] tabs = { new[] { 3, 7 }, new[] { 4, 5 }, new[] { 8, 6, 10 } }; static readonly Dictionary<int, string> tabName = new Dictionary<int, string> { { 3, "Mode Game" }, { 7, "Hasil FPS" }, { 4, "Setelan" }, { 5, "Saat dinyalakan" }, { 8, "Umum" }, { 6, "Pembaruan" }, { 10, "Laporan" } };
-    static readonly int[] navOf = { 0, 1, 3, 2, 5, 5, 6, 2, 6, 4, 6 }; Label verLbl; bool scanned;
+    static readonly int[] navOf = { 0, 1, 3, 2, 6, 6, 7, 2, 7, 5, 7, 4 }; Label verLbl; bool scanned;
     void ThemeChanged(object s, Microsoft.Win32.UserPreferenceChangedEventArgs e) { if (e.Category == Microsoft.Win32.UserPreferenceCategory.General) Post(() => Ui.Retheme(this, Ui.WantDark())); }
     public void Go(int n)
     {
         for (int i = 0; i < pages.Length; i++) pages[i].Visible = i == n; for (int i = 0; i < nav.Length; i++) { nav[i].Selected = i == navOf[n]; nav[i].Invalidate(); }
-        if (n == 5 && !sLoaded) LoadStartup(); if (n == 9 || n == 0) IslandUi(); if ((n == 7 || n == 10) && Created) LoadPerf(); if (n == 1 && Created && !scanned && !GameMode.Active) { scanned = true; Scan(); }
+        if (n == 5 && !sLoaded) LoadStartup(); if (n == 11 && Created && !fLoaded && !GameMode.Active) LoadVols(); if (n == 9 || n == 0) IslandUi(); if ((n == 7 || n == 10) && Created) LoadPerf(); if (n == 1 && Created && !scanned && !GameMode.Active) { scanned = true; Scan(); }
     }
     void Balon(int ms, string t, string s, ToolTipIcon i) { Perf.Step = "notifikasi"; tray.ShowBalloonTip(ms, t, s, i); Perf.Step = ""; }
     void Post(Action a) { try { if (!IsDisposed && IsHandleCreated) BeginInvoke(a); } catch (InvalidOperationException) { } }
@@ -107,6 +107,8 @@ partial class Main_ : Form
             return;
         }
         if (e.CloseReason == CloseReason.UserClosing && tuneBusy && !forced && !Ui.Ask(this, "PC masih dirapikan. Tetap keluar?", "Keluar")) { e.Cancel = true; quit = false; return; }
+        if (e.CloseReason == CloseReason.UserClosing && Defrag.Busy && !forced && !Ui.Ask(this, "Drive masih dirapikan. Hentikan lalu keluar?", "Hentikan dan keluar")) { e.Cancel = true; quit = false; return; }
+        if (Defrag.Busy) { quit = true; Defrag.Stop(); var tunggu = Stopwatch.StartNew(); while (Defrag.Busy && tunggu.ElapsedMilliseconds < 8000) Thread.Sleep(50); }
         tick.Stop(); Perf.Unwatch(); Latar.Drain(5000); Latar.OnUi = false; if (GameMode.Active) { Cursor = Cursors.WaitCursor; try { GameMode.Stop(); } catch (Exception x) { Log.Write(x.ToString()); } }
         Muat.Stop(); Tracker.Stop(); Perf.End(e.CloseReason == CloseReason.WindowsShutDown ? "windows" : forced ? "pembaruan" : "pengguna");
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= ThemeChanged; tray.Visible = false; tray.Dispose(); base.OnFormClosing(e);

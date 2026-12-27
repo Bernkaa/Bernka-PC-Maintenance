@@ -18,6 +18,7 @@ Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**
 | Rapikan PC | 1 klik: file sementara, laporan error, cache browser, DNS, TRIM SSD, RAM. Bila perlu: Recycle Bin, sisa Windows Update, DISM + SFC. Cache shader game tidak pernah dihapus |
 | Game | **Mode Game**: paket daya High performance, jeda layanan latar, prioritas game, aplikasi latar mengalah, siapkan file game (termasuk inventory dan ikon) di RAM, tutup aplikasi pilihan. **Hasil FPS**: perbandingan dengan dan tanpa Mode Game |
 | Kesehatan drive | Kondisi, sisa umur, suhu, jam pakai, sektor rusak, rincian SMART, dan uji baca |
+| Defragment | Persentase data terpecah di tiap hard disk, lalu merapikannya dengan mesin defrag bawaan Windows. SSD hanya diberi TRIM, tidak pernah di-defrag |
 | Dynamic Island | Pulau di atas layar dan dock pengganti taskbar |
 | Windows | **Setelan**: perekaman latar Xbox, penjadwalan GPU, akselerasi mouse, animasi, dan lainnya. **Saat dinyalakan**: aplikasi yang ikut terbuka bersama Windows |
 | Pengaturan | **Umum**: tema terang atau gelap, perilaku, RAM otomatis. **Pembaruan** dari GitHub Releases. **Laporan**: keandalan aplikasi dan kirim masukan |
@@ -72,7 +73,7 @@ Pulau kecil di atas layar untuk musik, pencarian, catatan, dan papan klip, dinya
 
 C# dengan .NET Framework 4.8 dan WinForms, keduanya bawaan Windows. **Tidak ada pustaka, kode, atau program pihak ketiga** di dalam file yang dibagikan. Satu file `.exe` menjadi aplikasi, installer, dan uninstaller.
 
-- `Steam.cs`: daftar dan deteksi game. `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Game.cs`: Mode Game. `Tenang.cs`: aplikasi latar mengalah dan penahan FPS. `Tweaks.cs`: setelan dan startup
+- `Steam.cs`: daftar dan deteksi game. `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Defrag.cs`: defrag dan TRIM. `Game.cs`: Mode Game. `Tenang.cs`: aplikasi latar mengalah dan penahan FPS. `Tweaks.cs`: setelan dan startup
 - `Setup.cs`: pemasangan dan penghapusan. `Update.cs`: nomor versi, catatan rilis, pembaruan. `Ui.cs`, `App.cs`: tampilan
 - `Perf.cs`: log performa dan laporan. `Banding.cs`: perbandingan dalam satu sesi. `Muat.cs`: menyiapkan file game di RAM. `PixelPerch.cs`, `Island.cs`: Dynamic Island Mode dan Beranda. `Frames.cs`: pengukur FPS. `Masukan.cs`: menu Performa. `alat/analisis.py`: analisis laporan
 - `tests/SelfTest.cs`: uji otomatis di Windows 11, Server 2022, dan Server 2025 lewat GitHub Actions. Hasil baca drive dibandingkan dengan smartctl, yang hanya dipakai di mesin uji

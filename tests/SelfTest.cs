@@ -16,6 +16,7 @@ static class SelfTest
 {
     [System.Runtime.InteropServices.DllImport("user32", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
     [System.Runtime.InteropServices.DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+    static List<Vol> SampleVol() { return new List<Vol> { new Vol { Letter = "C:", Label = "Windows", Format = "NTFS", Size = 240L << 30, Free = 61L << 30, Ssd = true }, new Vol { Letter = "D:", Label = "Game", Format = "NTFS", Size = 931L << 30, Free = 212L << 30, Ssd = false, Frag = 27, Files = 4182, Pieces = 90211 }, new Vol { Letter = "E:", Label = "Data", Format = "NTFS", Size = 1863L << 30, Free = 190L << 30, Ssd = false, Frag = 3, Files = 214, Pieces = 903 } }; }
     static readonly StringBuilder o = new StringBuilder(); static int bad;
     static void T(string n, Func<string> f) { string s; bool ok = true; try { s = f(); } catch (Exception e) { ok = false; s = e.GetType().Name + ": " + e.Message; } if (!ok) bad++; o.AppendLine((ok ? "LULUS  " : "GAGAL  ") + n + (string.IsNullOrEmpty(s) ? "" : "  -> " + s)); }
     static void Is(bool b, string m) { if (!b) throw new Exception(m); }
@@ -179,6 +180,29 @@ static class SelfTest
             using (var m = new GpuMeter(new int[0], @"\Processor(*)\% Processor Time")) { for (int i = 0; i < 3; i++) { Thread.Sleep(300); m.Sample(); } Is(m.Use.Count >= 2 && m.Use.All(x => x >= 0 && x <= 100) && m.Use.Any(x => x > 0), "penghitung: " + string.Join(", ", m.Use)); }
             using (var m = new GpuMeter(new[] { Process.GetCurrentProcess().Id })) { for (int i = 0; i < 3; i++) { Thread.Sleep(300); m.Sample(); } return "GPU " + m.Use.Count + " sampel, memori " + m.Mem.Count + " sampel, total " + Sys.Size(GpuMeter.TotalMemory()); }
         });
+        T("Defrag: hard disk tiruan yang terpecah", () =>
+        {
+            var vhd = Path.Combine(dir, "defrag.vhd"); var sc = Path.Combine(dir, "dp.txt"); Func<string, string> dp = x => { File.WriteAllText(sc, x); string o; int c = Sys.Run("diskpart.exe", "/s \"" + sc + "\"", 120000, out o); Is(c == 0, "diskpart " + c + ": " + o); return o; };
+            dp("create vdisk file=\"" + vhd + "\" maximum=1024 type=fixed\r\nselect vdisk file=\"" + vhd + "\"\r\nattach vdisk\r\ncreate partition primary\r\nformat fs=ntfs quick label=UJI\r\nassign letter=Q\r\n");
+            try
+            {
+                // Dipenuhi file kecil, tiap file kedua dihapus, lalu file besar terpaksa mengisi celahnya
+                var r = new Random(4); var b = new byte[64 << 10]; r.NextBytes(b); int n = 0; try { for (; n < 20000; n++) File.WriteAllBytes(@"Q:\k" + n, b); } catch (IOException) { } for (int i = 0; i < n; i += 2) File.Delete(@"Q:\k" + i);
+                using (var h = System.Security.Cryptography.SHA256.Create())
+                {
+                    using (var f = File.Create(@"Q:\besar.bin")) for (int i = 0; i < 3200; i++) { r.NextBytes(b); f.Write(b, 0, b.Length); } for (int i = 1; i < n; i += 4) File.Delete(@"Q:\k" + i); Func<string> sidik = () => { using (var f = File.OpenRead(@"Q:\besar.bin")) return BitConverter.ToString(h.ComputeHash(f)); }; var s0 = sidik();
+                    var v = Defrag.Volumes(null).Single(x => x.Letter == "Q:"); var asli = v.Kind; Is(v.Can && v.Label == "UJI", "drive"); Defrag.Check(v); Is(v.Error == "", v.Error); int awal = v.Frag ?? -1; long pecah = v.Pieces; Is(awal >= 10 && pecah > 500, "tidak terbaca terpecah: " + awal + "%, " + pecah);
+                    v.Ssd = false; string hasil = "?"; var kerja = new Thread(() => hasil = Defrag.Run(v, null)); kerja.Start(); Thread.Sleep(1200); bool sibuk = Defrag.Busy; Is(!sibuk || Defrag.Run(v, null).Contains("masih"), "berjalan dua kali"); Defrag.Stop(); var w = Stopwatch.StartNew(); kerja.Join(40000); var henti = w.ElapsedMilliseconds; Is(!sibuk || hasil == "", "berhenti: " + hasil); Is(sidik() == s0, "isi berubah setelah dihentikan");
+                    var pc = new List<int>(); w.Restart(); var e = Defrag.Run(v, x => pc.Add(x)); Is(e == null, "gagal: " + e); var lama = w.ElapsedMilliseconds; Is(sidik() == s0, "isi berubah"); Defrag.Check(v); Is(v.Frag < awal && v.Pieces < pecah / 5, "tidak rapi: " + v.Frag + "%, " + v.Pieces);
+                    return "dikenali " + asli + "; " + awal + "% > " + v.Frag + "%, potongan " + pecah + " > " + v.Pieces + ", " + lama + " ms, kemajuan " + pc.Count + " kali; dihentikan " + (sibuk ? henti + " ms" : "sudah selesai lebih dulu") + "; isi file utuh";
+                }
+            }
+            finally { dp("select vdisk file=\"" + vhd + "\"\r\ndetach vdisk\r\n"); File.Delete(vhd); }
+        });
+        T("Defrag: TRIM dan Mode Game", () =>
+        {
+            var v = Defrag.Volumes(null).First(x => x.Letter == "C:"); v.Ssd = true; Config.Cur.GameActive = true; try { Is(Defrag.Run(v, null).StartsWith("Matikan Mode Game"), "berjalan saat main"); } finally { Config.Cur.GameActive = false; } var e = Defrag.Run(v, null); return "TRIM C: " + (e ?? "selesai");
+        });
         T("Dynamic Island: mengubah satu baris pengaturan dock", () =>
         {
             Is(PixelPerch.ReadDock("") == null && PixelPerch.WriteDock("", true) == "[taskbar]\nenabled = true\n", "kosong"); var a = "# milik saya\r\n[island]\r\nenabled = false\r\n\r\n[ \"taskbar\" ] # dock\r\nshape = \"notch\"\r\n  enabled = false   # nanti\r\n[popups]\r\nenabled = false\r\n"; Is(PixelPerch.ReadDock(a) == false, "baca");
@@ -283,10 +307,10 @@ static class SelfTest
             using (var ev2 = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var ev = new EventWaitHandle(false, EventResetMode.AutoReset)) using (var f = new Main_(false, ev, ev2))
             {
                 Config.Cur.IslandAsked = Config.Cur.DockAsked = true;
-                f.Show(); for (int i = 0; i < 11; i++) { f.Go(i); if (i == 2) { var ld = DateTime.UtcNow.AddSeconds(4); while (DateTime.UtcNow < ld) { Application.DoEvents(); Thread.Sleep(20); } f.ShowDrives(Sample()); } if (i == 7) { var lp = DateTime.UtcNow.AddSeconds(2); while (DateTime.UtcNow < lp) { Application.DoEvents(); Thread.Sleep(20); } f.ShowPerf(SamplePerf(), Perf.Summary(Perf.Read(30), 30)); } var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
+                f.Show(); for (int i = 0; i < 12; i++) { f.Go(i); if (i == 11) { var lv = DateTime.UtcNow.AddSeconds(15); while (DateTime.UtcNow < lv) { Application.DoEvents(); Thread.Sleep(20); } Config.Cur.Defrags["E:"] = "Terakhir dirapikan 20 Des 2026, data terpecah dari 18% menjadi 3%."; f.ShowVols(SampleVol()); } if (i == 2) { var ld = DateTime.UtcNow.AddSeconds(4); while (DateTime.UtcNow < ld) { Application.DoEvents(); Thread.Sleep(20); } f.ShowDrives(Sample()); } if (i == 7) { var lp = DateTime.UtcNow.AddSeconds(2); while (DateTime.UtcNow < lp) { Application.DoEvents(); Thread.Sleep(20); } f.ShowPerf(SamplePerf(), Perf.Summary(Perf.Read(30), 30)); } var end = DateTime.UtcNow.AddSeconds(i == 0 ? 7 : 2); while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "hal" + i + ".png")); } }
                 // Ganti tema saat jendela terbuka, lalu kembali: tidak boleh ada warna yang tertinggal
                 Func<HashSet<int>> warna = () => { var h = new HashSet<int>(); Action<Control> jalan = null; jalan = c => { if (!(c is Btn) && !(c is TextBoxBase)) { h.Add(c.BackColor.ToArgb()); h.Add(c.ForeColor.ToArgb()); } foreach (Control x in c.Controls) jalan(x); }; jalan(f); return h; }; var w0 = warna(); Config.Cur.Theme = "terang"; Ui.Retheme(f, Ui.WantDark()); Is(!Ui.Dark_, "tema terang"); var w1 = warna(); w1.ExceptWith(new[] { Color.Transparent.ToArgb() }); var sisa = w1.Where(x => w0.Contains(x)).ToList(); Is(sisa.Count == 0, "warna gelap tertinggal: " + string.Join(",", sisa.Select(x => x.ToString("X"))));
-                foreach (var i in new[] { 0, 1, 2, 3, 7, 8, 9 }) { f.Go(i); if (i == 7) { var lp = DateTime.UtcNow.AddSeconds(2); while (DateTime.UtcNow < lp) { Application.DoEvents(); Thread.Sleep(20); } f.ShowPerf(SamplePerf(), Perf.Summary(Perf.Read(30), 30)); } var et = DateTime.UtcNow.AddSeconds(1); while (DateTime.UtcNow < et) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "terang" + i + ".png")); } }
+                foreach (var i in new[] { 0, 1, 2, 3, 7, 8, 9, 11 }) { f.Go(i); if (i == 7) { var lp = DateTime.UtcNow.AddSeconds(2); while (DateTime.UtcNow < lp) { Application.DoEvents(); Thread.Sleep(20); } f.ShowPerf(SamplePerf(), Perf.Summary(Perf.Read(30), 30)); } var et = DateTime.UtcNow.AddSeconds(1); while (DateTime.UtcNow < et) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "terang" + i + ".png")); } }
                 Config.Cur.Theme = "gelap"; Ui.Retheme(f, Ui.WantDark()); Is(warna().SetEquals(w0), "tema tidak kembali utuh");
                 Perf.Step = "uji_tidur"; Thread.Sleep(9000); var tm = DateTime.UtcNow.AddSeconds(4); while (DateTime.UtcNow < tm) { Application.DoEvents(); Thread.Sleep(20); } Latar.Drain(3000); var mc = Perf.Read(1).LastOrDefault(x => Perf.S(x, "e") == "macet"); Is(mc != null && Perf.S(mc, "langkah") == "uji_tidur" && Perf.S(mc, "keadaan").StartsWith("Wait"), "macet tidak tercatat: " + (mc == null ? "" : string.Join(",", mc.Select(x => x.Key + "=" + x.Value))));
                 var st = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static; var tt = typeof(Tracker); tt.GetField("game", st).SetValue(null, "Uji"); tt.GetField("ab", st).SetValue(null, new Banding(() => Perf.Clock, () => null, () => { }, z => true)); var info = (Label)typeof(Main_).GetField("pInfo", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(f); bool tampil = false; var ti = DateTime.UtcNow.AddSeconds(10); while (DateTime.UtcNow < ti && !tampil) { Application.DoEvents(); Thread.Sleep(20); tampil = info.Text.StartsWith("Mengukur Uji: bagian 1 dari 8"); } tt.GetField("ab", st).SetValue(null, null); tt.GetField("game", st).SetValue(null, null); Is(tampil, "kemajuan pengukuran tidak tampil: " + info.Text);
@@ -302,7 +326,7 @@ static class SelfTest
             using (var s = new IslandForm()) { s.Show(); var ti = DateTime.UtcNow.AddSeconds(1.5); while (DateTime.UtcNow < ti) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "pulau.png")); } }
             using (var s = new DockForm()) { s.Show(); var ti = DateTime.UtcNow.AddSeconds(1.5); while (DateTime.UtcNow < ti) { Application.DoEvents(); Thread.Sleep(20); } using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "dock.png")); } }
             using (var s = new SetupForm()) { s.Show(); Application.DoEvents(); using (var b = new Bitmap(s.Width, s.Height)) { s.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "pasang.png")); } }
-            return "11 halaman, dua tema";
+            return "12 halaman, dua tema";
         });
         o.AppendLine(bad == 0 ? "SEMUA LULUS" : bad + " GAGAL"); File.WriteAllText(Path.Combine(dir, "hasil.txt"), o.ToString(), new UTF8Encoding(false)); return bad;
     }

@@ -27,7 +27,7 @@ class Config
     public string Theme = "ikut", LastGame = "", MeasureAfter = "";   // hasil ukur sebelum waktu ini diabaikan (tombol Ukur ulang)
     public string LastTune = ""; public long LastFreed = 0, TotalFreed = 0;
     public string LastCheck = "", LastSeen = "", SkipVersion = "";
-    public string LastDrive = ""; public Dictionary<string, string> Drives = new Dictionary<string, string>();   // hasil pemeriksaan drive terakhir
+    public string LastDrive = ""; public Dictionary<string, string> Drives = new Dictionary<string, string>(), Defrags = new Dictionary<string, string>();   // hasil pemeriksaan drive terakhir
     // Keadaan sebelum Mode Game aktif. Tetap tersimpan bila aplikasi mati mendadak, lalu dipulihkan saat dibuka lagi.
     public bool GameActive = false; public string OldPlan = ""; public List<string> StoppedServices = new List<string>(), Lowered = new List<string>();
 
@@ -50,7 +50,7 @@ class Config
                 if (c == null) c = new Config();
                 c.Games = c.Games ?? new List<string>(); c.SteamOff = c.SteamOff ?? new List<string>(); c.CloseApps = c.CloseApps ?? new List<string>();
                 c.Clean = c.Clean ?? new Dictionary<string, bool>(); c.Backup = c.Backup ?? new Dictionary<string, List<string>>();
-                c.Drives = c.Drives ?? new Dictionary<string, string>(); c.StoppedServices = c.StoppedServices ?? new List<string>(); c.Lowered = c.Lowered ?? new List<string>();
+                c.Drives = c.Drives ?? new Dictionary<string, string>(); c.StoppedServices = c.StoppedServices ?? new List<string>(); c.Defrags = c.Defrags ?? new Dictionary<string, string>(); c.Lowered = c.Lowered ?? new List<string>();
                 c.AutoRamPercent = Math.Max(50, Math.Min(95, c.AutoRamPercent));
                 cur = c; return c;
             }
