@@ -45,13 +45,13 @@ partial class Main_ : Form
     readonly Panel[] pages; readonly Btn[] nav; readonly NotifyIcon tray; readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer { Interval = 2000 };
     bool hidden, quit, forced, ramBusy, tuneBusy, gameBusy, updBusy, autoStarted, watching; int gone; DateTime lastAuto = DateTime.MinValue;
     // Beranda
-    RamBar bar; Label ramBig, ramSub, legUsed, legCache, legFree, ramResult, tuneInfo, gameInfo, cpu, disk; Label[] topN, topV; Label driveInfo, dInfo; Panel dList; Btn dCheck; bool dBusy; volatile bool dStop; Btn bRam, bGame, bTune;
+    Label ramBig, ramSub, ramResult, tuneInfo, gameInfo, cpu, disk; Label[] topN, topV; Label driveInfo, dInfo; Panel dList; Btn dCheck; bool dBusy; volatile bool dStop; Btn bRam, bGame, bTune;
     // Perawatan
     List<CleanTask> tasks; readonly Dictionary<string, Label> tState = new Dictionary<string, Label>(); readonly List<Toggle> tTog = new List<Toggle>(); Btn bRun, bScan; Label runInfo; volatile bool cancel;
     // Mode Game
     Label gState, gLog; Btn gBtn; Panel gList;
     Panel sList; Label sInfo; bool sLoaded;
-    Label uState; Btn uCheck, uInstall; ProgressBar uBar; Release found; Label warn;
+    Label uState; Btn uCheck, uInstall; ProgressBar uBar; Release found;
 
     public Main_(bool startHidden, EventWaitHandle show, EventWaitHandle close)
     {
@@ -61,20 +61,22 @@ partial class Main_ : Form
         var h = Handle;   // hasil pekerjaan latar hanya bisa diterima setelah handle ada
         var side = Ui.At(new Panel { BackColor = Ui.Side }, 0, 0, 200, H);
         Ui.Lbl(side, "Bernka", 20, 16, 170, 32, 16, true); Ui.Lbl(side, "PC Maintenance", 21, 46, 170, 22, 9.5, false, Ui.Muted);
-        var names = new[] { "Beranda", "Perawatan", "Kesehatan Drive", "Mode Game", "Setelan Windows", "Startup", "Pembaruan", "Performa", "Pengaturan" };
+        var names = new[] { "Beranda", "Perawatan", "Kesehatan Drive", "Mode Game", "Setelan Windows", "Startup", "Pembaruan", "Performa", "Pengaturan", "Dynamic Island" };
         pages = new Panel[names.Length]; nav = new Btn[names.Length];
-        for (int i = 0; i < names.Length; i++)
+        // Urutan menu menurut seringnya dipakai, bukan menurut nomor halaman
+        var order = new[] { 0, 9, 3, 1, 2, 7, 4, 5, 6, 8 }; var icon = new[] { "\uE80F", "\uE90F", "\uEDA2", "\uE7FC", "\uE770", "\uE7E8", "\uE895", "\uE9D9", "\uE713", "\uE7F4" };
+        foreach (int i in order)
         {
-            int n = i; nav[i] = Ui.Button(side, names[i], 12, 84 + i * 44, 176, () => Go(n), false, 40); nav[i].Nav = true;
+            int n = i; nav[i] = Ui.Button(side, names[i], 12, 84 + Array.IndexOf(order, i) * 44, 176, () => Go(n), false, 40); nav[i].Nav = true; nav[i].Icon = icon[i];
             pages[i] = Ui.At(new Panel { BackColor = Ui.Bg, Visible = false }, 200, 0, W - 200, H); Controls.Add(pages[i]);
-            if (i > 0) Ui.Lbl(pages[i], names[i], 28, 22, 600, 36, 18, true);
+            if (i > 0) Ui.Lbl(pages[i], i == 9 ? "Dynamic Island Mode" : names[i], 28, 22, 600, 36, 18, true);
         }
         Ui.Lbl(side, "Versi " + AppInfo.Version, 20, H - 36, 160, 20, 9, false, Ui.Muted); Controls.Add(side);
-        Home(pages[0]); Care(pages[1]); DrivePage(pages[2]); Game(pages[3]); Settings(pages[4]); StartupPage(pages[5]); Update_(pages[6]); PerfPage(pages[7]); Options(pages[8]); Go(0);
+        Home(pages[0]); Care(pages[1]); DrivePage(pages[2]); Game(pages[3]); Settings(pages[4]); StartupPage(pages[5]); Update_(pages[6]); PerfPage(pages[7]); Options(pages[8]); IslandPage(pages[9]); IslandUi(); Go(0);
 
-        var menu = new ContextMenuStrip(); menu.Items.Add("Buka aplikasi", null, (s, e) => ShowMe()); menu.Items.Add("Bersihkan RAM", null, (s, e) => CleanRam(true)); menu.Items.Add("Mode Game nyala/mati", null, (s, e) => ToggleGame()); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("Keluar", null, (s, e) => { quit = true; Close(); });
+        var menu = new ContextMenuStrip(); menu.Items.Add("Buka aplikasi", null, (s, e) => ShowMe()); menu.Items.Add("Bersihkan RAM", null, (s, e) => CleanRam(true)); menu.Items.Add("Mode Game nyala/mati", null, (s, e) => ToggleGame()); menu.Items.Add("Dynamic Island nyala/mati", null, (s, e) => { if (!PixelPerch.Installed) { ShowMe(); Go(0); } ToggleIsland(); }); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add("Keluar", null, (s, e) => { quit = true; Close(); });
         tray = new NotifyIcon { Icon = Icon, Text = AppInfo.Name, ContextMenuStrip = menu, Visible = true }; tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowMe(); };
-        var th = new Thread(() => { var w = new WaitHandle[] { show, close }; while (WaitHandle.WaitAny(w) == 0) Post(ShowMe); Post(() => { quit = forced = true; Close(); }); }) { IsBackground = true }; th.Start();
+        var th = new Thread(() => { var w = new WaitHandle[] { show, close }; while (WaitHandle.WaitAny(w) == 0) Post(ShowMe); Post(() => { quit = forced = true; foreach (var o in OwnedForms) o.Close(); Close(); }); }) { IsBackground = true }; th.Start();
         double ms = 0; try { using (var me = Process.GetCurrentProcess()) ms = (DateTime.Now - me.StartTime).TotalMilliseconds; } catch { } Perf.Begin(ms);
         tick.Tick += (s, e) => Tick(); GC.KeepAlive(h); tick.Start(); Tick(); Perf.Watch();
         // Mode Game tersisa dari sesi yang mati mendadak
@@ -83,7 +85,7 @@ partial class Main_ : Form
     }
     protected override void SetVisibleCore(bool v) { if (hidden) { v = false; } base.SetVisibleCore(v); }
     void ShowMe() { hidden = false; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
-    public void Go(int n) { for (int i = 0; i < pages.Length; i++) { pages[i].Visible = i == n; nav[i].Selected = i == n; nav[i].Invalidate(); } if (n == 5 && !sLoaded) LoadStartup(); if (n == 7 && Created) LoadPerf(); }
+    public void Go(int n) { for (int i = 0; i < pages.Length; i++) { pages[i].Visible = i == n; nav[i].Selected = i == n; nav[i].Invalidate(); } if (n == 5 && !sLoaded) LoadStartup(); if (n == 9 || n == 0) IslandUi(); if (n == 7 && Created) LoadPerf(); }
     void Balon(int ms, string t, string s, ToolTipIcon i) { Perf.Step = "notifikasi"; tray.ShowBalloonTip(ms, t, s, i); Perf.Step = ""; }
     void Post(Action a) { try { if (!IsDisposed && IsHandleCreated) BeginInvoke(a); } catch (InvalidOperationException) { } }
     void Bg<T>(Func<T> work, Action<T> done, Action<Exception> fail = null)
@@ -104,40 +106,21 @@ partial class Main_ : Form
         tray.Visible = false; tray.Dispose(); base.OnFormClosing(e);
     }
 
-    // ---------- Beranda
-    void Home(Panel p)
-    {
-        var c = Ui.CardAt(p, 28, 24, 684, 232);
-        Ui.Lbl(c, "RAM", 22, 16, 200, 24, 11, true, Ui.Muted); ramBig = Ui.Lbl(c, "", 20, 40, 440, 52, 26, true); ramSub = Ui.Lbl(c, "", 22, 92, 440, 22, 10, false, Ui.Muted);
-        bRam = Ui.Button(c, "Bersihkan RAM", 492, 46, 170, () => CleanRam(false), true, 42);
-        bar = Ui.At(new RamBar(), 22, 126, 640, 26); c.Controls.Add(bar);
-        int[] x = { 22, 232, 442 }; var cs = new[] { Ui.Accent, Ui.Cache, Color.FromArgb(82, 89, 100) }; var ls = new Label[3];
-        for (int i = 0; i < 3; i++) { c.Controls.Add(Ui.At(new Panel { BackColor = cs[i] }, x[i], 167, 10, 10)); ls[i] = Ui.Lbl(c, "", x[i] + 18, 161, 190, 22, 10); }
-        legUsed = ls[0]; legCache = ls[1]; legFree = ls[2]; ramResult = Ui.Lbl(c, "", 22, 194, 640, 24, 10, false, Ui.Muted);
-
-        var t = Ui.CardAt(p, 28, 272, 334, 164); Ui.Lbl(t, "Tune up 1 klik", 20, 14, 290, 28, 13, true); tuneInfo = Ui.Lbl(t, "", 20, 46, 294, 58, 10, false, Ui.Muted); bTune = Ui.Button(t, "Jalankan tune up", 20, 112, 180, Tune, true);
-        var g = Ui.CardAt(p, 378, 272, 334, 164); Ui.Lbl(g, "Mode Game", 20, 14, 290, 28, 13, true); gameInfo = Ui.Lbl(g, "", 20, 46, 294, 58, 10, false, Ui.Muted); bGame = Ui.Button(g, "Nyalakan", 20, 112, 150, ToggleGame);
-
-        var m = Ui.CardAt(p, 28, 452, 684, 164); Ui.Lbl(m, "Pemakai RAM terbesar", 20, 14, 280, 24, 11, true); topN = new Label[4]; topV = new Label[4];
-        for (int i = 0; i < 4; i++) { topN[i] = Ui.Lbl(m, "", 20, 46 + i * 26, 230, 22); topV[i] = Ui.Lbl(m, "", 250, 46 + i * 26, 84, 22, 10, false, Ui.Muted); topV[i].TextAlign = ContentAlignment.TopRight; topN[i].AutoEllipsis = true; }
-        Ui.Lbl(m, "Sistem", 390, 14, 200, 24, 11, true); cpu = Ui.Lbl(m, "", 390, 46, 280, 22); disk = Ui.Lbl(m, "", 390, 72, 280, 22); driveInfo = Ui.Lbl(m, "", 390, 98, 280, 22); warn = Ui.Lbl(m, "", 390, 122, 280, 36, 8.5, false, Ui.Bad);
-        var other = Sys.OtherLoginUser(); if (!Sys.IsAdmin) warn.Text = "Berjalan tanpa hak Administrator, sebagian fungsi tidak akan bekerja."; else if (other != null) warn.Text = "Berjalan sebagai " + Environment.UserName + ", bukan " + other + ". Setelan dan file milik " + other + " tidak tersentuh.";
-        TuneUi();
-    }
-    void TuneUi() { var c = Config.Cur; tuneInfo.Text = c.LastTune == "" ? "Bersihkan file sampah, segarkan DNS, optimalkan SSD, dan longgarkan RAM. File pribadi tidak disentuh." : "Terakhir: " + c.LastTune + "\n" + Sys.Size(c.LastFreed) + " dibersihkan, total " + Sys.Size(c.TotalFreed) + "."; }
+    void TuneUi() { var c = Config.Cur; tuneInfo.Text = c.LastTune == "" ? "Bersihkan file sampah dan longgarkan RAM. File pribadi tidak disentuh." : "Terakhir: " + c.LastTune + "\n" + Sys.Size(c.LastFreed) + " dibersihkan, total " + Sys.Size(c.TotalFreed) + "."; }
 
     int n_; void Tick() { Perf.Step = "tick"; Tick_(); Perf.Step = ""; }
     void Tick_()
     {
         var m = Ram.Read(); int cp = Ram.Cpu();
+        if (Visible && (pages[0].Visible || pages[9].Visible)) IslandUi(); if (n_ > 0) FirstIsland();
         if (Visible && pages[0].Visible || n_ == 0)
         {
-            ramBig.Text = Sys.Size(m.Used) + " dipakai"; ramSub.Text = m.Percent + "% dari " + Sys.Size(m.Total); bar.Mem = m; legUsed.Text = "Dipakai " + Sys.Size(m.Used); legCache.Text = "Cache " + Sys.Size(m.Standby); legFree.Text = "Kosong " + Sys.Size(m.Free);
-            if (n_ > 0) cpu.Text = "Prosesor " + cp + "%"; else cpu.Text = "Prosesor";
+            ramBig.Text = Sys.Size(m.Used) + " dipakai"; ramSub.Text = "dari total " + Sys.Size(m.Total); ring.Mem = m; HelloUi(m.Percent);
+            cpu.Text = n_ > 0 ? "Prosesor " + cp + "%" : "Prosesor"; if (n_ > 0) cpuM.Value = cp;
             if (n_ % 3 == 0)
             {
-                Bg(() => { var d = new DriveInfo(Sys.WinDir.Substring(0, 1)); return "Drive " + d.Name.Substring(0, 2) + " tersisa " + Sys.Size(d.AvailableFreeSpace) + " dari " + Sys.Size(d.TotalSize); }, v => disk.Text = v, x => { });
-                Bg(() => Ram.Top(4), l => { for (int i = 0; i < 4; i++) { topN[i].Text = i < l.Count ? l[i].Key : ""; topV[i].Text = i < l.Count ? Sys.Size(l[i].Value) : ""; } }, x => { });
+                Bg(() => { var d = new DriveInfo(Sys.WinDir.Substring(0, 1)); return new[] { d.AvailableFreeSpace, d.TotalSize }; }, v => { disk.Text = "Drive " + Sys.WinDir.Substring(0, 2) + " tersisa " + Sys.Size(v[0]); freePct = (int)(v[0] * 100 / Math.Max(1, v[1])); diskM.Value = 100 - freePct; }, x => { });
+                Bg(() => Ram.Top(topN.Length), l => { for (int i = 0; i < topN.Length; i++) { topN[i].Text = i < l.Count ? l[i].Key : ""; topV[i].Text = i < l.Count ? Sys.Size(l[i].Value) : ""; } }, x => { });
             }
         }
         n_++; Perf.Beat(); ImpactTick(cp);
@@ -240,7 +223,7 @@ partial class Main_ : Form
     {
         foreach (Control c in dList.Controls.Cast<Control>().ToArray()) c.Dispose(); int y = 0;
         dInfo.Text = l.Count == 0 ? "Tidak ada drive yang bisa dibaca." : l.Count + " drive diperiksa pada " + DateTime.Now.ToString("HH.mm") + "."; var worst = l.Count == 0 ? Health.Unknown : l.Max(x => x.Status);
-        driveInfo.ForeColor = worst >= Health.Watch ? Tint(worst) : Ui.Text; driveInfo.Text = "Kesehatan drive: " + (worst == Health.Watch || worst == Health.Bad ? l.Count(x => x.Status >= Health.Watch) + " perlu perhatian" : Disks.StatusText(worst).ToLower()) + (l.Any(x => x.Percent != null) ? " (" + l.Min(x => x.Percent ?? 100) + "%)" : "");
+        driveInfo.ForeColor = worst >= Health.Watch ? Tint(worst) : Ui.Text; driveBad = l.Count(x => x.Status == Health.Watch || x.Status == Health.Bad); driveInfo.Text = (worst == Health.Watch || worst == Health.Bad ? l.Count(x => x.Status >= Health.Watch) + " perlu perhatian" : Disks.StatusText(worst)) + (l.Any(x => x.Percent != null) ? " (" + l.Min(x => x.Percent ?? 100) + "%)" : "");
         foreach (var d in l)
         {
             var dd = d; var st = Disks.Stats(d).Take(8).ToList(); int rows = (st.Count + 3) / 4, h = 162 + rows * 50 + 48; var c = Ui.CardAt(dList, 0, y, 672, h);
@@ -370,7 +353,7 @@ partial class Main_ : Form
     }
     void AutoUpdate()
     {
-        var c = Config.Cur; if (c.LastSeen != AppInfo.Version) { bool upd = c.LastSeen != ""; c.LastSeen = AppInfo.Version; Config.Save(); if (upd) { Go(6); uState.Text = "Berhasil diperbarui ke versi " + AppInfo.Version + "."; } }
+        var c = Config.Cur; if (c.LastSeen != AppInfo.Version) { bool upd = c.LastSeen != ""; c.LastSeen = AppInfo.Version; Config.Save(); if (upd && c.IslandAsked) { Go(6); uState.Text = "Berhasil diperbarui ke versi " + AppInfo.Version + "."; } }
         var today = DateTime.Today.ToString("yyyy-MM-dd"); if (!c.AutoUpdate || c.LastCheck == today) return; Check(false);
     }
     void Check(bool manual)

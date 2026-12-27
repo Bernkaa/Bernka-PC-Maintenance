@@ -57,7 +57,7 @@ class CardPanel : Panel
 
 class Btn : Button
 {
-    public bool Primary, Nav, Selected; bool over, down;
+    public bool Primary, Nav, Selected; public string Icon = ""; bool over, down;
     public Btn() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); Cursor = Cursors.Hand; UseMnemonic = false; }
     protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { over = false; Invalidate(); base.OnMouseLeave(e); }
@@ -72,7 +72,8 @@ class Btn : Button
         if (Nav && Selected) Ui.Fill(g, new RectangleF(1, Height * .28f, Ui.S(4), Height * .44f), Ui.S(4), Ui.Accent);
         if (Focused && ShowFocusCues) using (var p = Ui.Round(new RectangleF(2, 2, Width - 5, Height - 5), d)) using (var pen = new Pen(Ui.Text, Math.Max(1, Ui.S(2)))) g.DrawPath(pen, p);
         var c = !Enabled ? Color.FromArgb(128, 133, 141) : Primary ? Ui.Ink : Nav && !Selected ? Ui.Muted : Ui.Text;
-        TextRenderer.DrawText(g, Text, Font, new Rectangle(Nav ? Ui.S(18) : 0, 0, Width - (Nav ? Ui.S(20) : 0), Height), c, (Nav ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        if (Icon != "") using (var f = new Font("Segoe MDL2 Assets", Ui.S(16), GraphicsUnit.Pixel)) TextRenderer.DrawText(g, Icon, f, new Rectangle(Ui.S(14), 0, Ui.S(26), Height), Nav && Selected ? Ui.Accent : c, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(g, Text, Font, new Rectangle(Nav ? Ui.S(46) : 0, 0, Width - (Nav ? Ui.S(48) : 0), Height), c, (Nav ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter) | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
     }
 }
 
@@ -85,23 +86,6 @@ class Toggle : CheckBox
         var on = Checked; Ui.Fill(g, new RectangleF(x, y, w, h), h, !Enabled ? Color.FromArgb(48, 53, 60) : on ? Ui.Accent : Color.FromArgb(82, 89, 100));
         float k = h - Ui.S(6); using (var b = new SolidBrush(!Enabled ? Color.FromArgb(90, 96, 105) : on ? Ui.Ink : Ui.Text)) g.FillEllipse(b, on ? x + w - k - Ui.S(3) : x + Ui.S(3), y + Ui.S(3), k, k);
         if (Focused && ShowFocusCues) using (var p = Ui.Round(new RectangleF(x - 1, y - 2, w + 2, h + 3), h)) using (var pen = new Pen(Ui.Text, 1)) g.DrawPath(pen, p);
-    }
-}
-
-// Peta RAM: dipakai aplikasi, cache yang bisa dilepas, dan benar-benar kosong
-class RamBar : Control
-{
-    MemInfo m; public MemInfo Mem { set { m = value; Invalidate(); } }
-    public RamBar() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); TabStop = false; }
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias; var r = new RectangleF(0, 0, Width - 1, Height - 1);
-        using (var p = Ui.Round(r, Ui.S(12)))
-        {
-            using (var b = new SolidBrush(Ui.Hover)) g.FillPath(b, p); if (m == null || m.Total == 0) return;
-            g.SetClip(p); float u = r.Width * m.Used / m.Total, c = r.Width * m.Standby / m.Total;
-            using (var b = new SolidBrush(Ui.Accent)) g.FillRectangle(b, 0, 0, u, Height); using (var b = new SolidBrush(Ui.Cache)) g.FillRectangle(b, u + Ui.S(2), 0, Math.Max(0, c - Ui.S(2)), Height);
-        }
     }
 }
 

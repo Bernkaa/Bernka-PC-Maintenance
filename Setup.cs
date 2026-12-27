@@ -20,10 +20,11 @@ static class Setup
     static string Menu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), AppInfo.Name + ".lnk"); } }
     static string Desk { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), AppInfo.Name + ".lnk"); } }
 
-    static void Shortcut(string file)
+    static void Shortcut(string file) { Shortcut(file, Target, ""); }
+    public static void Shortcut(string file, string target, string args)
     {
         var t = Type.GetTypeFromProgID("WScript.Shell"); var sh = Activator.CreateInstance(t); var l = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { file }); var lt = l.GetType();
-        lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, l, new object[] { Target }); lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, l, new object[] { Dir }); lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, l, null);
+        lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, l, new object[] { target }); lt.InvokeMember("Arguments", BindingFlags.SetProperty, null, l, new object[] { args }); lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, l, new object[] { Path.GetDirectoryName(target) }); lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, l, null);
     }
     static bool Free(string f) { if (!File.Exists(f)) return true; try { using (File.Open(f, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) return true; } catch (IOException) { return false; } }
     // Minta aplikasi yang sedang berjalan menutup dengan rapi (Mode Game ikut dikembalikan), lalu tunggu

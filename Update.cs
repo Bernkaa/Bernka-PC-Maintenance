@@ -15,13 +15,17 @@ using Dict = System.Collections.Generic.Dictionary<string, object>;
 // Satu-satunya tempat nomor versi. build.sh dan workflow rilis membacanya dari sini.
 static class AppInfo
 {
-    public const string Version = "1.3.1";
+    public const string Version = "1.4.0";
     public const string Name = "Bernka - PC Maintenance";
     public const string Repo = "Bernkaa/Bernka-PC-Maintenance";
     public const string License = "MIT License\n\nCopyright (c) 2026 Alvian William Yudhistira\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n";
     public static string LicenseText { get { return Regex.Replace(License, @"(?<!\n)\n(?!\n)", " "); } }
     public static readonly string[][] Notes =
     {
+        new[] { "1.4.0", "27 Desember 2026",
+            "Dynamic Island Mode: pulau kecil di atas layar untuk musik, pencarian, catatan, dan papan klip. Dijalankan oleh PixelPerch buatan Rover1218, dan bisa dinyalakan atau dimatikan dari Beranda.",
+            "Beranda baru: kondisi PC terlihat dalam satu kalimat, dan yang paling sering dipakai ada di depan.",
+            "Menu disusun ulang menurut seringnya dipakai, dan kini berikon." },
         new[] { "1.3.1", "27 Desember 2026",
             "Mode Game menyala jauh lebih cepat: layanan latar dihentikan bersamaan di latar, tanpa ditunggu.",
             "Tampilan tidak lagi menunggu drive saat menyimpan pengaturan dan catatan.",
@@ -127,13 +131,17 @@ static class Updater
         if (!Regex.IsMatch(r.Url ?? "", "^https://github\\.com/" + Regex.Escape(AppInfo.Repo) + "/releases/download/", RegexOptions.IgnoreCase)) throw new Exception("Alamat unduhan tidak berasal dari repo resmi, jadi dibatalkan.");
         if (r.Sha256 == null) throw new Exception("GitHub tidak memberikan hash SHA-256 untuk rilis ini, jadi keasliannya tidak bisa diperiksa.");
         var file = Path.Combine(Sys.SafeDir(), "Bernka-PC-Maintenance-Setup.exe");
-        using (var resp = Req(r.Url).GetResponse()) using (var src = resp.GetResponseStream()) using (var dst = File.Create(file))
-        {
-            long total = resp.ContentLength > 0 ? resp.ContentLength : r.Size, done = 0; var buf = new byte[81920]; int n, last = -1;
-            while ((n = src.Read(buf, 0, buf.Length)) > 0) { dst.Write(buf, 0, n); done += n; int p = total > 0 ? (int)Math.Min(100, done * 100 / total) : 0; if (p != last) { last = p; progress(p); } }
-        }
+        Fetch(r.Url, file, r.Size, progress);
         if (Hash(file) != r.Sha256) { File.Delete(file); throw new Exception("File pembaruan tidak cocok dengan hash resmi, jadi dibatalkan dan dihapus."); }
         return file;
+    }
+    public static void Fetch(string url, string file, long size, Action<int> progress)
+    {
+        using (var resp = Req(url).GetResponse()) using (var src = resp.GetResponseStream()) using (var dst = File.Create(file))
+        {
+            long total = resp.ContentLength > 0 ? resp.ContentLength : size, done = 0; var buf = new byte[81920]; int n, last = -1;
+            while ((n = src.Read(buf, 0, buf.Length)) > 0) { dst.Write(buf, 0, n); done += n; int p = total > 0 ? (int)Math.Min(100, done * 100 / total) : 0; if (p != last) { last = p; progress(p); } }
+        }
     }
     public static string Hash(string file) { using (var s = File.OpenRead(file)) using (var h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant(); }
     // Catatan rilis GitHub ditulis dalam Markdown; tampilkan sebagai teks biasa

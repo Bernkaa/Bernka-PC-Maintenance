@@ -53,6 +53,10 @@ Sisa umur SSD adalah hitungan pabrik berdasarkan jumlah penulisan, bukan ramalan
 
 Nyalakan Mode Game lalu main sekitar 7 menit: aplikasi mengukur sendiri FPS game DirectX yang terdaftar, dengan dan tanpa Mode Game, dalam satu sesi. Semua catatan disimpan di PC Anda. Tidak ada yang dikirim otomatis. Untuk melaporkan masalah, buka **Performa > Kirim masukan**, baca isinya, lalu tempel sendiri di GitHub. Rincian log, cara mengukur, dan aturan analisisnya ada di [MASUKAN.md](MASUKAN.md).
 
+## Dynamic Island Mode
+
+Pulau kecil di atas layar untuk musik, pencarian, catatan, dan papan klip, dinyalakan dan dimatikan dari Beranda. Fitur ini dijalankan oleh [PixelPerch](https://github.com/Rover1218/PixelPerch), aplikasi terpisah buatan Rover1218 yang berlisensi MIT dan tidak terkait dengan aplikasi ini. Filenya tidak ada di installer ini. Setelah pengguna setuju, versi yang sudah dikunci sidik jarinya diunduh dari GitHub pembuatnya dan dipasang dengan hak biasa, bukan Administrator. Menghapus Bernka - PC Maintenance tidak ikut menghapus PixelPerch.
+
 ## Yang perlu diketahui
 
 - Aplikasi meminta izin Administrator karena membaca SMART, mengosongkan cache RAM, menjeda layanan, dan membersihkan folder sistem membutuhkannya.
@@ -71,7 +75,7 @@ C# dengan .NET Framework 4.8 dan WinForms, keduanya bawaan Windows. **Tidak ada 
 
 - `Steam.cs`: daftar dan deteksi game. `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Game.cs`: Mode Game. `Tweaks.cs`: setelan dan startup
 - `Setup.cs`: pemasangan dan penghapusan. `Update.cs`: nomor versi, catatan rilis, pembaruan. `Ui.cs`, `App.cs`: tampilan
-- `Perf.cs`: log performa dan laporan. `Banding.cs`: perbandingan dalam satu sesi. `Muat.cs`: menyiapkan file game di RAM. `Frames.cs`: pengukur FPS. `Masukan.cs`: menu Performa. `alat/analisis.py`: analisis laporan
+- `Perf.cs`: log performa dan laporan. `Banding.cs`: perbandingan dalam satu sesi. `Muat.cs`: menyiapkan file game di RAM. `PixelPerch.cs`, `Island.cs`: Dynamic Island Mode dan Beranda. `Frames.cs`: pengukur FPS. `Masukan.cs`: menu Performa. `alat/analisis.py`: analisis laporan
 - `tests/SelfTest.cs`: uji otomatis di Windows 11, Server 2022, dan Server 2025 lewat GitHub Actions. Hasil baca drive dibandingkan dengan smartctl, yang hanya dipakai di mesin uji
 
 Alat build (tidak ikut dibagikan), di Ubuntu: `apt install mono-complete binutils-mingw-w64-x86-64 gcc`, lalu `./build.sh`. Cara menerbitkan versi baru ada di [RELEASE.md](RELEASE.md).
