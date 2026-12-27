@@ -4,6 +4,7 @@ Total installer: **24** sejak versi 1.3.0. Terakhir dicatat 2026-12-27.
 
 | Versi | Unduhan |
 | --- | --- |
+| 1.12.0 | 0 |
 | 1.6.0 | 12 |
 | 1.5.0 | 3 |
 | 1.4.1 | 2 |
@@ -15,4 +16,4 @@ Dicatat otomatis setiap rilis baru, sebelum file versi lama dihapus. Angka versi
 
 Ini jumlah unduhan, bukan jumlah pengguna: pembaruan dari dalam aplikasi ikut terhitung.
 
-<!-- data {"946420750": {"unduhan": 2, "versi": "1.3.0"}, "949281906": {"unduhan": 2, "versi": "1.3.1"}, "950202965": {"unduhan": 3, "versi": "1.4.0"}, "950372726": {"unduhan": 2, "versi": "1.4.1"}, "950506442": {"unduhan": 3, "versi": "1.5.0"}, "950706863": {"unduhan": 12, "versi": "1.6.0"}} -->
+<!-- data {"946420750": {"unduhan": 2, "versi": "1.3.0"}, "949281906": {"unduhan": 2, "versi": "1.3.1"}, "950202965": {"unduhan": 3, "versi": "1.4.0"}, "950372726": {"unduhan": 2, "versi": "1.4.1"}, "950506442": {"unduhan": 3, "versi": "1.5.0"}, "950706863": {"unduhan": 12, "versi": "1.6.0"}, "952445375": {"unduhan": 0, "versi": "1.12.0"}, "952445381": {"unduhan": 0, "versi": "1.12.0"}} -->
