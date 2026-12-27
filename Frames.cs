@@ -88,14 +88,16 @@ class FrameMeter : Etw
     static readonly Guid Dxgi = new Guid("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9"), D3d9 = new Guid("783ACA0A-790E-4D7F-8451-AA850511C6B9");
     [DllImport("kernel32")] static extern bool QueryPerformanceFrequency(out long f);
     readonly double perMs; readonly object gate = new object(); volatile HashSet<int> pids = new HashSet<int>(); Dictionary<long, FrameSeries> chains = new Dictionary<long, FrameSeries>();
-    public int[] Pids { set { pids = new HashSet<int>(value); } }
+    // Windows mengirim catatannya terlambat sampai beberapa detik. Frame dari sebelum pengukuran dimulai tidak boleh ikut terhitung.
+    [DllImport("kernel32")] static extern bool QueryPerformanceCounter(out long t); long since; static long Now { get { long t; QueryPerformanceCounter(out t); return t; } }
+    public int[] Pids { set { if (pids.SetEquals(value)) return; lock (gate) since = Now; pids = new HashSet<int>(value); } }
     public FrameMeter() : base("BernkaPC-Frame", 32) { long f; QueryPerformanceFrequency(out f); perMs = f / 1000.0; Begin(() => { Enable(Dxgi, 0, 42, 55); Enable(D3d9, 0, 1); }); }
     protected override void OnEvent(int pid, int id, int ver, long t, IntPtr data, int len)
     {
         if (!pids.Contains(pid) || id != 42 && id != 55 && id != 1) return; long chain = 0; if (len >= 8 && data != IntPtr.Zero) chain = Marshal.ReadInt64(data); chain ^= (long)pid << 48;
-        lock (gate) { FrameSeries s; if (!chains.TryGetValue(chain, out s)) { if (chains.Count >= 16) return; chains[chain] = s = new FrameSeries(); } s.Add(t, perMs); }
+        lock (gate) { FrameSeries s; if (t < since) return; if (!chains.TryGetValue(chain, out s)) { if (chains.Count >= 16) return; chains[chain] = s = new FrameSeries(); } s.Add(t, perMs); }
     }
-    public void Reset() { lock (gate) chains = new Dictionary<long, FrameSeries>(); }
+    public void Reset() { lock (gate) { since = Now; chains = new Dictionary<long, FrameSeries>(); } }
     // Game bisa punya beberapa permukaan gambar (misalnya overlay). Yang dipakai adalah yang paling banyak frame-nya.
     public FrameStats Stats() { lock (gate) { var s = chains.Values.OrderByDescending(x => x.Count).FirstOrDefault(); return s == null ? null : s.Stats(); } }
 }

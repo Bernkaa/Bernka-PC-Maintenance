@@ -9,7 +9,7 @@ using System.Linq;
 class Banding
 {
     public const string Plan = "ABBAABBAABBA";
-    public static double Segment = 20, Settle = 10, AwaySeconds = 60, MaxSeconds = 1500;
+    public static double Segment = 20, Tail = 2, Settle = 10, AwaySeconds = 60, MaxSeconds = 1500;
     readonly Func<double> clock; readonly Func<FrameStats> stats; readonly Action reset; readonly Func<bool, bool> pause; readonly List<FrameStats> done = new List<FrameStats>();
     double begun, until, start, away = -1; bool measuring; int retry;
     public bool Paused { get; private set; }
@@ -29,7 +29,7 @@ class Banding
         if (away >= 0) { away = -1; until = now + Settle; }
         bool want = Plan[done.Count] == 'B'; if (want != Paused) { measuring = false; if (!Set(want)) { End(); return; } until = clock() + Settle; return; }
         if (!measuring) { if (now >= until) { reset(); start = now; measuring = true; } return; }
-        if (now - start < Segment) return;
+        if (now - start < Segment + Tail) return;   // catatan frame dari Windows datang terlambat 1 sampai 2 detik
         var s = stats(); measuring = false; until = now;
         // Frame yang bolong berarti layar muat, atau game yang tidak terbaca (Vulkan, OpenGL)
         if (s == null || s.Frames < 60 || s.Seconds < Segment * .7) { if (++retry >= 4) End(); return; }

@@ -37,7 +37,7 @@ jobs:
         if: github.event_name == 'release' && vars.SIGNPATH_ORGANIZATION_ID == '' && env.ADA_SERTIFIKAT != 'true'
         run: |
           echo "::error::Secret SIGN_PFX_BASE64 dan SIGN_PASS belum ada. Jalankan alat/buat-sertifikat.ps1 di PC Anda, lalu klik Re-run jobs di halaman ini."; exit 1
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-complete binutils-mingw-w64-x86-64 gcc osslsigncode
+      - run: sudo apt-get -o Acquire::Retries=5 update -qq && sudo apt-get -o Acquire::Retries=5 install -y -qq mono-complete binutils-mingw-w64-x86-64 gcc osslsigncode
       - uses: actions/download-artifact@v4
         with: { name: pulau, path: pulau }
       - name: Tanda tangani mesin Dynamic Island
