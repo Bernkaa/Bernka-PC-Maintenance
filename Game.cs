@@ -28,7 +28,7 @@ static class GameMode
     static readonly HashSet<int> boosted = new HashSet<int>(); static volatile bool paused;
     public static bool Paused { get { return paused; } }
     // Ada sesuatu yang berubah saat Mode Game menyala, jadi ada yang bisa dibandingkan
-    public static bool CanPause { get { var c = Config.Cur; return c.GameActive && (c.OldPlan != "" || c.StoppedServices.Count > 0 || CanBoost); } }
+    public static bool CanPause { get { var c = Config.Cur; return c.GameActive && (c.OldPlan != "" || c.StoppedServices.Count > 0 || CanBoost || c.GameQuiet); } }
     // Menjeda sementara untuk pengukuran. Catatan keadaan asli tetap tersimpan, jadi Stop tetap bisa memulihkan semuanya.
     public static bool Pause(bool on)
     {
@@ -38,7 +38,7 @@ static class GameMode
             if (Guid.TryParse(c.OldPlan, out old)) { var hp = HighPerf; var now = Plan(); if (on && now == hp) ok = PowerSetActiveScheme(IntPtr.Zero, ref old) == 0; else if (!on && now == old) ok = PowerSetActiveScheme(IntPtr.Zero, ref hp) == 0; }
             if (on) ok &= Services.Start(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList()); else foreach (var t in Services.StopAll(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList())) t.Join(35000);
             if (c.GamePriority) lock (boosted) foreach (var id in boosted) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == (on ? ProcessPriorityClass.AboveNormal : ProcessPriorityClass.Normal)) p.PriorityClass = on ? ProcessPriorityClass.Normal : ProcessPriorityClass.AboveNormal; } catch { }
-            paused = on; return ok;
+            if (on) Tenang.Restore(); else if (c.GameQuiet) Tenang.Lower(GameList.Running().SelectMany(x => x.Value).ToList()); paused = on; return ok;
         }
     }
     public static Guid Plan() { IntPtr p; if (PowerGetActiveScheme(IntPtr.Zero, out p) != 0) return Guid.Empty; var g = (Guid)Marshal.PtrToStructure(p, typeof(Guid)); LocalFree(p); return g; }
@@ -74,6 +74,7 @@ static class GameMode
                 r.Add(s.Count > 0 ? s.Count + " layanan latar dijeda." : "Tidak ada layanan latar yang perlu dijeda.");
             }
             if (c.GamePriority && !CanBoost) r.Add("Prioritas game dibiarkan normal karena prosesor hanya " + Environment.ProcessorCount + " thread.");
+            if (c.GameQuiet) { int n = Tenang.Lower(GameList.Running().SelectMany(x => x.Value).ToList()); if (n > 0) r.Add(n + " aplikasi latar mengalah."); }
             if (c.GameRam) r.Add(Ram.Light().Text);
             Config.Save(); Log.Write("Mode Game aktif: " + string.Join(" ", r)); return r;
         }
@@ -85,7 +86,7 @@ static class GameMode
             paused = false; var c = Config.Cur; if (!c.GameActive) return true; bool ok = true; Guid g;
             // Bila paket daya sudah diganti orangnya sendiri di tengah jalan, pilihan itu dibiarkan
             if (Guid.TryParse(c.OldPlan, out g) && Plan() == HighPerf) ok = PowerSetActiveScheme(IntPtr.Zero, ref g) == 0;
-            Settle(); ok &= Services.Start(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList());
+            Tenang.Restore(); Settle(); ok &= Services.Start(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList());
             c.GameActive = false; c.OldPlan = ""; c.StoppedServices.Clear(); Config.Save(); Log.Write("Mode Game dimatikan" + (ok ? "" : ", sebagian tidak pulih")); return ok;
         }
     }
@@ -99,8 +100,13 @@ static class GameMode
             if (!boost) { foreach (var id in boosted) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == ProcessPriorityClass.AboveNormal) p.PriorityClass = ProcessPriorityClass.Normal; } catch { } boosted.Clear(); }
             boosted.IntersectWith(pids);
         }
+        // Aplikasi yang baru dibuka ikut mengalah. Game sendiri selalu dikecualikan.
+        if (Active && !paused && Config.Cur.GameQuiet && g.Key != null && Perf.Clock - quietAt > 10) { quietAt = Perf.Clock; lock (gate) if (Active && !paused) { Unlower(pids); Tenang.Lower(pids); } }
         if (boost && !paused) foreach (var id in pids) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == ProcessPriorityClass.Normal || p.PriorityClass == ProcessPriorityClass.BelowNormal) { p.PriorityClass = ProcessPriorityClass.AboveNormal; lock (boosted) boosted.Add(id); } } catch { } // game dengan anti-cheat menolak: biarkan
         return g.Key;
     }
+    static double quietAt;
+    // Bila game sudah berjalan sebelum dikenali, prioritasnya mungkin sempat ikut diturunkan
+    static void Unlower(int[] pids) { foreach (var id in pids) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == ProcessPriorityClass.BelowNormal) p.PriorityClass = ProcessPriorityClass.Normal; } catch { } }
     public static string Running(bool boost) { int[] p; return Running(boost, out p); }
 }

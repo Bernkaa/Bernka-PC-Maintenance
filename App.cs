@@ -259,17 +259,18 @@ partial class Main_ : Form
     {
         var c = Ui.CardAt(p, 32, 88, 760, 104); gState = Ui.Lbl(c, "", 24, 16, 500, 32, 15, true); gLog = Ui.Lbl(c, "", 25, 48, 520, 50, 9.5, false, Ui.Muted); gBtn = Ui.Button(c, "Nyalakan", 586, 30, 150, ToggleGame, true, 44);
         var k = Config.Cur; Ui.Lbl(p, "Saat Mode Game menyala", 34, 208, 340, 26, 11.5, true); var g = Ui.Group(p, 32, 238, 372); int y = 0;
-        Ui.Switch(g, ref y, 54, "Tenaga penuh", "Memakai paket daya High performance.", k.GamePower, v => { k.GamePower = v; Config.Save(); }); Ui.Switch(g, ref y, 54, "Jeda pekerjaan latar", "Pengindeks pencarian dan telemetri Windows.", k.GameServices, v => { k.GameServices = v; Config.Save(); });
-        Ui.Switch(g, ref y, 54, "Dahulukan game", "Game mendapat giliran prosesor lebih dulu.", k.GamePriority, v => { k.GamePriority = v; Config.Save(); }); Ui.Switch(g, ref y, 54, "Lepas cache RAM lama", "Memberi ruang untuk game saat mulai.", k.GameRam, v => { k.GameRam = v; Config.Save(); });
-        Ui.Switch(g, ref y, 54, "Siapkan file game di RAM", "Supaya gambar tidak menunggu drive.", k.Preload, v => { k.Preload = v; Config.Save(); }); int at = y; closeNote = Ui.Row(g, ref y, 54, "Tutup aplikasi lain", CloseText(), 110).Parent.Controls.OfType<Label>().Last();
-        Ui.Button(g, "Pilih", 274, at + 10, 74, () =>
+        Ui.Switch(g, ref y, 48, "Tenaga penuh", "Memakai paket daya High performance.", k.GamePower, v => { k.GamePower = v; Config.Save(); }); Ui.Switch(g, ref y, 48, "Jeda pekerjaan latar", "Pengindeks pencarian dan telemetri Windows.", k.GameServices, v => { k.GameServices = v; Config.Save(); });
+        Ui.Switch(g, ref y, 48, "Tenangkan aplikasi lain", "Browser dan lainnya mengalah pada game.", k.GameQuiet, v => { k.GameQuiet = v; Config.Save(); if (!v) Bg(() => { Tenang.Restore(); return 0; }, _ => { }); });
+        Ui.Switch(g, ref y, 48, "Dahulukan game", "Game mendapat giliran prosesor lebih dulu.", k.GamePriority, v => { k.GamePriority = v; Config.Save(); }); Ui.Switch(g, ref y, 48, "Lepas cache RAM lama", "Memberi ruang untuk game saat mulai.", k.GameRam, v => { k.GameRam = v; Config.Save(); });
+        Ui.Switch(g, ref y, 48, "Siapkan file game di RAM", "Senjata dan inventory lebih cepat muncul.", k.Preload, v => { k.Preload = v; Config.Save(); }); int at = y; closeNote = Ui.Row(g, ref y, 48, "Tutup aplikasi lain", CloseText(), 110).Parent.Controls.OfType<Label>().Last();
+        Ui.Button(g, "Pilih", 274, at + 7, 74, () =>
         {
             var open = new SortedSet<string>(StringComparer.OrdinalIgnoreCase); foreach (var x in Process.GetProcesses()) using (x) try { if (x.MainWindowHandle != IntPtr.Zero && x.MainWindowTitle != "" && !new[] { "explorer", "BernkaPC", "pixelperch", "ApplicationFrameHost", "SystemSettings", "TextInputHost", "ShellExperienceHost" }.Contains(x.ProcessName, StringComparer.OrdinalIgnoreCase)) open.Add(x.ProcessName); } catch { }
             foreach (var x in k.CloseApps) open.Add(x);
             if (open.Count == 0) { Ui.Info(this, "Buka dulu aplikasi yang ingin ditutup saat bermain, lalu coba lagi."); return; }
             using (var d = new PickForm("Tutup saat bermain", "Aplikasi diminta menutup dengan cara biasa, jadi dokumen yang belum disimpan tetap ditanyakan.", open.ToList(), new HashSet<string>(k.CloseApps, StringComparer.OrdinalIgnoreCase))) if (d.ShowDialog(this) == DialogResult.OK) { k.CloseApps = d.Picked; Config.Save(); closeNote.Text = CloseText(); }
         }, false, 34);
-        Ui.Lbl(p, "Semua kembali seperti semula saat Mode Game dimatikan atau aplikasi ini ditutup.", 34, 574, 368, 40, 9.5, false, Ui.Muted);
+        Ui.Lbl(p, "Semua kembali seperti semula saat Mode Game dimatikan atau aplikasi ini ditutup.", 34, 586, 368, 40, 9.5, false, Ui.Muted);
         gTitle = Ui.Lbl(p, "Daftar game", 422, 208, 340, 26, 11.5, true); gList = Ui.Scroll(p, 420, 238, 396, 270); var a = Ui.Group(p, 420, 518, 372); y = 0;
         Ui.Switch(a, ref y, 46, "Nyala sendiri saat game dibuka", null, k.AutoGame, v => { k.AutoGame = v; Config.Save(); }); Ui.Switch(a, ref y, 46, "Masukkan game Steam otomatis", null, k.SteamGames, v => { k.SteamGames = v; Config.Save(); if (v) LoadSteam(); BeginInvoke((Action)Games); });
         Ui.Button(p, "Tambah game", 420, 622, 150, () =>
@@ -359,7 +360,8 @@ partial class Main_ : Form
     }
     void AutoUpdate()
     {
-        var c = Config.Cur; if (c.LastSeen != AppInfo.Version) { bool upd = c.LastSeen != ""; c.LastSeen = AppInfo.Version; Config.Save(); if (upd && c.IslandAsked) { Go(6); uState.Text = "Berhasil diperbarui ke versi " + AppInfo.Version + "."; } }
+        var c = Config.Cur; if (c.LastSeen != AppInfo.Version) { bool upd = c.LastSeen != ""; if (upd && Updater.Older(c.LastSeen, "1.6.0")) c.MeasureAfter = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");   // Mode Game berubah, jadi hasil lama tidak berlaku lagi
+            c.LastSeen = AppInfo.Version; Config.Save(); if (upd && c.IslandAsked) { Go(6); uState.Text = "Berhasil diperbarui ke versi " + AppInfo.Version + "."; } }
         var today = DateTime.Today.ToString("yyyy-MM-dd"); if (!c.AutoUpdate || c.LastCheck == today) return; Check(false);
     }
     void Check(bool manual)

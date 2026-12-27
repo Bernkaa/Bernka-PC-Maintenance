@@ -32,7 +32,7 @@ static class SelfTest
     static List<Perf.Impact> SamplePerf()
     {
         Func<int, double, double, Perf.Side> s = (n, f, l) => new Perf.Side { Sessions = n, Fps = f, Low1 = l, Min = f - 1, Max = f + 1 };
-        return new List<Perf.Impact> { new Perf.Impact { Game = "Contoh Game A", Off = s(4, 58, 39), On = s(4, 63, 47), Delta = 8.6, Verdict = "lebih_baik", Text = "Lebih lancar dengan Mode Game" }, new Perf.Impact { Game = "Contoh Game B", Off = s(3, 142, 101), On = s(3, 143, 104), Delta = 0.7, Verdict = "sama", Text = "Tidak ada beda berarti" }, new Perf.Impact { Game = "Contoh Game C", On = s(1, 88, 60), Verdict = "kurang_data", Text = "Belum diukur. Nyalakan Mode Game lalu main sekitar 7 menit" } };
+        return new List<Perf.Impact> { new Perf.Impact { Game = "Contoh Game A", Off = s(4, 58, 39), On = s(4, 63, 47), Delta = 8.6, Verdict = "lebih_baik", Text = "Lebih lancar dengan Mode Game", Limit = GpuMeter.Advice(97, 60, 70, 0) }, new Perf.Impact { Game = "Contoh Game B", Off = s(3, 142, 101), On = s(3, 143, 104), Delta = 0.7, Verdict = "sama", Text = "Tidak ada beda berarti" }, new Perf.Impact { Game = "Contoh Game C", On = s(1, 88, 60), Verdict = "kurang_data", Text = "Belum diukur. Nyalakan Mode Game lalu main sekitar 7 menit" } };
     }
     // Data contoh untuk gambar layar
     static List<Drive> Sample()
@@ -152,6 +152,32 @@ static class SelfTest
             Directory.Delete(Path.Combine(Config.Dir, "muat"), true); var buka = Path.Combine(dir, @"GameMuat\Pembuka.exe"); var asli = g + @"\Binaries\Win64\Proyek-Win64-Shipping.exe"; foreach (var x in new[] { buka, asli }) File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), x, true); Config.Cur.Games.Clear(); Config.Cur.Games.Add(buka); var st = new List<string>();
             for (int sesi = 0; sesi < 2; sesi++) { using (var p = Process.Start(new ProcessStartInfo(asli, "-n 60 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })) { var z = DateTime.UtcNow.AddSeconds(20); bool dibaca = false; while (DateTime.UtcNow < z) { int[] ids; var x = GameMode.Running(false, out ids); Is(x == "Pembuka" && ids.Contains(p.Id), "game Unreal tidak dikenali: " + x); Muat.Update(x, true); if (!dibaca && (sesi == 1 || Muat.Status.StartsWith("Mempelajari"))) { dibaca = true; if (sesi == 0) { Thread.Sleep(1500); Ram.Clean(); } main(null); z = DateTime.UtcNow.AddSeconds(6); } if (Muat.Status != "" && (st.Count == 0 || st.Last() != Muat.Status)) st.Add(Muat.Status); Thread.Sleep(200); } p.Kill(); } Muat.Update(null, true); Muat.Stop(); }
             Is(st.Any(x => x.StartsWith("Mempelajari")) && st.Last().Contains("siap di RAM"), "status: " + string.Join(" | ", st.Take(3)) + " ... " + st.LastOrDefault() + " / " + string.Join(" ", Perf.Read(1).Where(x => Perf.S(x, "e") == "siap_file" || Perf.S(x, "e") == "galat").Select(x => string.Join(",", x.Select(y => y.Key + "=" + y.Value))))); Config.Cur.Games.Clear(); Directory.Delete(Path.Combine(dir, "GameMuat"), true); return info;
+        });
+        T("Tenangkan aplikasi lain", () =>
+        {
+            Func<string, string, Process> run = (n, a) => { var x = Path.Combine(dir, n + ".exe"); if (!File.Exists(x)) File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), x); return Process.Start(new ProcessStartInfo(x, a) { UseShellExecute = false, CreateNoWindow = true }); }; Func<Process, ProcessPriorityClass> pr = p => { p.Refresh(); return p.PriorityClass; }; var N = ProcessPriorityClass.Normal; var B = ProcessPriorityClass.BelowNormal;
+            var latar = run("LatarUji", "-n 90 127.0.0.1"); var game = run("GameTenang", "-n 90 127.0.0.1"); var dc = run("Discord", "-n 90 127.0.0.1"); var rendah = run("RendahUji", "-n 90 127.0.0.1"); string awal = Process.GetCurrentProcess().PriorityClass.ToString(); foreach (var p in new[] { latar, game, dc }) p.PriorityClass = N; rendah.PriorityClass = B;   // proses baru mewarisi prioritas pembukanya
+            try
+            {
+                Thread.Sleep(300); int n = Tenang.Lower(new[] { game.Id }); Is(pr(latar) == B, "latar " + pr(latar)); Is(pr(game) == N, "game ikut turun"); Is(pr(dc) == N, "Discord ikut turun"); Is(File.ReadAllText(Path.Combine(Config.Dir, "config.json")).Contains(latar.Id + ":"), "tidak tersimpan");
+                Tenang.Restore(); Is(pr(latar) == N && pr(rendah) == B && Tenang.Count == 0, "pulih: " + pr(latar) + ", " + pr(rendah));
+                // Prosesor penuh: berapa pekerjaan yang diselesaikan game dengan dan tanpa aplikasi latar mengalah
+                Func<string, Process> ps = c => Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -Command \"" + c + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true }); var sibuk = Enumerable.Range(0, Environment.ProcessorCount * 2).Select(_ => ps("while($true){}")).ToList(); var hasil = new[] { new List<long>(), new List<long>() };
+                try { Thread.Sleep(4000); for (int i = 0; i < 6; i++) { bool on = i % 4 == 1 || i % 4 == 2; using (var g = ps("$w=[Diagnostics.Stopwatch]::StartNew();while($w.ElapsedMilliseconds -lt 3000){};$n=0;$w.Restart();while($w.ElapsedMilliseconds -lt 4000){$n++};$n")) { g.PriorityClass = N; foreach (var p in sibuk) p.PriorityClass = N; if (on) Tenang.Lower(new[] { g.Id }); hasil[on ? 1 : 0].Add(long.Parse(g.StandardOutput.ReadToEnd().Trim())); } Tenang.Restore(); } } finally { foreach (var p in sibuk) { try { p.Kill(); } catch { } p.Dispose(); } }
+                double naik = (hasil[1].Average() / hasil[0].Average() - 1) * 100; Is(naik > 20, "tidak membantu: " + naik.ToString("0") + "%"); return "aplikasi uji " + awal + ", " + n + " aplikasi mengalah; saat prosesor penuh game menyelesaikan " + naik.ToString("0") + "% lebih banyak";
+            }
+            finally { Tenang.Restore(); foreach (var p in new[] { latar, game, dc, rendah }) { try { p.Kill(); } catch { } p.Dispose(); } }
+        });
+        T("Siapkan file: ikon kecil ikut dipelajari", () =>
+        {
+            var g = Path.Combine(dir, "GameIkon"); Directory.CreateDirectory(g + @"\ikon"); var b = new byte[20000]; var r = new Random(3); for (int i = 0; i < 1200; i++) { r.NextBytes(b); File.WriteAllBytes(g + @"\ikon\i" + i + ".png", b); }
+            using (var m = new FileMeter(g + "\\")) { m.Identify(() => false); Sys.Run("cmd.exe", "/c copy /b /y \"" + g + "\\ikon\\*.png\" \"" + dir + "\\gabung.bin\""); Thread.Sleep(2500); var p = m.Merge(null); Is(p.File.Count >= 1150, "hanya " + p.File.Count + " dari 1200"); long s = Muat.Warm(g + "\\", p, () => false, null); Is(s == p.File.Count * 20000L, "dimuat " + s); return p.File.Count + " dari 1200 ikon, " + (s >> 20) + " MB"; }
+        });
+        T("Penahan FPS", () =>
+        {
+            Is(GpuMeter.Advice(97, 40, 50, 0).StartsWith("Kartu grafis bekerja penuh"), "gpu"); Is(GpuMeter.Advice(60, 95, 50, 0).StartsWith("Prosesor penuh"), "cpu"); Is(GpuMeter.Advice(97, 40, 96, 60).StartsWith("Memori"), "vram"); Is(GpuMeter.Advice(50, 30, 40, 60).Contains("tertahan di 60"), "batas"); Is(GpuMeter.Advice(-1, -1, -1, 0) == "", "tanpa data"); Is(Updater.Older("1.5.0", "1.6.0") && !Updater.Older("1.6.0", "1.6.0"), "versi");
+            using (var m = new GpuMeter(new int[0], @"\Processor(*)\% Processor Time")) { for (int i = 0; i < 3; i++) { Thread.Sleep(300); m.Sample(); } Is(m.Use.Count >= 2 && m.Use.All(x => x >= 0 && x <= 100) && m.Use.Any(x => x > 0), "penghitung: " + string.Join(", ", m.Use)); }
+            using (var m = new GpuMeter(new[] { Process.GetCurrentProcess().Id })) { for (int i = 0; i < 3; i++) { Thread.Sleep(300); m.Sample(); } return "GPU " + m.Use.Count + " sampel, memori " + m.Mem.Count + " sampel, total " + Sys.Size(GpuMeter.TotalMemory()); }
         });
         T("Dynamic Island: mengubah satu baris pengaturan dock", () =>
         {

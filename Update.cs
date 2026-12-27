@@ -15,13 +15,18 @@ using Dict = System.Collections.Generic.Dictionary<string, object>;
 // Satu-satunya tempat nomor versi. build.sh dan workflow rilis membacanya dari sini.
 static class AppInfo
 {
-    public const string Version = "1.5.0";
+    public const string Version = "1.6.0";
     public const string Name = "Bernka - PC Maintenance";
     public const string Repo = "Bernkaa/Bernka-PC-Maintenance";
     public const string License = "MIT License\n\nCopyright (c) 2026 Alvian William Yudhistira\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n";
     public static string LicenseText { get { return Regex.Replace(License, @"(?<!\n)\n(?!\n)", " "); } }
     public static readonly string[][] Notes =
     {
+        new[] { "1.6.0", "27 Desember 2026",
+            "Mode Game kini membuat browser dan aplikasi latar mengalah, jadi prosesor mendahulukan game",
+            "Gambar inventory, menu, dan ikon ikut disiapkan di RAM, bukan hanya yang muncul di awal permainan",
+            "Game terakhir disiapkan sejak PC menyala, sebelum game dibuka",
+            "Hasil FPS memberi tahu apa yang menahan FPS di PC Anda dan apa yang bisa diubah" },
         new[] { "1.5.0", "27 Desember 2026",
             "Tampilan baru di seluruh aplikasi, dengan tema terang dan gelap yang mengikuti Windows.",
             "Sepuluh menu diringkas menjadi tujuh. Mode Game dan Hasil FPS kini satu tempat, begitu juga setelan Windows dan aplikasi saat dinyalakan.",
@@ -134,6 +139,8 @@ static class Updater
     static string S(Dict d, string k) { return d.ContainsKey(k) && d[k] != null ? Convert.ToString(d[k]) : ""; }
     // Rilis yang installer-nya belum dilampirkan dianggap belum siap
     public static bool Newer(Release r) { return r != null && !string.IsNullOrEmpty(r.Url) && AppInfo.Parse(r.Version) > AppInfo.Parse(AppInfo.Version); }
+
+    public static bool Older(string a, string b) { return AppInfo.Parse(a) < AppInfo.Parse(b); }
 
     public static string Download(Release r, Action<int> progress)
     {

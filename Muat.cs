@@ -19,7 +19,7 @@ class MuatFile { public string F; public long U, W; }
 class FileMeter : Etw
 {
     static readonly Guid KernelFile = new Guid("EDD08927-9CC4-4E65-B970-C2560FB5C289");
-    public const int Block = 256 << 10; const int MaxFiles = 3000, MinSize = 64 << 10;
+    public const int Block = 256 << 10; const int MaxFiles = 60000, MinSize = 4 << 10, MaxOpen = 800;   // file kecil ikut dicatat, karena ikon dan gambar inventory sering berupa file kecil
     // Windows mencatat nomor, bukan nama. obj = nomor file yang dibuka setelah pencatatan dimulai (-1 = bukan file game), keys = nomor file yang sudah terbuka sebelumnya.
     readonly object gate = new object(); readonly int me = Process.GetCurrentProcess().Id; readonly Dictionary<long, int> obj = new Dictionary<long, int>(), keys = new Dictionary<long, int>(); readonly Dictionary<string, int> names = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); readonly List<long[]> pending = new List<long[]>(); bool named;
     readonly HashSet<long> seen = new HashSet<long>(); readonly List<long> order = new List<long>(); long direct, total; public readonly List<string> Files = new List<string>(); public readonly string Root;
@@ -34,7 +34,7 @@ class FileMeter : Etw
     // Untuk file yang sudah dibuka game sebelum pencatatan dimulai: dibuka lalu ditutup tanpa dibaca, supaya nomornya muncul di catatan
     public void Identify(Func<bool> stop)
     {
-        for (int i = 0; i < Files.Count && !stop(); i++) try { using (new FileStream(Files[i], FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1)) { } } catch { }
+        for (int i = 0; i < Files.Count && i < MaxOpen && !stop(); i++) try { using (new FileStream(Files[i], FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1)) { } } catch { }
         for (int i = 0; i < 25 && !stop(); i++) Thread.Sleep(100);
         lock (gate) { named = true; foreach (var p in pending) { int f; if (keys.TryGetValue(p[0], out f)) Hit(f, p[1], p[2]); } pending.Clear(); }
     }
@@ -87,8 +87,8 @@ class FileMeter : Etw
 static class Muat
 {
     [DllImport("kernel32", SetLastError = true)] static extern bool SetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle h, int cls, ref int v, int len);
-    public const long MaxBytes = 6L << 30; const long Reserve = 2L << 30; public static double LearnSeconds = 600;
-    static readonly object gate = new object(); static string game; static volatile bool stop, loading; static volatile string status = ""; static Thread th; static bool warmed;
+    public const long MaxBytes = 8L << 30; const long Reserve = 2L << 30; public static double LearnSeconds = 7200;   // sepanjang sesi, supaya menu dan inventory ikut dipelajari
+    static readonly object gate = new object(); static string game; static volatile bool stop, loading; static volatile string status = ""; static Thread th; static bool warmed, early, earlyDone; static readonly double born = Perf.Clock; public static double EarlySeconds = 90;
     public static bool Loading { get { return loading; } }
     public static string Status { get { return status; } }
 
@@ -120,8 +120,8 @@ static class Muat
     // Membaca bagian yang sudah dipelajari, dengan prioritas drive rendah supaya tidak berebut dengan game. Mengembalikan jumlah byte.
     public static long Warm(string root, MuatProfil p, Func<bool> cancel, Action<long, long> progress)
     {
-        long budget = Math.Min(MaxBytes, Room() / 2); if (budget < 128 << 20) return 0; var pick = new List<long[]>(); long want = 0; var ok = p.File.Select(f => Same(root, f)).ToArray();
-        for (int i = 0; i < p.Blok.Count && want < budget; i += 3) if (ok[p.Blok[i]]) { long n = Math.Min((long)p.Blok[i + 2] * FileMeter.Block, budget - want); pick.Add(new[] { p.Blok[i], (long)p.Blok[i + 1] * FileMeter.Block, n }); want += n; }
+        long budget = Math.Min(MaxBytes, Room() * 65 / 100); if (budget < 128 << 20) return 0; var pick = new List<long[]>(); long want = 0; var ok = p.File.Select(f => Same(root, f)).ToArray();
+        for (int i = 0; i < p.Blok.Count && want < budget; i += 3) if (ok[p.Blok[i]]) { long n = Math.Min(Math.Min((long)p.Blok[i + 2] * FileMeter.Block, p.File[p.Blok[i]].U - (long)p.Blok[i + 1] * FileMeter.Block), budget - want); if (n <= 0) continue; pick.Add(new[] { p.Blok[i], (long)p.Blok[i + 1] * FileMeter.Block, n }); want += n; }
         long done = 0, check = 256 << 20; var buf = new byte[1 << 20]; int hint = Cleaner.IsSsd(root.Substring(0, 2)) == true ? 1 : 0;
         foreach (var g in pick.GroupBy(x => x[0]))
         {
@@ -147,7 +147,13 @@ static class Muat
     {
         lock (gate)
         {
-            if (!Config.Cur.Preload || !mode) { warmed = false; Halt(); return; }
+            if (!Config.Cur.Preload || !mode)
+            {
+                // Sekali setelah aplikasi berjalan sebentar: siapkan game terakhir selagi PC santai, supaya tidak berebut drive saat game dibuka
+                if (Config.Cur.Preload && Config.Cur.AutoGame && name == null && !earlyDone && System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus != System.Windows.Forms.PowerLineStatus.Offline && Perf.Clock - born > EarlySeconds) { earlyDone = early = true; if (Config.Cur.LastGame != "") Run(Config.Cur.LastGame, false); return; }
+                if (early && name == null && Config.Cur.Preload && th != null && th.IsAlive) return; early = false; warmed = false; Halt(); return;
+            }
+            early = false;
             if (name == null)
             {
                 if (game != null) { Halt(); return; } if (warmed) return; warmed = true;
@@ -167,7 +173,7 @@ static class Muat
     static string Gb(long b) { return Sys.Size(b); }
     static void Work(string name, string root, bool learn)
     {
-        var p = Load(root); DateTime at; bool due = learn && (p == null || p.Sesi < 5 || !DateTime.TryParse(p.Waktu, null, System.Globalization.DateTimeStyles.RoundtripKind, out at) || DateTime.UtcNow - at > TimeSpan.FromDays(7) || p.File.Any(f => !Same(root, f))); FileMeter m = null; Thread kenal = null; double t0 = Perf.Clock; long ready = 0; double sec = 0;
+        var p = Load(root); DateTime at; bool due = learn && (p == null || p.Sesi < 8 || !DateTime.TryParse(p.Waktu, null, System.Globalization.DateTimeStyles.RoundtripKind, out at) || DateTime.UtcNow - at > TimeSpan.FromDays(7) || p.File.Any(f => !Same(root, f))); FileMeter m = null; Thread kenal = null; double t0 = Perf.Clock; long ready = 0; double sec = 0;
         try
         {
             if (due) try { m = new FileMeter(root); var mm = m; kenal = new Thread(() => { try { mm.Identify(() => stop); } catch (Exception x) { Perf.Fault("pelajari_file", x); } }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }; kenal.Start(); } catch (Exception x) { Perf.Fault("pelajari_file", x); }
@@ -177,7 +183,7 @@ static class Muat
             }
             else if (p != null && p.Langsung >= 50) status = name + " membaca langsung dari drive, jadi filenya tidak bisa disiapkan lebih dulu.";
             else if (m != null) status = "Mempelajari file yang dibaca " + name + ". Di sesi berikutnya file ini disiapkan lebih dulu.";
-            loading = false; if (m != null) while (!stop && Perf.Clock - t0 < LearnSeconds) Thread.Sleep(500);
+            loading = false; if (m != null) { double save = Perf.Clock + 600; while (!stop && Perf.Clock - t0 < LearnSeconds) { Thread.Sleep(500); if (Perf.Clock > save) { save = Perf.Clock + 600; if (m.Bytes > 0) Save(root, m.Merge(p)); } } }
         }
         finally
         {

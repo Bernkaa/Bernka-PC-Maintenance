@@ -19,7 +19,7 @@ class Config
     public bool AutoRam = false; public int AutoRamPercent = 85;
     public bool CloseToTray = true, TrayHint = false, AutoGame = true, AutoUpdate = true, PerfLog = true, AutoMeasure = true, Preload = true, ShareGames = true, SteamGames = true;
     public List<string> SteamOff = new List<string>();   // appid Steam yang diabaikan
-    public bool GamePower = true, GameServices = true, GameRam = true, GamePriority = true;
+    public bool GamePower = true, GameServices = true, GameRam = true, GamePriority = true, GameQuiet = true;
     public List<string> Games = new List<string>(), CloseApps = new List<string>();
     public Dictionary<string, bool> Clean = new Dictionary<string, bool>();
     public Dictionary<string, List<string>> Backup = new Dictionary<string, List<string>>();
@@ -29,7 +29,7 @@ class Config
     public string LastCheck = "", LastSeen = "", SkipVersion = "";
     public string LastDrive = ""; public Dictionary<string, string> Drives = new Dictionary<string, string>();   // hasil pemeriksaan drive terakhir
     // Keadaan sebelum Mode Game aktif. Tetap tersimpan bila aplikasi mati mendadak, lalu dipulihkan saat dibuka lagi.
-    public bool GameActive = false; public string OldPlan = ""; public List<string> StoppedServices = new List<string>();
+    public bool GameActive = false; public string OldPlan = ""; public List<string> StoppedServices = new List<string>(), Lowered = new List<string>();
 
     static readonly object gate = new object();
     public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bernka PC Maintenance");
@@ -50,7 +50,7 @@ class Config
                 if (c == null) c = new Config();
                 c.Games = c.Games ?? new List<string>(); c.SteamOff = c.SteamOff ?? new List<string>(); c.CloseApps = c.CloseApps ?? new List<string>();
                 c.Clean = c.Clean ?? new Dictionary<string, bool>(); c.Backup = c.Backup ?? new Dictionary<string, List<string>>();
-                c.Drives = c.Drives ?? new Dictionary<string, string>(); c.StoppedServices = c.StoppedServices ?? new List<string>();
+                c.Drives = c.Drives ?? new Dictionary<string, string>(); c.StoppedServices = c.StoppedServices ?? new List<string>(); c.Lowered = c.Lowered ?? new List<string>();
                 c.AutoRamPercent = Math.Max(50, Math.Min(95, c.AutoRamPercent));
                 cur = c; return c;
             }

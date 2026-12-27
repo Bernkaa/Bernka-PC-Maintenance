@@ -125,8 +125,8 @@ static class Perf
 
     // ---------- Dampak Mode Game
     public class Side { public int Sessions; public double Fps, Low1, Stutter, Min, Max; }
-    public class Impact { public string Game, Verdict, Text; public Side Off, On; public double? Delta, DeltaLow; public int Runs; public DateTime Last; }
-    static double Med(IEnumerable<double> v) { var a = v.OrderBy(x => x).ToArray(); return a.Length == 0 ? 0 : a.Length % 2 == 1 ? a[a.Length / 2] : (a[a.Length / 2 - 1] + a[a.Length / 2]) / 2; }
+    public class Impact { public string Game, Verdict, Text, Limit = ""; public Side Off, On; public double? Delta, DeltaLow; public int Runs; public DateTime Last; }
+    public static double Med(IEnumerable<double> v) { var a = v.OrderBy(x => x).ToArray(); return a.Length == 0 ? 0 : a.Length % 2 == 1 ? a[a.Length / 2] : (a[a.Length / 2 - 1] + a[a.Length / 2]) / 2; }
     static double Pct(IEnumerable<double> v, double q) { var a = v.OrderBy(x => x).ToArray(); return a.Length == 0 ? 0 : a[(int)Math.Min(a.Length - 1, Math.Ceiling(a.Length * q) - 1 < 0 ? 0 : Math.Ceiling(a.Length * q) - 1)]; }
     static Side Of(List<Rec> l) { return l.Count == 0 ? null : new Side { Sessions = l.Count, Fps = Med(l.Select(x => N(x, "fps"))), Low1 = Med(l.Select(x => N(x, "low1"))), Stutter = Med(l.Select(x => N(x, "sendat_per_menit"))), Min = l.Min(x => N(x, "fps")), Max = l.Max(x => N(x, "fps")) }; }
     public const int NeedSessions = 2;
@@ -156,7 +156,7 @@ static class Perf
     {
         l = l.Skip(Math.Max(0, l.Count - 3)).ToList(); double m; var i = new Impact { Game = game, Runs = l.Count, Off = Avg(l, "tanpa"), On = Avg(l, "dengan") }; i.Verdict = Banding.Verdict(l.SelectMany(x => Arr(x, "pasangan")).ToArray(), out m); i.Delta = Math.Round(m, 1); i.DeltaLow = Math.Round(l.SelectMany(x => Arr(x, "pasangan_low1")).DefaultIfEmpty(0).Average(), 1);
         DateTime.TryParse(S(l.Last(), "t"), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out i.Last); int cap = Caps.FirstOrDefault(c => Math.Abs(i.On.Fps / c - 1) < .01 && Math.Abs(i.Off.Fps / c - 1) < .01);
-        i.Text = i.Verdict == "lebih_baik" ? "Lebih lancar dengan Mode Game" : i.Verdict == "lebih_buruk" ? "Lebih lambat dengan Mode Game" : i.Verdict == "sama" ? (cap > 0 ? "Sama, FPS dibatasi di " + cap : "Tidak ada beda berarti") : i.Runs >= 3 ? "Terlalu naik turun untuk disimpulkan" : "Belum pasti, diukur lagi saat bermain berikutnya"; return i;
+        i.Text = i.Verdict == "lebih_baik" ? "Lebih lancar dengan Mode Game" : i.Verdict == "lebih_buruk" ? "Lebih lambat dengan Mode Game" : i.Verdict == "sama" ? (cap > 0 ? "Sama, FPS dibatasi di " + cap : "Tidak ada beda berarti") : i.Runs >= 3 ? "Terlalu naik turun untuk disimpulkan" : "Belum pasti, diukur lagi saat bermain berikutnya"; var z = l.Last(); Func<string, double> v = k => Has(z, k) ? N(z, k) : -1; i.Limit = GpuMeter.Advice(v("gpu"), v("cpu"), v("vram"), cap); return i;
     }
     // Sudah jelas: ukur lagi setelah 14 hari. Belum jelas: ukur di sesi berikutnya, sampai 3 kali.
     public static bool NeedMeasure(string game) { var i = Impacts(Read(14)).FirstOrDefault(x => x.Game == game); return i == null || i.Runs == 0 || i.Runs < 3 && (i.Verdict == "belum_pasti" || i.Verdict == "kurang_data"); }
@@ -189,7 +189,7 @@ static class Perf
         o["setelan"] = R("game_terdaftar", GameList.Active().Count, "game_steam", GameList.Active().Count(x => x.Steam), "auto_game", c.AutoGame, "daya", c.GamePower, "layanan", c.GameServices, "ram", c.GameRam, "prioritas", c.GamePriority, "auto_ram", c.AutoRam, "ukur_otomatis", c.AutoMeasure);
         o["keandalan"] = Summary(log, days);
         var d2 = log.Where(x => S(x, "e") == "dampak").ToList(); o["dampak_awal"] = d2.Count == 0 ? null : R("n", d2.Count, "ram_mb", Med(d2.Select(x => N(x, "ram_mb"))), "proses", Med(d2.Select(x => N(x, "proses"))), "cpu", Med(d2.Where(x => !B(x, "game_jalan")).Select(x => N(x, "cpu"))));
-        o["game"] = Impacts(log).Take(10).Select(i => R("game", name(i.Game), "tanpa", SideRec(i.Off), "dengan", SideRec(i.On), "selisih_fps", i.Delta, "selisih_low1", i.DeltaLow, "hasil", i.Verdict, "cara", i.Runs > 0 ? "satu_sesi" : "antar_sesi")).ToArray();
+        o["game"] = Impacts(log).Take(10).Select(i => R("game", name(i.Game), "tanpa", SideRec(i.Off), "dengan", SideRec(i.On), "selisih_fps", i.Delta, "selisih_low1", i.DeltaLow, "hasil", i.Verdict, "penahan", i.Limit, "cara", i.Runs > 0 ? "satu_sesi" : "antar_sesi")).ToArray();
         o["game_tanpa_fps"] = log.Count(x => S(x, "e") == "sesi_game" && !Has(x, "fps")); return o;
     }
     public static string Pretty(Rec o)
@@ -225,14 +225,15 @@ static class Tracker
     public static double WarmSeconds = 45, MinSeconds = 120;   // awal sesi (layar muat dan menu) tidak dihitung
     public static string Current { get { return game; } }
     // Uji banding dalam satu sesi, lihat Banding.cs
-    static Banding ab; static bool abAsked; static string result; public static Func<bool, bool> Pauser = GameMode.Pause; public static Func<int[], bool> Focused = pids => pids.Contains(Ram.ForegroundPid());
+    static Banding ab; static GpuMeter gpu; static readonly List<double> abCpu = new List<double>(); static bool abAsked; static string result; public static Func<bool, bool> Pauser = GameMode.Pause; public static Func<int[], bool> Focused = pids => pids.Contains(Ram.ForegroundPid());
     public static string Status { get { var a = ab; var g = game; return a == null || g == null ? "" : "Mengukur " + g + ": bagian " + a.Part + " dari " + Banding.Plan.Length + (a.Paused ? ", Mode Game dijeda sebentar." : "."); } }
     // Hasil yang belum disampaikan, sekali ambil
     public static bool HasResult { get { return result != null; } }
     public static string TakeResult() { return System.Threading.Interlocked.Exchange(ref result, null); }
     static void FinishTest()
     {
-        var a = ab; if (a == null) return; a.End(); ab = null; var d = a.Result(); if (d == null) return; d["game"] = game; Perf.Write("uji_mode", d);
+        var a = ab; if (a == null) return; a.End(); ab = null; var gp = gpu; gpu = null; if (gp != null) gp.Dispose(); var d = a.Result(); if (d == null) return; d["game"] = game;
+        if (abCpu.Count > 0) d["cpu"] = Math.Round(Perf.Med(abCpu), 0); if (gp != null && gp.Use.Count > 3) d["gpu"] = Math.Round(Perf.Med(gp.Use), 0); long tot = GpuMeter.TotalMemory(); if (gp != null && gp.Mem.Count > 3 && tot > 0) d["vram"] = Math.Round(Perf.Med(gp.Mem) * 100 / tot, 0); Perf.Write("uji_mode", d);
         var i = Perf.Impacts(Perf.Read(30)).FirstOrDefault(x => x.Game == game); if (i != null && i.Runs > 0) result = game + "\n" + Perf.Describe(i);
     }
     static void Open(string g, bool m, int[] pids) { abAsked = false; game = g; mode = m; warm = false; gone = 0; began = Perf.Clock; cpu.Clear(); ram.Clear(); if (meter == null) try { meter = new FrameMeter(); } catch (Exception e) { Perf.Fault("pencatat_frame", e); } if (meter != null) { meter.Pids = pids; meter.Reset(); } }
@@ -256,8 +257,8 @@ static class Tracker
             if (g == null) { if (game != null && ++gone >= 3) Shut(); return; }
             gone = 0; if (game != null && (game != g || mode != m)) Close(); if (game == null) { Open(g, m, pids); return; }
             if (meter != null) meter.Pids = pids; if (!warm) { if (Perf.Clock - began >= WarmSeconds) { warm = true; if (meter != null) meter.Reset(); } return; }
-            if (!abAsked && !Muat.Loading) { abAsked = true; if (m && meter != null && Config.Cur.AutoMeasure && (Pauser != GameMode.Pause || GameMode.CanPause) && Perf.NeedMeasure(g)) ab = new Banding(() => Perf.Clock, meter.Stats, meter.Reset, Pauser); }
-            if (ab != null) { ab.Step(Focused(pids)); if (!ab.Ended) return; FinishTest(); meter.Reset(); cpu.Clear(); ram.Clear(); began = Perf.Clock - WarmSeconds; return; }
+            if (!abAsked && !Muat.Loading) { abAsked = true; if (m && meter != null && Config.Cur.AutoMeasure && (Pauser != GameMode.Pause || GameMode.CanPause) && Perf.NeedMeasure(g)) { ab = new Banding(() => Perf.Clock, meter.Stats, meter.Reset, Pauser); abCpu.Clear(); try { gpu = new GpuMeter(pids); } catch (Exception e) { Perf.Fault("pencatat_gpu", e); } } }
+            if (ab != null) { bool fokus = Focused(pids); if (fokus && !ab.Paused) { abCpu.Add(cpuNow); if (gpu != null) gpu.Sample(); } ab.Step(fokus); if (!ab.Ended) return; FinishTest(); meter.Reset(); cpu.Clear(); ram.Clear(); began = Perf.Clock - WarmSeconds; return; }
             cpu.Add(cpuNow); ram.Add(ramNow);
         }
     }
