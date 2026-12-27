@@ -4,7 +4,7 @@ Aplikasi mencatat performa di PC pengguna saja. Tidak ada yang dikirim otomatis:
 
 ```mermaid
 flowchart TD
-    A[Aplikasi mencatat ke performa.jsonl di PC] --> B[Pengguna membuka Performa > Kirim masukan]
+    A[Aplikasi mencatat ke performa.jsonl di PC] --> B[Pengguna membuka Pengaturan > Laporan > Kirim masukan]
     B --> C[Laporan ditampilkan utuh, data pribadi disamarkan]
     C --> D[Pengguna menempel laporan di issue GitHub]
     D --> E[Workflow membaca laporan dan menjalankan aturan]

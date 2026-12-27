@@ -26,5 +26,5 @@ body:
     id: laporan
     attributes:
       label: Laporan aplikasi
-      description: Di aplikasi, buka Performa > Kirim masukan > Salin dan buka GitHub, lalu tekan Ctrl+V di sini. Boleh kosong untuk saran fitur.
+      description: Di aplikasi, buka Pengaturan > Laporan > Kirim masukan > Salin dan buka GitHub, lalu tekan Ctrl+V di sini. Boleh kosong untuk saran fitur.
       render: json

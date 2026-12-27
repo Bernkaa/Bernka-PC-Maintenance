@@ -15,15 +15,17 @@ partial class Main_
 
     void PerfPage(Panel p)
     {
-        pInfo = Ui.Lbl(p, "", 28, 64, 684, 24, 10, false, Ui.Muted);
-        var c = Ui.CardAt(p, 28, 98, 684, 236); Ui.Lbl(c, "Dampak Mode Game pada FPS", 20, 14, 400, 26, 12, true);
-        int[] x = { 20, 200, 320, 440 }; var hd = new[] { "Game", "Tanpa", "Dengan", "Hasil" }; for (int i = 0; i < 4; i++) Ui.Lbl(c, hd[i], x[i], 46, (i < 3 ? x[i + 1] - x[i] : 220) - 6, 20, 9, false, Ui.Muted);
-        pGames = Ui.At(new ScrollPanel { AutoScroll = true, BackColor = Ui.Card }, 12, 68, 660, 156); Ui.Dark(pGames); c.Controls.Add(pGames);
-        var k = Ui.CardAt(p, 28, 346, 684, 126); Ui.Lbl(k, "Keandalan 30 hari", 20, 14, 400, 26, 12, true); pStat = new Label[8]; var st = new[] { "Aplikasi berjalan", "Berhenti mendadak", "Fitur gagal", "Beban aplikasi ini" };
-        for (int i = 0; i < 4; i++) { Ui.Lbl(k, st[i], 20 + i * 164, 48, 160, 18, 9, false, Ui.Muted); pStat[i] = Ui.Lbl(k, "", 20 + i * 164, 66, 160, 26, 12, true); pStat[i + 4] = Ui.Lbl(k, "", 20 + i * 164, 94, 160, 20, 9, false, Ui.Muted); }
-        int y = 484; var g = Config.Cur; Opt(p, 28, ref y, "Catat performa di PC ini (tidak dikirim otomatis)", g.PerfLog, v => { g.PerfLog = v; if (!v) System.Threading.ThreadPool.QueueUserWorkItem(_ => Tracker.Stop()); });
-        Opt(p, 28, ref y, "Ukur dampak otomatis saat bermain dengan Mode Game", g.AutoMeasure, v => g.AutoMeasure = v);
-        Ui.Button(p, "Kirim masukan", 28, 580, 170, Feedback, true, 42); Ui.Button(p, "Ukur ulang", 208, 580, 120, () => { if (!Ui.Ask(this, "Hasil ukur sekarang disembunyikan, dan tiap game diukur lagi saat dimainkan berikutnya.\n\nLanjutkan?")) return; Config.Cur.MeasureAfter = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"); Config.Save(); LoadPerf(); }, false, 42); Ui.Button(p, "Buka folder log", 338, 580, 150, () => Process.Start(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + Config.Dir + "\""), false, 42);
+        pInfo = Ui.Lbl(p, "", 33, 76, 740, 22, 10, false, Ui.Muted); pGames = Ui.Scroll(p, 32, 108, 784, 366);
+        var g = Config.Cur; var c = Ui.Group(p, 32, 490, 760); int y = 0; Ui.Switch(c, ref y, 56, "Ukur sendiri saat bermain", "Mode Game dijeda dua kali sekitar 1 menit untuk membandingkan FPS.", g.AutoMeasure, v => { g.AutoMeasure = v; Config.Save(); });
+        Ui.Switch(c, ref y, 56, "Catat performa di PC ini", "Tidak ada yang dikirim otomatis.", g.PerfLog, v => { g.PerfLog = v; Config.Save(); if (!v) System.Threading.ThreadPool.QueueUserWorkItem(_ => Tracker.Stop()); });
+        Ui.Button(p, "Ukur ulang", 32, 618, 130, () => { if (!Ui.Ask(this, "Hasil ukur sekarang disembunyikan, dan tiap game diukur lagi saat dimainkan berikutnya.", "Ukur ulang")) return; Config.Cur.MeasureAfter = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"); Config.Save(); LoadPerf(); }, false, 42);
+    }
+    void ReportPage(Panel p)
+    {
+        Ui.Lbl(p, "Keandalan aplikasi ini dalam 30 hari", 34, 92, 500, 26, 11.5, true); var k = Ui.CardAt(p, 32, 122, 760, 112); pStat = new Label[8]; var st = new[] { "Berjalan", "Berhenti mendadak", "Gagal bekerja", "Beban ke PC" };
+        for (int i = 0; i < 4; i++) { Ui.Lbl(k, st[i], 24 + i * 180, 18, 172, 18, 9, false, Ui.Muted); pStat[i] = Ui.Lbl(k, "", 23 + i * 180, 38, 172, 28, 13, true); pStat[i + 4] = Ui.Lbl(k, "", 24 + i * 180, 70, 172, 20, 9, false, Ui.Muted); }
+        Ui.Lbl(p, "Ada masalah atau saran?", 34, 258, 500, 26, 11.5, true); var c = Ui.CardAt(p, 32, 288, 760, 126); Ui.Lbl(c, "Laporan berisi data performa dan jenis perangkat PC, tanpa nama, folder pribadi, atau nomor seri. Anda melihat seluruh isinya dulu, lalu mengirimnya sendiri lewat GitHub.", 24, 18, 712, 44, 10, false, Ui.Muted);
+        Ui.Button(c, "Kirim masukan", 24, 68, 160, Feedback, true, 42); Ui.Button(c, "Buka folder catatan", 194, 68, 170, () => Process.Start(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + Config.Dir + "\""), false, 42);
     }
     void LoadPerf()
     {
@@ -33,12 +35,16 @@ partial class Main_
     public void ShowPerf(List<Perf.Impact> im, Dictionary<string, object> s)
     {
         foreach (Control c in pGames.Controls.Cast<Control>().ToArray()) c.Dispose(); int y = 0;
-        pInfo.Text = Tracker.Status != "" ? Tracker.Status : Tracker.Current != null ? "Sedang mencatat " + Tracker.Current + "." : "Cukup nyalakan Mode Game lalu bermain. Sekitar 7 menit kemudian hasilnya muncul di sini.";
-        if (im.Count == 0) Ui.Lbl(pGames, "Belum ada hasil. Nyalakan Mode Game, lalu mainkan game di daftar selama sekitar 7 menit. Aplikasi menjeda Mode Game dua kali, masing-masing sekitar 1 menit, untuk mengukur FPS tanpa Mode Game. FPS terbaca untuk game DirectX, belum untuk Vulkan dan OpenGL.", 8, 6, 620, 90, 10, false, Ui.Muted);
+        pInfo.Text = Tracker.Status != "" ? Tracker.Status : Tracker.Current != null ? "Sedang mencatat " + Tracker.Current + "." : "Apakah Mode Game membuat game Anda lebih lancar?";
+        if (im.Count == 0)
+        {
+            var c = Ui.CardAt(pGames, 0, 0, 760, 150); Ui.Lbl(c, "Belum ada hasil", 24, 20, 600, 32, 15, true); Ui.Lbl(c, "Mainkan game di daftar selama sekitar 7 menit dengan Mode Game menyala. Setelah itu FPS dengan dan tanpa Mode Game muncul di sini.\nYang terbaca adalah game DirectX. Game Vulkan dan OpenGL belum bisa.", 25, 56, 690, 80, 10, false, Ui.Muted);
+        }
         foreach (var i in im)
         {
-            Func<Perf.Side, string> f = v => v == null ? "-" : Fmt(v.Fps) + " FPS\n1% low " + Fmt(v.Low1); var a = Ui.Lbl(pGames, i.Game, 8, y + 2, 172, 38, 10, true); a.AutoEllipsis = true; Ui.Lbl(pGames, f(i.Off), 188, y + 2, 116, 40, 9.5); Ui.Lbl(pGames, f(i.On), 308, y + 2, 116, 40, 9.5);
-            var col = i.Verdict == "lebih_baik" ? Ui.Good : i.Verdict == "lebih_buruk" ? Ui.Bad : Ui.Muted; Ui.Lbl(pGames, (i.Delta != null && i.Verdict != "kurang_data" ? (i.Delta > 0 ? "+" : "") + Fmt(i.Delta.Value, "0.0") + "%  " : "") + i.Text, 428, y + 2, 206, 40, 9.5, false, col); y += 48;
+            var c = Ui.CardAt(pGames, 0, y, 760, 124); double top = Math.Max(1, Math.Max(i.Off == null ? 0 : i.Off.Fps, i.On == null ? 0 : i.On.Fps)); Ui.Lbl(c, i.Game, 24, 16, 320, 28, 13, true).AutoEllipsis = true;
+            var h = Ui.Lbl(c, (i.Delta != null && i.Verdict != "kurang_data" ? (i.Delta > 0 ? "+" : "") + Fmt(i.Delta.Value, "0.0") + "%  " : "") + (i.Verdict == "kurang_data" ? "Belum cukup data" : i.Text), 350, 18, 386, 24, 10, true, i.Verdict == "lebih_baik" ? Ui.Good : i.Verdict == "lebih_buruk" ? Ui.Bad : Ui.Muted); h.TextAlign = ContentAlignment.TopRight; h.AutoEllipsis = true;
+            for (int q = 0; q < 2; q++) { var v = q == 0 ? i.Off : i.On; int yy = 54 + q * 28; Ui.Lbl(c, q == 0 ? "Tanpa" : "Dengan", 24, yy, 64, 22, 9.5, false, Ui.Muted); var b = Ui.At(new Meter { Tone = q == 0 ? 1 : 0, Value = v == null ? 0 : (int)(v.Fps * 100 / top) }, 92, yy + 5, 330, 10); c.Controls.Add(b); Ui.Lbl(c, v == null ? "Belum diukur" : Fmt(v.Fps) + " FPS", 436, yy, 100, 22, 10, true); if (v != null) Ui.Lbl(c, "saat terberat " + Fmt(v.Low1) + " FPS", 540, yy + 1, 184, 20, 9, false, Ui.Muted); } y += 136;
         }
         var self = s["diri"] as Dictionary<string, object>; var ops = (Dictionary<string, object>[])s["kerja"]; int fail = (int)ops.Sum(o => Perf.N(o, "gagal")), all = (int)ops.Sum(o => Perf.N(o, "n")), crash = (int)Perf.N(s, "berhenti_mendadak"); var err = ((Dictionary<string, object>[])s["galat"]).Length;
         pStat[0].Text = Fmt(Perf.N(s, "jam_jalan"), "0.#") + " jam"; pStat[4].Text = Perf.N(s, "sesi") + " kali dibuka"; pStat[1].Text = crash + " kali"; pStat[1].ForeColor = crash > 0 ? Ui.Bad : Ui.Text; pStat[5].Text = Perf.N(s, "macet") + " kali tampilan macet";
@@ -63,14 +69,13 @@ partial class Main_
 
 class FeedbackForm : Form
 {
-    readonly TextBox view; readonly ComboBox kind; readonly Toggle games; readonly Dictionary<string, object> full, anon; Label info;
+    readonly TextBox view; int kind; readonly Toggle games; readonly Dictionary<string, object> full, anon; Label info;
     static readonly string[] Kinds = { "Masalah atau error", "Performa atau Mode Game", "Kesehatan drive", "Saran fitur" };
     public FeedbackForm(Dictionary<string, object> withGames, Dictionary<string, object> without)
     {
         full = withGames; anon = without; Text = AppInfo.Name; BackColor = Ui.Bg; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedDialog; MinimizeBox = MaximizeBox = false; StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; ClientSize = new Size(Ui.S(620), Ui.S(560)); Ui.DarkTitle(this);
         Ui.Lbl(this, "Kirim masukan", 24, 16, 560, 34, 15, true); Ui.Lbl(this, "Ini seluruh isi laporan. Tidak ada yang terkirim sampai Anda sendiri menempel dan mengirimnya di GitHub, dan isinya akan bisa dilihat publik.", 24, 52, 572, 42, 9.5, false, Ui.Muted);
-        kind = Ui.At(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Ui.Card, ForeColor = Ui.Text, Font = Ui.F(10), AccessibleName = "Jenis masukan" }, 24, 102, 260, 30); kind.Items.AddRange(Kinds); kind.SelectedIndex = 0; Controls.Add(kind);
-        games = Ui.At(new Toggle { Checked = Config.Cur.ShareGames, AccessibleName = "Sertakan nama game" }, 306, 100, 50, 30); games.CheckedChanged += (s, e) => { Config.Cur.ShareGames = games.Checked; Config.Save(); Fill(); }; Controls.Add(games); Ui.Lbl(this, "Sertakan nama game", 362, 105, 230, 22);
+        Ui.Choice(this, 326, 100, new[] { "Masalah", "Performa", "Drive", "Saran" }, 0, i => kind = i); games = Ui.At(new Toggle { Checked = Config.Cur.ShareGames, AccessibleName = "Sertakan nama game" }, 350, 103, 50, 30); games.CheckedChanged += (s, e) => { Config.Cur.ShareGames = games.Checked; Config.Save(); Fill(); }; Controls.Add(games); Ui.Lbl(this, "Sertakan nama game", 406, 108, 190, 22);
         view = Ui.Reader(this, "", 24, 144, 572, 300); view.Font = new Font("Consolas", Ui.F(9).Size, FontStyle.Regular, GraphicsUnit.Pixel); info = Ui.Lbl(this, "", 24, 454, 572, 38, 9.5, false, Ui.Muted); Fill();
         AcceptButton = Ui.Button(this, "Salin dan buka GitHub", 396, 502, 200, Send, true, 40); Ui.Button(this, "Simpan file log", 238, 502, 148, SaveLog, false, 40); CancelButton = Ui.Button(this, "Tutup", 24, 502, 100, () => DialogResult = DialogResult.Cancel, false, 40);
         info.Text = "Nama pengguna, nama PC, folder pribadi, dan nomor seri drive tidak disertakan.";
@@ -81,7 +86,7 @@ class FeedbackForm : Form
     void Send()
     {
         try { Clipboard.SetDataObject(view.Text, true, 5, 100); } catch (Exception e) { info.ForeColor = Ui.Bad; info.Text = "Laporan tidak bisa disalin: " + e.Message; return; }
-        Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + Url(kind.SelectedIndex) + "\"")); info.ForeColor = Ui.Good; info.Text = "Laporan sudah disalin. Di halaman GitHub, tulis masalahnya, lalu tekan Ctrl+V di kolom Laporan aplikasi.";
+        Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + Url(kind) + "\"")); info.ForeColor = Ui.Good; info.Text = "Laporan sudah disalin. Di halaman GitHub, tulis masalahnya, lalu tekan Ctrl+V di kolom Laporan aplikasi.";
     }
     void SaveLog()
     {

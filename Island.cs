@@ -47,10 +47,8 @@ class IslandArt : Control
 // Kartu sorotan, dibedakan dengan rona hangat dan garis tepi
 class HeroCard : CardPanel
 {
-    public static readonly Color Tone = Color.FromArgb(48, 39, 37);
-    public HeroCard() { BackColor = Tone; }
-    protected override void OnPaintBackground(PaintEventArgs e)
-    { var g = e.Graphics; g.Clear(Parent == null ? Ui.Bg : Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias; var r = new RectangleF(.5f, .5f, Width - 2, Height - 2); Ui.Fill(g, r, Ui.S(20), Tone); using (var p = Ui.Round(r, Ui.S(20))) using (var n = new Pen(Color.FromArgb(104, 74, 60), 1)) g.DrawPath(n, p); }
+    public HeroCard() { BackColor = Ui.Tone; }
+    protected override void OnPaintBackground(PaintEventArgs e) { var g = e.Graphics; g.Clear(Parent == null ? Ui.Bg : Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias; Ui.Fill(g, new RectangleF(0, 0, Width - 1, Height - 1), Ui.S(36), BackColor); }
 }
 
 // Cincin pemakaian RAM: dipakai, cache, dan sisanya kosong
@@ -63,15 +61,16 @@ class Ring : Control
         var g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias; float s = Ui.S(11), d = Math.Min(Width, Height) - s - 2; var r = new RectangleF(s / 2 + 1, s / 2 + 1, d, d);
         using (var p = new Pen(Ui.Hover, s)) g.DrawEllipse(p, r); if (m == null || m.Total == 0) return; float u = 360f * m.Used / m.Total, c = 360f * m.Standby / m.Total;
         using (var p = new Pen(Ui.Cache, s)) g.DrawArc(p, r, -90 + u, c); using (var p = new Pen(m.Percent >= 90 ? Ui.Bad : Ui.Accent, s) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawArc(p, r, -90, Math.Max(1, u));
-        TextRenderer.DrawText(g, m.Percent + "%", Ui.F(17, true), new Rectangle(0, 0, (int)(d + s) + 2, (int)(d + s) + 2), Ui.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(g, m.Percent + "%", Ui.F(18, true), new Rectangle(0, 0, (int)(d + s) + 2, (int)(d + s) + 2), Ui.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 }
 
 class Meter : Control
 {
+    public int Tone;   // 1 = warna pembanding
     int v; public int Value { set { value = Math.Max(0, Math.Min(100, value)); if (v == value) return; v = value; Invalidate(); } }
     public Meter() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); TabStop = false; }
-    protected override void OnPaint(PaintEventArgs e) { var g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias; float h = Height - 1, w = Width - 1; Ui.Fill(g, new RectangleF(0, 0, w, h), h, Ui.Hover); if (v > 0) Ui.Fill(g, new RectangleF(0, 0, Math.Max(h, w * v / 100f), h), h, v >= 90 ? Ui.Bad : Ui.Accent); }
+    protected override void OnPaint(PaintEventArgs e) { var g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias; float h = Height - 1, w = Width - 1; Ui.Fill(g, new RectangleF(0, 0, w, h), h, Ui.Hover); if (v > 0) Ui.Fill(g, new RectangleF(0, 0, Math.Max(h, w * v / 100f), h), h, Tone == 1 ? Ui.Cache : Hot && v >= 90 ? Ui.Bad : Ui.Accent); } public bool Hot;
 }
 
 // Pengenalan sekali saja, sekaligus persetujuan sebelum aplikasi pihak lain dipasang
@@ -112,17 +111,17 @@ partial class Main_
     readonly System.Collections.Generic.List<IslandView> isl = new System.Collections.Generic.List<IslandView>(); bool islBusy, offering; string islShown = "", islStep = "";
     void IslandCard(Panel p, int y, bool home)
     {
-        var c = Ui.At(new HeroCard(), 28, y, 684, 176); p.Controls.Add(c); var v = new IslandView(); isl.Add(v);
-        if (home) Ui.Lbl(c, "BARU", 24, 18, 60, 18, 8.5, true, Ui.Accent); v.State = Ui.Lbl(c, "", 22, home ? 34 : 24, 360, 34, 17, true); v.Note = Ui.Lbl(c, "", 24, home ? 70 : 62, 350, 42, 10, false, Color.FromArgb(200, 192, 186));
-        v.Main = Ui.Button(c, "Aktifkan", 24, 120, 140, () => ToggleIsland(), true, 40); v.Set = Ui.Button(c, "Selengkapnya", 174, 120, 130, () => { if (!home || PixelPerch.Running) { if (PixelPerch.Installed) try { PixelPerch.OpenSettings(); } catch (Exception x) { Ui.Info(this, x.Message); } } else Go(9); }, false, 40);
-        v.Art = Ui.At(new IslandArt(), 394, 18, 270, 138); c.Controls.Add(v.Art);
+        var c = Ui.At(new HeroCard(), 32, y, 760, 196); p.Controls.Add(c); var v = new IslandView(); isl.Add(v);
+        v.State = Ui.Lbl(c, "", 27, 30, 390, 40, 20, true); v.Note = Ui.Lbl(c, "", 29, 74, 370, 46, 10.5, false, Ui.Muted);
+        v.Main = Ui.Button(c, "Aktifkan", 28, 132, 140, () => ToggleIsland(), true, 42); v.Set = Ui.Button(c, "Selengkapnya", 178, 132, 130, () => { if (!home || PixelPerch.Running) { if (PixelPerch.Installed) try { PixelPerch.OpenSettings(); } catch (Exception x) { Ui.Info(this, x.Message); } } else Go(9); }, false, 42);
+        v.Art = Ui.At(new IslandArt(), 430, 20, 310, 156); c.Controls.Add(v.Art);
     }
     void IslandPage(Panel p)
     {
-        IslandCard(p, 76, false); dockT = Ui.At(new Toggle { AccessibleName = "Ganti taskbar Windows dengan dock" }, 28, 264, 50, 30); p.Controls.Add(dockT); dockT.CheckedChanged += (s, e) => { if (!dockSync) SetDock(dockT.Checked); };
-        Ui.Lbl(p, "Ganti taskbar Windows dengan dock", 86, 269, 300, 22, 10); int y = 306; Ui.Lbl(p, "Yang bisa dilakukan", 28, y, 600, 26, 11.5, true); y += 30;
-        var isi = new[] { "Musik", "Lihat dan atur lagu yang sedang diputar.", "Pencarian", "Tekan Alt + Spasi untuk mencari aplikasi dan file.", "Catatan dan pengingat", "Tulis cepat tanpa membuka aplikasi lain.", "Papan klip", "Temukan lagi yang pernah disalin.", "Tangkapan layar", "Tekan Ctrl + Print Screen.", "Dock", "Win + 1 sampai 9 untuk membuka aplikasi." };
-        for (int i = 0; i < 6; i++) { var k = Ui.CardAt(p, 28 + i % 2 * 350, y + i / 2 * 90, 334, 80); Ui.Lbl(k, isi[i * 2], 20, 14, 300, 24, 11, true); Ui.Lbl(k, isi[i * 2 + 1], 20, 41, 304, 24, 9.5, false, Ui.Muted); }
+        IslandCard(p, 88, false); var d = Ui.Group(p, 32, 298, 760); int y = 0; dockT = Ui.Switch(d, ref y, 62, "Ganti taskbar Windows dengan dock", "Taskbar Windows kembali saat pilihan ini atau Dynamic Island dimatikan.", false, v => { if (!dockSync) SetDock(v); });
+        Ui.Lbl(p, "Yang bisa dilakukan", 34, 378, 600, 26, 11.5, true); var g = Ui.CardAt(p, 32, 408, 760, 234); g.Lines.Add(78); g.Lines.Add(156);
+        var isi = new[] { "\uE8D6", "Musik", "Lihat dan atur lagu yang diputar", "\uE721", "Pencarian", "Alt + Spasi", "\uE70B", "Catatan", "Tulis cepat dan pasang pengingat", "\uE77F", "Papan klip", "Temukan lagi yang pernah disalin", "\uE722", "Tangkapan layar", "Ctrl + Print Screen", "\uE71D", "Dock", "Win + 1 sampai 9 membuka aplikasi" };
+        for (int i = 0; i < 6; i++) { int x = 24 + i % 2 * 372, yy = i / 2 * 78; var ic = Ui.Lbl(g, isi[i * 3], x, yy + 26, 30, 28, 10, false, Ui.Accent); ic.Font = new Font("Segoe MDL2 Assets", Ui.S(20), GraphicsUnit.Pixel); Ui.Lbl(g, isi[i * 3 + 1], x + 44, yy + 17, 290, 22, 10.5, true); Ui.Lbl(g, isi[i * 3 + 2], x + 44, yy + 40, 290, 20, 9, false, Ui.Muted); }
     }
     Toggle dockT; bool dockSync, dockBusy; bool? dockOn;
     void DockUi() { dockSync = true; bool ok = PixelPerch.Supported && PixelPerch.Installed && !islBusy && !dockBusy; dockT.Checked = dockOn == true; dockT.Enabled = ok; dockSync = false; foreach (var v in isl) v.Art.Dock_ = dockOn == true || !PixelPerch.Installed; }
@@ -170,29 +169,27 @@ partial class Main_
     }
 
     // ---------- Beranda
-    Label hello, helloSub; Ring ring; Meter cpuM, diskM; Btn bFix; string warnText = ""; int driveBad, freePct = 100;
+    Label hello, helloSub, gameState; Ring ring; Meter cpuM, diskM; Btn bFix; string warnText = ""; int driveBad, freePct = 100;
     void Home(Panel p)
     {
-        hello = Ui.Lbl(p, "", 28, 18, 540, 36, 18, true); helloSub = Ui.Lbl(p, "", 29, 55, 540, 38, 10, false, Ui.Muted); bFix = Ui.Button(p, "Lihat drive", 582, 26, 130, () => Go(2)); bFix.Visible = false;
-        IslandCard(p, 100, true);
+        // Urutan baca: keadaan PC, satu tindakan utama, lalu fitur
+        hello = Ui.Lbl(p, "", 30, 24, 540, 44, 23, true); helloSub = Ui.Lbl(p, "", 33, 70, 530, 22, 10.5, false, Ui.Muted); tuneInfo = Ui.Lbl(p, "", 33, 94, 530, 22, 9.5, false, Ui.Muted);
+        bTune = Ui.Button(p, "Rapikan PC", 612, 30, 180, Tune, true, 48); bTune.Font = Ui.F(11.5, true); bFix = Ui.Button(p, "Lihat drive", 612, 84, 180, () => Go(2)); bFix.Visible = false;
+        IslandCard(p, 132, true);
 
-        var g = Ui.CardAt(p, 28, 290, 334, 144); Ui.Lbl(g, "Mode Game", 20, 14, 240, 26, 12.5, true); gameInfo = Ui.Lbl(g, "", 20, 42, 296, 50, 9.5, false, Ui.Muted); bGame = Ui.Button(g, "Nyalakan", 20, 98, 140, ToggleGame); Ui.Button(g, "Daftar game", 170, 98, 120, () => Go(3));
-        var t = Ui.CardAt(p, 378, 290, 334, 144); Ui.Lbl(t, "Tune up 1 klik", 20, 14, 240, 26, 12.5, true); tuneInfo = Ui.Lbl(t, "", 20, 42, 296, 50, 9.5, false, Ui.Muted); bTune = Ui.Button(t, "Jalankan", 20, 98, 140, Tune); Ui.Button(t, "Pilih isinya", 170, 98, 120, () => Go(1));
+        var g = Ui.CardAt(p, 32, 344, 372, 158); Ui.Lbl(g, "Mode Game", 24, 20, 200, 30, 14, true); gameState = Ui.Lbl(g, "", 228, 24, 120, 22, 10, true, Ui.Muted); gameState.TextAlign = ContentAlignment.TopRight; gameInfo = Ui.Lbl(g, "", 25, 52, 324, 42, 9.5, false, Ui.Muted); bGame = Ui.Button(g, "Nyalakan", 24, 102, 130, ToggleGame, false, 38); Ui.Button(g, "Atur", 164, 102, 80, () => Go(3), false, 38);
+        var c = Ui.CardAt(p, 420, 344, 372, 158); ring = Ui.At(new Ring(), 22, 26, 106, 106); c.Controls.Add(ring); ramBig = Ui.Lbl(c, "", 146, 20, 210, 28, 13, true); ramSub = Ui.Lbl(c, "", 147, 48, 210, 20, 9.5, false, Ui.Muted); ramResult = Ui.Lbl(c, "", 147, 68, 212, 32, 8.5, false, Ui.Good); bRam = Ui.Button(c, "Bersihkan RAM", 146, 102, 146, () => CleanRam(false), false, 38);
 
-        var c = Ui.CardAt(p, 28, 448, 440, 176); Ui.Lbl(c, "RAM", 20, 12, 120, 24, 11, true); ring = Ui.At(new Ring(), 20, 46, 108, 108); c.Controls.Add(ring);
-        ramBig = Ui.Lbl(c, "", 148, 14, 150, 24, 11, true); ramSub = Ui.Lbl(c, "", 148, 38, 150, 20, 9, false, Ui.Muted); bRam = Ui.Button(c, "Bersihkan RAM", 300, 14, 124, () => CleanRam(false));
-        topN = new Label[3]; topV = new Label[3]; for (int i = 0; i < 3; i++) { topN[i] = Ui.Lbl(c, "", 148, 68 + i * 23, 176, 21, 9.5); topN[i].AutoEllipsis = true; topV[i] = Ui.Lbl(c, "", 326, 68 + i * 23, 98, 21, 9.5, false, Ui.Muted); topV[i].TextAlign = ContentAlignment.TopRight; }
-        ramResult = Ui.Lbl(c, "", 148, 141, 276, 30, 8.5, false, Ui.Good);
-
-        var m = Ui.CardAt(p, 484, 448, 228, 176); cpu = Ui.Lbl(m, "", 18, 12, 196, 22, 10); cpuM = Ui.At(new Meter(), 18, 36, 192, 7); m.Controls.Add(cpuM); disk = Ui.Lbl(m, "", 18, 58, 196, 22, 10); diskM = Ui.At(new Meter(), 18, 82, 192, 7); m.Controls.Add(diskM);
-        Ui.Lbl(m, "Kesehatan drive", 18, 106, 196, 20, 9, false, Ui.Muted); driveInfo = Ui.Lbl(m, "", 18, 126, 196, 42, 10, true);
-        var other = Sys.OtherLoginUser(); if (!Sys.IsAdmin) warnText = "Berjalan tanpa hak Administrator, sebagian fungsi tidak akan bekerja."; else if (other != null) warnText = "Berjalan sebagai " + Environment.UserName + ", bukan " + other + ". Setelan dan file milik " + other + " tidak tersentuh.";
+        var m = Ui.CardAt(p, 32, 518, 760, 104); Ui.Lbl(m, "Prosesor", 24, 18, 90, 20, 9.5, false, Ui.Muted); cpu = Ui.Lbl(m, "", 114, 16, 106, 24, 11, true); cpu.TextAlign = ContentAlignment.TopRight; cpuM = Ui.At(new Meter { Hot = true }, 24, 48, 196, 8); m.Controls.Add(cpuM);
+        Ui.Lbl(m, "Drive " + Sys.WinDir.Substring(0, 2), 272, 18, 76, 20, 9.5, false, Ui.Muted); disk = Ui.Lbl(m, "", 350, 16, 118, 24, 11, true); disk.TextAlign = ContentAlignment.TopRight; diskM = Ui.At(new Meter { Hot = true }, 272, 48, 196, 8); m.Controls.Add(diskM);
+        Ui.Lbl(m, "Kesehatan drive", 520, 18, 200, 20, 9.5, false, Ui.Muted); driveInfo = Ui.Lbl(m, "", 519, 38, 220, 24, 12, true); ramTop = Ui.Lbl(m, "", 24, 72, 712, 20, 9, false, Ui.Muted); ramTop.AutoEllipsis = true;
+        var other = Sys.OtherLoginUser(); if (!Sys.IsAdmin) warnText = "Berjalan tanpa hak Administrator, sebagian fungsi tidak akan bekerja."; else if (other != null) warnText = "Berjalan sebagai " + Environment.UserName + ", bukan " + other + ".";
         TuneUi();
     }
     // Satu kalimat yang menjawab: apakah PC saya baik-baik saja?
     void HelloUi(int ram)
     {
         var l = new System.Collections.Generic.List<string>(); if (driveBad > 0) l.Add(driveBad == 1 ? "Satu drive perlu diperhatikan. Cadangkan data pentingnya." : driveBad + " drive perlu diperhatikan. Cadangkan data pentingnya."); if (freePct < 10) l.Add("Drive Windows hampir penuh, tersisa " + freePct + "%."); if (ram >= 90) l.Add("RAM hampir penuh. Tutup aplikasi yang tidak dipakai."); if (warnText != "") l.Add(warnText);
-        hello.Text = l.Count == 0 ? "PC Anda dalam kondisi baik" : l.Count == 1 ? "Ada satu hal yang perlu dicek" : "Ada " + l.Count + " hal yang perlu dicek"; helloSub.Text = l.Count == 0 ? "Tidak ada yang perlu dilakukan sekarang." : l[0]; helloSub.ForeColor = l.Count == 0 ? Ui.Muted : Ui.Warn; bFix.Visible = driveBad > 0;
+        hello.Text = l.Count == 0 ? "PC Anda baik-baik saja" : l.Count == 1 ? "Ada satu hal untuk dicek" : "Ada " + l.Count + " hal untuk dicek"; helloSub.Text = l.Count == 0 ? "Tidak ada yang perlu dilakukan sekarang." : l[0]; helloSub.ForeColor = l.Count == 0 ? Ui.Muted : Ui.Warn; bFix.Visible = driveBad > 0;
     }
 }

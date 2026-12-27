@@ -117,7 +117,7 @@ TINGKAT = {1: "Mendesak", 2: "Penting", 3: "Perlu dicek", 4: "Catatan"}
 def komentar(r, terbaru):
     if r is None:
         return ("<!-- analisis-bernka -->\nTerima kasih sudah menulis. Laporan aplikasinya belum terbaca, jadi masukan ini akan dibaca manual.\n\n"
-                "Kalau masalahnya soal error atau performa, buka menu **Performa > Kirim masukan** di aplikasi, klik **Salin dan buka GitHub**, lalu tempel hasilnya di kolom **Laporan aplikasi** dengan mengedit issue ini."), ["perlu-laporan"]
+                "Kalau masalahnya soal error atau performa, buka menu **Pengaturan > Laporan > Kirim masukan** di aplikasi, klik **Salin dan buka GitHub**, lalu tempel hasilnya di kolom **Laporan aplikasi** dengan mengedit issue ini."), ["perlu-laporan"]
     h, k, pc = periksa(r, terbaru), kamus(r, "keandalan"), kamus(r, "pc")
     gpu = ", ".join(teks(x, 50) for x in pc.get("gpu")[:2]) if isinstance(pc.get("gpu"), list) else ""
     o = ["<!-- analisis-bernka -->", "Terima kasih, laporannya sudah terbaca. Ini hasil pemeriksaan otomatis; keputusan akhirnya tetap dari pengembang.", "",

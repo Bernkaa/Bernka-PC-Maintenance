@@ -24,7 +24,7 @@ class Config
     public Dictionary<string, bool> Clean = new Dictionary<string, bool>();
     public Dictionary<string, List<string>> Backup = new Dictionary<string, List<string>>();
     public bool IslandAsked = false, DockAsked = false;
-    public string LastGame = "", MeasureAfter = "";   // hasil ukur sebelum waktu ini diabaikan (tombol Ukur ulang)
+    public string Theme = "ikut", LastGame = "", MeasureAfter = "";   // hasil ukur sebelum waktu ini diabaikan (tombol Ukur ulang)
     public string LastTune = ""; public long LastFreed = 0, TotalFreed = 0;
     public string LastCheck = "", LastSeen = "", SkipVersion = "";
     public string LastDrive = ""; public Dictionary<string, string> Drives = new Dictionary<string, string>();   // hasil pemeriksaan drive terakhir

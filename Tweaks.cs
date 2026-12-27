@@ -60,23 +60,23 @@ static class Tweaks
         const string mouse = @"Control Panel\Mouse", cdm = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", gd = @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", wm = @"Control Panel\Desktop\WindowMetrics";
         return new List<Tweak>
         {
-            new Tweak { Id = "gamemode", Title = "Game Mode Windows", Recommended = true, Note = "Windows mendahulukan game dan menahan pembaruan driver saat bermain.",
+            new Tweak { Id = "gamemode", Title = "Dahulukan game di Windows", Recommended = true, Note = "Windows mendahulukan game dan menahan pembaruan driver saat bermain.",
                 Vals = new[] { U(@"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1, null) } },
-            new Tweak { Id = "dvr", Title = "Matikan perekaman latar Xbox", Recommended = true, Note = "Perekaman Game Bar di latar memakai GPU terus-menerus. Jangan nyalakan bila Anda merekam dengan Win+Alt+R.",
+            new Tweak { Id = "dvr", Title = "Tanpa perekaman latar Xbox", Recommended = true, Note = "Perekaman Game Bar di latar memakai GPU terus-menerus. Jangan nyalakan bila Anda merekam dengan Win+Alt+R.",
                 Vals = new[] { U(@"System\GameConfigStore", "GameDVR_Enabled", 0, 1), U(@"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0, 1) } },
             new Tweak { Id = "hags", Title = "Penjadwalan GPU oleh perangkat keras", Note = "Diperlukan DLSS Frame Generation dan bisa menurunkan latensi. Hasilnya berbeda per GPU. Perlu restart.",
                 Vals = new[] { M(gd, "HwSchMode", 2, 1) }, Supported = () => M(gd, "HwSchMode", null, null).Get() != null },
-            new Tweak { Id = "mouse", Title = "Matikan akselerasi mouse", Note = "Gerakan kursor jadi sebanding dengan gerakan tangan. Cocok untuk game FPS, tetapi kursor desktop akan terasa berbeda.",
+            new Tweak { Id = "mouse", Title = "Gerakan mouse apa adanya", Note = "Akselerasi dimatikan, jadi kursor mengikuti tangan. Cocok untuk game tembak-tembakan, tetapi kursor desktop terasa berbeda.",
                 Vals = new[] { U(mouse, "MouseSpeed", "0", "1"), U(mouse, "MouseThreshold1", "0", "6"), U(mouse, "MouseThreshold2", "0", "10") },
                 After = () => SystemParametersInfo(4, 0, new[] { I(U(mouse, "MouseThreshold1", null, null).Get(), 6), I(U(mouse, "MouseThreshold2", null, null).Get(), 10), I(U(mouse, "MouseSpeed", null, null).Get(), 1) }, 0) },
-            new Tweak { Id = "transp", Title = "Matikan efek transparan", Note = "Meringankan GPU terintegrasi atau lama.",
+            new Tweak { Id = "transp", Title = "Tanpa efek transparan", Note = "Meringankan GPU terintegrasi atau lama.",
                 Vals = new[] { U(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 0, 1) } },
-            new Tweak { Id = "anim", Title = "Matikan animasi jendela", Note = "Jendela langsung muncul tanpa animasi saat dibuka dan dikecilkan.",
+            new Tweak { Id = "anim", Title = "Tanpa animasi jendela", Note = "Jendela langsung muncul tanpa animasi saat dibuka dan dikecilkan.",
                 Vals = new[] { U(wm, "MinAnimate", "0", "1") },
                 After = () => SystemParametersInfo(0x49, 8, new[] { 8, I(U(wm, "MinAnimate", null, null).Get(), 1) }, 0) },
-            new Tweak { Id = "bgapps", Title = "Matikan aplikasi Store di latar", Note = "Khusus Windows 10. Aplikasi Store tidak lagi memberi notifikasi saat tertutup.",
+            new Tweak { Id = "bgapps", Title = "Tanpa aplikasi Store di latar", Note = "Khusus Windows 10. Aplikasi Store tidak lagi memberi notifikasi saat tertutup.",
                 Vals = new[] { U(@"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 1, 0) }, Supported = () => Build < 22000 },
-            new Tweak { Id = "ads", Title = "Matikan saran dan aplikasi promosi", Recommended = true, Note = "Windows berhenti menampilkan saran di Start dan memasang aplikasi promosi diam-diam.",
+            new Tweak { Id = "ads", Title = "Tanpa saran dan aplikasi promosi", Recommended = true, Note = "Windows berhenti menampilkan saran di Start dan memasang aplikasi promosi diam-diam.",
                 Vals = new[] { U(cdm, "SilentInstalledAppsEnabled", 0, 1), U(cdm, "SystemPaneSuggestionsEnabled", 0, 1), U(cdm, "SoftLandingEnabled", 0, 1), U(cdm, "SubscribedContent-338388Enabled", 0, 1), U(cdm, "SubscribedContent-338389Enabled", 0, 1) } },
         };
     }

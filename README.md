@@ -2,7 +2,7 @@
 
 *[English summary below](#english)*
 
-Pembersih RAM, tune up 1 klik, pemeriksaan kesehatan hard disk dan SSD, dan Mode Game untuk Windows 10 dan 11. Gratis, tanpa iklan, tanpa telemetri, berlisensi MIT.
+Pembersih RAM, rapikan PC 1 klik, pemeriksaan kesehatan hard disk dan SSD, dan Mode Game untuk Windows 10 dan 11. Gratis, tanpa iklan, tanpa telemetri, berlisensi MIT.
 
 **[Unduh Bernka-PC-Maintenance-Setup.exe (versi terbaru)](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases/latest/download/Bernka-PC-Maintenance-Setup.exe)**
 
@@ -14,14 +14,13 @@ Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**
 
 | Menu | Isi |
 | --- | --- |
-| Beranda | Peta RAM (dipakai, cache, kosong), tombol **Bersihkan RAM**, pemakai RAM terbesar |
-| Perawatan | Tune up 1 klik: file sementara, cache browser, laporan error, DNS, TRIM SSD, RAM. Opsional: Recycle Bin, sisa Windows Update, DISM + SFC. Cache shader game tidak pernah dihapus |
-| Kesehatan Drive | Kondisi, sisa umur, suhu, jam pakai, sektor rusak, rincian SMART, dan uji baca |
-| Mode Game | Paket daya High performance, jeda layanan latar, tutup aplikasi pilihan, naikkan prioritas game, siapkan file game di RAM. Bisa menyala sendiri saat game dibuka |
-| Setelan Windows | Game Mode, perekaman latar Xbox, penjadwalan GPU, akselerasi mouse, animasi, dan lainnya |
-| Performa | Dampak Mode Game pada FPS, keandalan aplikasi, dan kirim masukan |
-| Startup | Pilih aplikasi yang ikut berjalan saat Windows dinyalakan |
-| Pembaruan | Cek sekali sehari dari GitHub Releases, pasang dengan satu klik |
+| Beranda | Keadaan PC dalam satu kalimat, tombol **Rapikan PC**, Dynamic Island Mode, Mode Game, RAM, dan drive |
+| Rapikan PC | 1 klik: file sementara, laporan error, cache browser, DNS, TRIM SSD, RAM. Bila perlu: Recycle Bin, sisa Windows Update, DISM + SFC. Cache shader game tidak pernah dihapus |
+| Game | **Mode Game**: paket daya High performance, jeda layanan latar, prioritas game, siapkan file game di RAM, tutup aplikasi pilihan. **Hasil FPS**: perbandingan dengan dan tanpa Mode Game |
+| Kesehatan drive | Kondisi, sisa umur, suhu, jam pakai, sektor rusak, rincian SMART, dan uji baca |
+| Dynamic Island | Pulau di atas layar dan dock pengganti taskbar |
+| Windows | **Setelan**: perekaman latar Xbox, penjadwalan GPU, akselerasi mouse, animasi, dan lainnya. **Saat dinyalakan**: aplikasi yang ikut terbuka bersama Windows |
+| Pengaturan | **Umum**: tema terang atau gelap, perilaku, RAM otomatis. **Pembaruan** dari GitHub Releases. **Laporan**: keandalan aplikasi dan kirim masukan |
 
 ![Kesehatan Drive](docs/kesehatan-drive.png)
 
@@ -51,7 +50,7 @@ Sisa umur SSD adalah hitungan pabrik berdasarkan jumlah penulisan, bukan ramalan
 
 ## Performa dan masukan
 
-Nyalakan Mode Game lalu main sekitar 7 menit: aplikasi mengukur sendiri FPS game DirectX yang terdaftar, dengan dan tanpa Mode Game, dalam satu sesi. Semua catatan disimpan di PC Anda. Tidak ada yang dikirim otomatis. Untuk melaporkan masalah, buka **Performa > Kirim masukan**, baca isinya, lalu tempel sendiri di GitHub. Rincian log, cara mengukur, dan aturan analisisnya ada di [MASUKAN.md](MASUKAN.md).
+Nyalakan Mode Game lalu main sekitar 7 menit: aplikasi mengukur sendiri FPS game DirectX yang terdaftar, dengan dan tanpa Mode Game, dalam satu sesi. Semua catatan disimpan di PC Anda. Tidak ada yang dikirim otomatis. Untuk melaporkan masalah, buka **Pengaturan > Laporan > Kirim masukan**, baca isinya, lalu tempel sendiri di GitHub. Rincian log, cara mengukur, dan aturan analisisnya ada di [MASUKAN.md](MASUKAN.md).
 
 ## Dynamic Island Mode
 
@@ -64,7 +63,7 @@ Pulau kecil di atas layar untuk musik, pencarian, catatan, dan papan klip, dinya
 - Hanya versi terbaru yang bisa diunduh. File versi lama dihapus otomatis setiap ada rilis baru.
 - Game Steam yang terpasang masuk ke daftar Mode Game secara otomatis. Aplikasi hanya membaca daftar pustaka Steam di PC, tidak membuka akun Steam. Bisa diabaikan per game atau dimatikan.
 - Semua perubahan setelan bisa dikembalikan. Nilai aslinya dicatat sebelum diubah, dan saat aplikasi dihapus Anda ditawari untuk memulihkannya.
-- File yang dihapus oleh tune up tidak masuk Recycle Bin. Yang dihapus hanya file sementara, cache, dan laporan error.
+- File yang dihapus saat merapikan PC tidak masuk Recycle Bin. Yang dihapus hanya file sementara, cache, dan laporan error.
 - Cache RAM bukan sampah. Windows memakainya supaya aplikasi terbuka lebih cepat, jadi bersihkan seperlunya, misalnya sebelum membuka game berat.
 - Peningkatan FPS bergantung pada PC, dan paling terasa di PC dengan RAM pas-pasan atau banyak aplikasi latar.
 - Aplikasi ini tidak mematikan Windows Defender, Windows Update, atau page file, dan tidak memakai "registry cleaner".
