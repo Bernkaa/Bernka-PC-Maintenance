@@ -264,7 +264,8 @@ static class SelfTest
         });
         T("FPS: bandingkan dengan program DirectX", () =>
         {
-            using (var m = new FrameMeter()) { double el; m.Pids = new int[0]; Dx.Run(1.5, 16.6667, null, out el); Thread.Sleep(1500); Is(m.Stats() == null, "proses lain ikut tercatat"); m.Pids = new[] { Process.GetCurrentProcess().Id }; int n = Dx.Run(10, 16.6667, null, out el); Thread.Sleep(2500); var s = m.Stats(); Is(s != null, "tidak ada frame yang tercatat");
+            using (var m = new FrameMeter()) { double el; m.Pids = new int[0]; Dx.Run(1.5, 16.6667, null, out el); Thread.Sleep(5000);   // catatan Windows bisa datang terlambat di mesin uji yang lambat
+                 Is(m.Stats() == null, "proses lain ikut tercatat"); m.Pids = new[] { Process.GetCurrentProcess().Id }; int n = Dx.Run(10, 16.6667, null, out el); Thread.Sleep(2500); var s = m.Stats(); Is(s != null, "tidak ada frame yang tercatat");
                 Is(Math.Abs(s.Frames - n) <= Math.Max(3, n * .01), "tercatat " + s.Frames + " dari " + n); double real = n / el; Is(Math.Abs(s.Fps / real - 1) < .02, "terukur " + s.Fps + ", sebenarnya " + real); Is(s.Stutters >= 3 && s.Stutters <= 8, "sendatan " + s.Stutters); return s.Frames + " dari " + n + " frame, " + s.Fps.ToString("0.0") + " FPS (sebenarnya " + real.ToString("0.0") + "), " + s.Stutters + " sendatan, 1% low " + s.Low1.ToString("0.0"); }
         });
         T("Performa: sesi game dipecah per Mode Game", () =>
