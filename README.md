@@ -21,7 +21,7 @@ Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**
 | Defragment | Persentase data terpecah di tiap hard disk, lalu merapikannya dengan mesin defrag bawaan Windows. SSD hanya diberi TRIM, tidak pernah di-defrag |
 | Dynamic Island | Pulau di atas layar dan dock pengganti taskbar |
 | Windows | **Setelan**: perekaman latar Xbox, penjadwalan GPU, akselerasi mouse, animasi, dan lainnya. **Saat dinyalakan**: aplikasi yang ikut terbuka bersama Windows |
-| Pengaturan | **Umum**: bahasa Indonesia atau Inggris, tema terang atau gelap, perilaku, RAM otomatis. **Pembaruan** dari GitHub Releases. **Laporan**: keandalan aplikasi dan kirim masukan |
+| Pengaturan | **Umum**: bahasa Indonesia atau Inggris, tema terang atau gelap, perilaku, RAM otomatis. **Pembaruan** otomatis dari GitHub Releases saat PC tidak dipakai (bisa dimatikan). **Laporan**: keandalan aplikasi dan kirim masukan |
 
 ![Kesehatan Drive](docs/kesehatan-drive.png)
 

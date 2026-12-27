@@ -87,8 +87,8 @@ jobs:
           $b = Start-Process $e '--tunggu' -PassThru; Start-Sleep 4; if ($b.HasExited -or $a.HasExited) { throw 'Salinan baru tidak menunggu' }
           [Threading.EventWaitHandle]::OpenExisting('BernkaPC.Tutup').Set() | Out-Null; Start-Sleep 10; $q = @(Jalan); if (-not $a.HasExited -or $q.Count -ne 1 -or $q[0].Id -ne $b.Id -or -not $b.MainWindowHandle) { throw "Buka ulang gagal: $($q.Count) proses" }; $a = $b; $null = $a.Handle
           # Pembaruan saat aplikasi terbuka: menutup dengan rapi, menimpa, lalu membuka lagi
-          $s = Start-Process $setup '--pasang --buka --diam' -PassThru; $null = $s.Handle; if (-not $s.WaitForExit(90000)) { throw 'Pembaruan macet' }; if ($s.ExitCode) { throw 'Pembaruan gagal' }
-          if (-not $a.HasExited) { throw 'Aplikasi lama tidak menutup' }; Start-Sleep 5; if ((Jalan).Count -ne 1) { throw 'Tidak dibuka lagi setelah pembaruan' }
+          $s = Start-Process $setup '--pasang --buka --diam --tray' -PassThru; $null = $s.Handle; if (-not $s.WaitForExit(90000)) { throw 'Pembaruan macet' }; if ($s.ExitCode) { throw 'Pembaruan gagal' }
+          if (-not $a.HasExited) { throw 'Aplikasi lama tidak menutup' }; Start-Sleep 5; $q = @(Jalan); if ($q.Count -ne 1) { throw 'Tidak dibuka lagi setelah pembaruan' }; if ($q[0].MainWindowHandle -ne 0) { throw 'Pembaruan otomatis memunculkan jendela' }
           $p = Start-Process $e '--hapus --diam' -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(90000)) { throw 'Penghapusan macet' }; if ($p.ExitCode) { throw 'Penghapusan gagal' }; Start-Sleep 8
           if ((Jalan).Count) { throw 'Aplikasi masih berjalan setelah dihapus' }; if (Test-Path $d) { throw "Folder tersisa: $(Get-ChildItem $d -Recurse)" }
           if (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BernkaPCUtility') { throw 'Registry tersisa' }

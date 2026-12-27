@@ -18,7 +18,7 @@ using System.Web.Script.Serialization;
 class Config
 {
     public bool AutoRam = false; public int AutoRamPercent = 85;
-    public bool CloseToTray = true, TrayHint = false, AutoGame = true, AutoUpdate = true, PerfLog = true, AutoMeasure = true, Preload = true, ShareGames = true, SteamGames = true;
+    public bool CloseToTray = true, TrayHint = false, AutoGame = true, AutoUpdate = true, AutoInstall = true, PerfLog = true, AutoMeasure = true, Preload = true, ShareGames = true, SteamGames = true;
     public List<string> SteamOff = new List<string>();   // appid Steam yang diabaikan
     public bool GamePower = true, GameServices = true, GameRam = true, GamePriority = true, GameQuiet = true;
     public List<string> Games = new List<string>(), CloseApps = new List<string>();
@@ -31,7 +31,7 @@ class Config
     public Dictionary<string, string> GrafisSejak = new Dictionary<string, string>();   // nama game -> waktu|tingkat
     public List<string> RecentGames = new List<string>(), Ringan = new List<string>();   // Ringan = game yang terukur lebih lambat dengan Mode Game
     public string LastTune = ""; public long LastFreed = 0, TotalFreed = 0;
-    public string LastCheck = "", LastSeen = "", SkipVersion = "";
+    public string LastCheck = "", LastSeen = "", SkipVersion = "", AutoTry = "";   // AutoTry = percobaan pasang otomatis terakhir: versi|tanggal|kali
     public string LastDrive = ""; public Dictionary<string, string> Drives = new Dictionary<string, string>(), Defrags = new Dictionary<string, string>();   // hasil pemeriksaan drive terakhir
     // Keadaan sebelum Mode Game aktif. Tetap tersimpan bila aplikasi mati mendadak, lalu dipulihkan saat dibuka lagi.
     public bool GameActive = false; public string OldPlan = ""; public List<string> StoppedServices = new List<string>(), Lowered = new List<string>();
@@ -149,6 +149,12 @@ static class Sys
         }
         catch { return null; }
     }
+    [StructLayout(LayoutKind.Sequential)] struct LastInput { public int Size; public uint Time; }
+    [DllImport("user32")] static extern bool GetLastInputInfo(ref LastInput i);
+    [DllImport("shell32")] static extern int SHQueryUserNotificationState(out int s);
+    public static double IdleSeconds { get { var i = new LastInput { Size = 8 }; return GetLastInputInfo(ref i) ? unchecked((uint)Environment.TickCount - i.Time) / 1000.0 : 0; } }
+    // Game, video, atau presentasi sedang memenuhi layar
+    public static bool FullScreen { get { int s; return SHQueryUserNotificationState(out s) == 0 && s >= 2 && s <= 4; } }
     public static string WinDir { get { return Environment.GetFolderPath(Environment.SpecialFolder.Windows); } }
     public static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
     public static string Exe { get { return System.Reflection.Assembly.GetExecutingAssembly().Location; } }

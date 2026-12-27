@@ -25,9 +25,13 @@ static class Program
         try
         {
             if (args.Contains("--hapus")) return Setup.Uninstall(args.Contains("--diam"));
-            if (args.Contains("--pasang")) { Setup.Install(args.Contains("--desktop")); if (args.Contains("--buka")) Setup.Launch(); return 0; }
+            if (args.Contains("--pasang")) { Setup.Install(args.Contains("--desktop")); if (args.Contains("--buka")) Setup.Launch(args.Contains("--tray")); return 0; }
         }
-        catch (Exception e) { Log.Write(e.ToString()); if (!args.Contains("--diam")) MessageBox.Show(e.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return 1; }
+        catch (Exception e)
+        {
+            Log.Write(e.ToString()); if (args.Contains("--pasang") && args.Contains("--buka") && File.Exists(Setup.Target)) try { Setup.Launch(args.Contains("--tray")); } catch (Exception x) { Log.Write(x.Message); }   // pembaruan gagal: versi lama dibuka lagi
+            if (!args.Contains("--diam")) MessageBox.Show(e.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); return 1;
+        }
         if (Setup.IsSetupFile) { do { SetupForm.Ulang = false; Application.Run(new SetupForm()); } while (SetupForm.Ulang); return 0; }
         bool mine; using (var mx = new Mutex(true, "BernkaPC.Satu", out mine)) using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "BernkaPC.Tampilkan")) using (var close = new EventWaitHandle(false, EventResetMode.AutoReset, CloseEvent))
         {
@@ -140,7 +144,8 @@ partial class Main_ : Form
         var c = Config.Cur;
         if (c.AutoRam && m.Percent >= c.AutoRamPercent && !ramBusy && !tuneBusy && DateTime.UtcNow - lastAuto > TimeSpan.FromMinutes(10)) { lastAuto = DateTime.UtcNow; CleanRam(false, true); }
         if (n_ % 900 == 0 && c.LastDrive != "" && c.LastDrive != DateTime.Today.ToString("yyyy-MM-dd") && !GameMode.Active) LoadDrives();
-        if (n_ % 900 == 0 && !Visible && !tuneBusy && !GameMode.Active) AutoUpdate();   // tetap dicek walau berhari-hari di tray
+        if (c.AutoUpdate && Perf.Clock > nextCheck && !tuneBusy && !GameMode.Active && (!Visible || c.AutoInstall)) { nextCheck = Perf.Clock + 10800; Check(false); }   // tiap 3 jam, juga saat berhari-hari di tray
+        if (n_ % 15 == 0) AutoInstall();
         if (n_ % 300 == 0) LoadSteam();   // game yang baru dipasang dari Steam ikut terdeteksi
         if (hasGames && (c.AutoGame || c.PerfLog || c.Preload) && !watching && !gameBusy)
         {
@@ -357,18 +362,38 @@ partial class Main_ : Form
     }
 
     // ---------- Pembaruan
+    Toggle autoT;
     void Update_(Panel p)
     {
         var c = Ui.CardAt(p, 32, 88, 760, 104); Ui.Lbl(c, Tr("Versi ") + AppInfo.Version, 24, 16, 350, 32, 15, true); uState = Ui.Lbl(c, Tr("Belum diperiksa."), 25, 50, 350, 34, 10, false, Ui.Muted);
         uCheck = Ui.Button(c, Tr("Periksa pembaruan"), 566, 30, 170, () => Check(true), false, 44); uInstall = Ui.Button(c, Tr("Unduh dan pasang"), 386, 30, 170, Install, true, 44); uInstall.Visible = false; uBar = Ui.At(new Meter(), 25, 88, 340, 8); uBar.Visible = false; c.Controls.Add(uBar);
-        Ui.Lbl(p, Tr("Yang baru"), 34, 210, 300, 26, 11.5, true); Ui.Reader(p, AppInfo.NotesText(), 36, 244, 756, 356);
+        var g = Ui.Group(p, 32, 204, 760); int y = 0; Ui.Switch(g, ref y, 54, Tr("Pasang pembaruan otomatis"), Tr("Dipasang sendiri saat PC tidak dipakai, dan tidak pernah saat Anda bermain."), Config.Cur.AutoInstall, v => { Config.Cur.AutoInstall = v; if (v && !Config.Cur.AutoUpdate) { Config.Cur.AutoUpdate = true; if (autoT != null) autoT.Checked = true; } Config.Save(); });
+        Ui.Lbl(p, Tr("Yang baru"), 34, 278, 300, 26, 11.5, true); Ui.Reader(p, AppInfo.NotesText(), 36, 312, 756, 288);
         Ui.Button(p, Tr("Lisensi"), 32, 618, 110, () => { using (var d = new NotesForm(Tr("Lisensi MIT"), AppInfo.LicenseText)) d.ShowDialog(this); }, false, 42);
         Ui.Button(p, Tr("Halaman GitHub"), 152, 618, 160, () => Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"https://github.com/" + AppInfo.Repo + "\"")), false, 42);
+    }
+    double nextCheck = Perf.Clock + 600; string siap;
+    static readonly double IdleHidden = 60, IdleOpen = 600;
+    // Memasang versi baru tanpa bertanya, hanya saat tidak ada yang terganggu: diunduh di latar, lalu dipasang setelah PC tidak disentuh
+    void AutoInstall()
+    {
+        var c = Config.Cur; var r = found; if (r == null || updBusy || !c.AutoUpdate || !c.AutoInstall || !Updater.MayTry(c.AutoTry, r.Version, DateTime.Today)) return;
+        if (GameMode.Active || GameList.Running().Count > 0) return;
+        if (siap == null)
+        {
+            updBusy = true; uCheck.Enabled = uInstall.Enabled = false; Bg(() => Perf.Time("unduh_pembaruan", () => { var f = Updater.Download(r, _ => { }); Updater.SameSigner(f); return f; }), f => { updBusy = false; uCheck.Enabled = uInstall.Enabled = true; siap = f; },
+                x => { updBusy = false; uCheck.Enabled = uInstall.Enabled = true; c.AutoTry = Updater.NextTry(c.AutoTry, r.Version, DateTime.Today); Config.Save(); uState.ForeColor = Ui.Warn; uState.Text = x.Message; Log.Write("Pembaruan otomatis: " + x.Message); }); return;
+        }
+        bool open = Visible && WindowState != FormWindowState.Minimized; if (tuneBusy || ramBusy || gameBusy || dBusy || fBusy || islBusy || dockBusy || bBusy || Defrag.Busy || OwnedForms.Any(f => f.Modal) || Sys.IdleSeconds < (open ? IdleOpen : IdleHidden) || Sys.FullScreen) return;
+        if (!File.Exists(siap) || Updater.Hash(siap) != r.Sha256) { siap = null; return; }
+        c.AutoTry = Updater.NextTry(c.AutoTry, r.Version, DateTime.Today); Config.Save(); Log.Write("Memasang versi " + r.Version + " otomatis"); updBusy = true;
+        try { Process.Start(new ProcessStartInfo(siap, "--pasang --buka --diam" + (open ? "" : " --tray")) { UseShellExecute = false }); } catch (Exception x) { updBusy = false; Log.Write("Pembaruan otomatis: " + x.Message); return; }
+        quit = forced = true; Close();
     }
     void AutoUpdate()
     {
         var c = Config.Cur; if (c.LastSeen != AppInfo.Version) { bool upd = c.LastSeen != ""; if (upd && Updater.Older(c.LastSeen, "1.6.0")) c.MeasureAfter = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");   // Mode Game berubah, jadi hasil lama tidak berlaku lagi
-            c.LastSeen = AppInfo.Version; Config.Save(); if (upd && c.IslandAsked) { Go(6); uState.Text = Tr("Berhasil diperbarui ke versi ") + AppInfo.Version + "."; } }
+            c.LastSeen = AppInfo.Version; Config.Save(); if (upd && c.IslandAsked) { Go(6); uState.Text = Tr("Berhasil diperbarui ke versi ") + AppInfo.Version + "."; if (hidden) Balon(4000, AppInfo.Name, uState.Text, ToolTipIcon.Info); } }
         var today = DateTime.Today.ToString("yyyy-MM-dd"); if (!c.AutoUpdate || c.LastCheck == today) return; Check(false);
     }
     void Check(bool manual)
@@ -381,7 +406,8 @@ partial class Main_ : Form
             else
             {
                 uState.ForeColor = Ui.Accent; uState.Text = Tr("Versi ") + r.Version + Tr(" tersedia (") + Sys.Size(r.Size) + ")."; verLbl.Text = Tr("Versi ") + r.Version + Tr(" tersedia"); verLbl.ForeColor = Ui.Accent;
-                if (!Visible) { if (Config.Cur.SkipVersion != r.Version) Balon(4000, AppInfo.Name, Tr("Versi ") + r.Version + Tr(" tersedia. Buka Pengaturan, Pembaruan."), ToolTipIcon.Info); }
+                if (!manual && Config.Cur.AutoInstall && Updater.MayTry(Config.Cur.AutoTry, r.Version, DateTime.Today)) uState.Text = Tr("Versi ") + r.Version + Tr(" akan dipasang sendiri saat PC tidak dipakai.");
+                else if (!Visible) { if (Config.Cur.SkipVersion != r.Version) Balon(4000, AppInfo.Name, Tr("Versi ") + r.Version + Tr(" tersedia. Buka Pengaturan, Pembaruan."), ToolTipIcon.Info); }
                 else if (manual || Config.Cur.SkipVersion != r.Version) using (var d = new NotesForm(Tr("Versi ") + r.Version + Tr(" tersedia"), r.Notes == "" ? Tr("Tidak ada catatan untuk rilis ini.") : r.Notes, Tr("Unduh dan pasang"), Tr("Nanti saja"))) if (d.ShowDialog(this) == DialogResult.OK) Install(); else { Config.Cur.SkipVersion = r.Version; Config.Save(); }
             }
         }, x => { updBusy = false; uCheck.Enabled = true; uState.ForeColor = manual ? Ui.Bad : Ui.Muted; uState.Text = x.Message; });
@@ -411,7 +437,7 @@ partial class Main_ : Form
         Ui.Lbl(p, Tr("Perilaku"), 34, 244, 400, 26, 11.5, true); var b = Ui.Group(p, 32, 272, 760); y = 0; Toggle self = null;
         var tg = Ui.Switch(b, ref y, 54, Tr("Mulai bersama Windows"), Tr("Terbuka tersembunyi di dekat jam, supaya Mode Game selalu siap."), false, v => { if (self == null || !self.Enabled) return; self.Enabled = false; Bg(() => { Startup.SelfSet(v); return true; }, _ => self.Enabled = true, x => { self.Checked = !v; self.Enabled = true; Ui.Info(this, x.Message); }); });
         tg.Enabled = false; Bg(() => Startup.SelfOn, on => { tg.Checked = on; tg.Enabled = true; self = tg; });
-        Ui.Switch(b, ref y, 54, Tr("Tetap berjalan saat ditutup"), Tr("Tombol X menyembunyikan aplikasi ke dekat jam. Untuk keluar, klik kanan ikonnya."), k.CloseToTray, v => { k.CloseToTray = v; Config.Save(); }); Ui.Switch(b, ref y, 54, Tr("Periksa pembaruan setiap hari"), Tr("Anda tetap ditanya sebelum memasang."), k.AutoUpdate, v => { k.AutoUpdate = v; Config.Save(); });
+        Ui.Switch(b, ref y, 54, Tr("Tetap berjalan saat ditutup"), Tr("Tombol X menyembunyikan aplikasi ke dekat jam. Untuk keluar, klik kanan ikonnya."), k.CloseToTray, v => { k.CloseToTray = v; Config.Save(); }); autoT = Ui.Switch(b, ref y, 54, Tr("Periksa pembaruan otomatis"), Tr("Cara memasangnya dipilih di tab Pembaruan."), k.AutoUpdate, v => { k.AutoUpdate = v; Config.Save(); });
         Ui.Lbl(p, "RAM", 34, 448, 400, 26, 11.5, true); var c = Ui.Group(p, 32, 476, 760); y = 0; Ui.Switch(c, ref y, 54, Tr("Lepas cache RAM otomatis"), Tr("Paling sering sekali per 10 menit. Biasanya tidak perlu, karena Windows sudah mengatur RAM sendiri."), k.AutoRam, v => { k.AutoRam = v; Config.Save(); });
         int at = y; Ui.Row(c, ref y, 54, Tr("Mulai saat RAM terpakai"), null, 330); var pct = new[] { 70, 80, 85, 90, 95 }; Ui.Choice(c, 740, at + 9, pct.Select(x => x + "%").ToArray(), Array.IndexOf(pct, k.AutoRamPercent), i => { k.AutoRamPercent = pct[i]; Config.Save(); });
         Ui.Button(p, Tr("Buka catatan aktivitas"), 32, 618, 190, () => { if (File.Exists(Log.FilePath)) Process.Start(Path.Combine(Environment.SystemDirectory, "notepad.exe"), "\"" + Log.FilePath + "\""); else Ui.Info(this, Tr("Belum ada catatan.")); }, false, 42);

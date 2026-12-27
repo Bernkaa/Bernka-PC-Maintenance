@@ -75,7 +75,7 @@ static class Setup
         }
         catch (Exception e) { Log.Write("Sisa RinganPC tidak terhapus semua: " + e.Message); }
     }
-    public static void Launch() { Process.Start(new ProcessStartInfo(Target) { UseShellExecute = false, WorkingDirectory = Dir }); }
+    public static void Launch(bool tray = false) { Process.Start(new ProcessStartInfo(Target, tray ? "--tray" : "") { UseShellExecute = false, WorkingDirectory = Dir }); }
 
     public static int Uninstall(bool quiet)
     {

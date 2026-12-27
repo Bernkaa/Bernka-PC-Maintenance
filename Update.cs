@@ -7,7 +7,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
@@ -16,7 +18,7 @@ using Dict = System.Collections.Generic.Dictionary<string, object>;
 // Satu-satunya tempat nomor versi. build.sh dan workflow rilis membacanya dari sini.
 static class AppInfo
 {
-    public const string Version = "1.11.0";
+    public const string Version = "1.12.0";
     public const string Name = "Bernka - PC Utility";
     public const string Repo = "Bernkaa/Bernka-PC-Maintenance";
     public const string License = "MIT License\n\nCopyright (c) 2026 Alvian William Yudhistira\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n";
@@ -25,6 +27,10 @@ static class AppInfo
     public static string LicenseText { get { return Regex.Replace(License + "\n\n" + IslandLicense, @"(?<!\n)\n(?!\n)", " "); } }
     static readonly string[][] NotesEn =
     {
+        new[] { "1.12.0", "December 27, 2026",
+            "Automatic updates: new versions download and install while the PC is idle, never while you play",
+            "Checks for a new version every 3 hours. Turn it off in Settings, Updates",
+            "If an update fails, the old version opens again" },
         new[] { "1.11.0", "December 27, 2026",
             "New Raise FPS page: lighten Unreal Engine game graphics in one click, undo it anytime, and compare the results",
             "Finds what limits FPS on the PC: RAM speed, games on a hard disk, monitor refresh rate, and apps that load the processor",
@@ -54,6 +60,10 @@ static class AppInfo
     };
     public static readonly string[][] Notes =
     {
+        new[] { "1.12.0", "27 Desember 2026",
+            "Pembaruan otomatis: versi baru diunduh dan dipasang sendiri saat PC tidak dipakai, tidak pernah saat bermain",
+            "Versi baru dicek tiap 3 jam. Bisa dimatikan di Pengaturan, Pembaruan",
+            "Bila pembaruan gagal, versi lama dibuka lagi" },
         new[] { "1.11.0", "27 Desember 2026",
             "Halaman baru Naikkan FPS: meringankan grafis game Unreal Engine dengan satu klik, bisa dikembalikan, dan hasilnya dibandingkan",
             "Mencari penahan FPS di PC: kecepatan RAM, game di hard disk, refresh rate monitor, dan aplikasi yang membebani prosesor",
@@ -215,6 +225,24 @@ static class Updater
             while ((n = src.Read(buf, 0, buf.Length)) > 0) { dst.Write(buf, 0, n); done += n; int p = total > 0 ? (int)Math.Min(100, done * 100 / total) : 0; if (p != last) { last = p; progress(p); } }
         }
     }
+    // Percobaan otomatis: sekali sehari, paling banyak tiga kali per versi, supaya pemasangan yang gagal tidak berulang terus
+    public static bool MayTry(string last, string version, DateTime today) { var p = (last ?? "").Split('|'); int n; if (p.Length != 3 || p[0] != version) return true; int.TryParse(p[2], out n); return n < 3 && p[1] != today.ToString("yyyy-MM-dd"); }
+    public static string NextTry(string last, string version, DateTime today) { var p = (last ?? "").Split('|'); int n = 0; if (p.Length == 3 && p[0] == version) int.TryParse(p[2], out n); return version + "|" + today.ToString("yyyy-MM-dd") + "|" + (n + 1); }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] class TrustFile { public int Size = Marshal.SizeOf(typeof(TrustFile)); public string Path; public IntPtr Handle, Known; }
+    [StructLayout(LayoutKind.Sequential)] class TrustData { public int Size = Marshal.SizeOf(typeof(TrustData)); public IntPtr Policy, Sip; public int Ui = 2, Revoke = 0, Union = 1; public IntPtr File; public int State = 0; public IntPtr StateData, Url; public int Flags = 0x1010, Context = 0; public IntPtr Signature; }   // tanpa tampilan, tanpa internet
+    [DllImport("wintrust")] static extern int WinVerifyTrust(IntPtr w, ref Guid action, TrustData d);
+    // Sidik jari penanda tangan, atau null bila file tidak bertanda tangan atau isinya sudah berubah.
+    // Sertifikat pengembang yang belum dikenal Windows tetap diterima di sini, karena yang dibandingkan adalah sidik jarinya.
+    public static string Signer(string file)
+    {
+        var f = new TrustFile { Path = file }; var p = Marshal.AllocHGlobal(f.Size); Marshal.StructureToPtr(f, p, false);
+        try { var g = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE"); int e = WinVerifyTrust(new IntPtr(-1), ref g, new TrustData { File = p }); if (e != 0 && e != unchecked((int)0x800B0109)) return null; return new X509Certificate2(X509Certificate.CreateFromSignedFile(file)).Thumbprint; }
+        catch (CryptographicException) { return null; }
+        finally { Marshal.DestroyStructure(p, typeof(TrustFile)); Marshal.FreeHGlobal(p); }
+    }
+    // Tanpa persetujuan orangnya, yang boleh dipasang hanya file dari penanda tangan yang sama dengan aplikasi ini
+    public static void SameSigner(string file, string own = null) { var me = Signer(own ?? Sys.Exe); if (me != null && Signer(file) != me) throw new Exception(Tr("Tanda tangan versi baru berbeda, jadi tidak dipasang otomatis.")); }
     public static string Hash(string file) { using (var s = File.OpenRead(file)) using (var h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant(); }
     // Catatan rilis GitHub ditulis dalam Markdown; tampilkan sebagai teks biasa
     public static string Plain(string md)
