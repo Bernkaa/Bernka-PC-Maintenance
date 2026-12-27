@@ -48,7 +48,15 @@ static class PixelPerch
             if (engine != null) return engine; using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("pulau.gz")) { if (s == null) return null; using (var z = new System.IO.Compression.GZipStream(s, System.IO.Compression.CompressionMode.Decompress)) using (var m = new MemoryStream()) { z.CopyTo(m); return engine = m.ToArray(); } }
         }
     }
-    static bool Current { get { try { var e = Engine; if (e == null) return File.Exists(Exe); var f = new FileInfo(Exe); return f.Exists && f.Length == e.Length && File.ReadAllBytes(Exe).SequenceEqual(e); } catch (IOException) { return false; } } }
+    // File yang sedang dipegang antivirus tidak langsung dianggap berbeda, supaya mesinnya tidak dipasang ulang tanpa perlu
+    static bool Current
+    {
+        get
+        {
+            var e = Engine; if (e == null) return File.Exists(Exe); var f = new FileInfo(Exe); if (!f.Exists || f.Length != e.Length) return false;
+            for (int i = 0; i < 10; i++) try { using (var s = new FileStream(Exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var m = new MemoryStream()) { s.CopyTo(m); return m.ToArray().SequenceEqual(e); } } catch (IOException) { Thread.Sleep(200); } catch (UnauthorizedAccessException) { Thread.Sleep(200); } return true;
+        }
+    }
 
     // Memasang atau memperbarui mesinnya, dan memindahkan pengaturan dari PixelPerch asli. Yang sedang menyala dinyalakan lagi.
     public static void Ensure()
