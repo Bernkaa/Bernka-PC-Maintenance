@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -82,10 +83,10 @@ class GpuMeter : IDisposable
     // Apa yang menahan FPS, dan apa yang bisa dilakukan. Angka negatif berarti tidak terbaca.
     public static string Advice(double gpu, double cpu, double vram, int cap)
     {
-        if (vram >= 92) return "Memori kartu grafis hampir penuh (" + (int)vram + "%). Turunkan kualitas tekstur supaya gambar lebih cepat muncul.";
-        if (cap > 0 && gpu < 90) return "FPS tertahan di " + cap + ". Matikan VSync atau naikkan batas FPS di pengaturan game."; if (gpu < 0) return "";
-        if (gpu >= 92) return "Kartu grafis bekerja penuh (" + (int)gpu + "%). Turunkan resolusi, bayangan, atau efek di game untuk menaikkan FPS.";
-        if (cpu >= 85) return "Prosesor penuh (" + (int)cpu + "%). Tutup aplikasi lain, atau turunkan jarak pandang dan jumlah objek di game.";
-        if (gpu < 75) return "Kartu grafis baru terpakai " + (int)gpu + "%. FPS tertahan prosesor atau batas FPS di game."; return "";
+        if (vram >= 92) return Tr("Memori kartu grafis hampir penuh (") + (int)vram + Tr("%). Turunkan kualitas tekstur supaya gambar lebih cepat muncul.");
+        if (cap > 0 && gpu < 90) return Tr("FPS tertahan di ") + cap + Tr(". Matikan VSync atau naikkan batas FPS di pengaturan game."); if (gpu < 0) return "";
+        if (gpu >= 92) return Tr("Kartu grafis bekerja penuh (") + (int)gpu + Tr("%). Turunkan resolusi, bayangan, atau efek di game untuk menaikkan FPS.");
+        if (cpu >= 85) return Tr("Prosesor penuh (") + (int)cpu + Tr("%). Tutup aplikasi lain, atau turunkan jarak pandang dan jumlah objek di game.");
+        if (gpu < 75) return Tr("Kartu grafis baru terpakai ") + (int)gpu + Tr("%. FPS tertahan prosesor atau batas FPS di game."); return "";
     }
 }

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -83,8 +84,8 @@ static class Ui
     public static GraphicsPath Round(RectangleF r, float d)
     { var p = new GraphicsPath(); d = Math.Min(d, Math.Min(r.Width, r.Height)); if (d < 1) { p.AddRectangle(r); return p; } p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p; }
     public static void Fill(Graphics g, RectangleF r, float d, Color c) { using (var p = Round(r, d)) using (var b = new SolidBrush(c)) g.FillPath(b, p); }
-    public static bool Ask(Form f, string t, string ok = "Lanjutkan") { using (var d = new SayForm(t, ok, "Batal")) return Show(d, f) == DialogResult.OK; }
-    public static void Info(Form f, string t) { using (var d = new SayForm(t, "Mengerti", null)) Show(d, f); }
+    public static bool Ask(Form f, string t, string ok = null) { using (var d = new SayForm(t, ok ?? Tr("Lanjutkan"), Tr("Batal"))) return Show(d, f) == DialogResult.OK; }
+    public static void Info(Form f, string t) { using (var d = new SayForm(t, Tr("Mengerti"), null)) Show(d, f); }
     static DialogResult Show(Form d, Form f) { if (f != null && f.Visible) return d.ShowDialog(f); d.StartPosition = FormStartPosition.CenterScreen; d.TopMost = true; return d.ShowDialog(); }
     public static TextBox Reader(Control p, string t, int x, int y, int w, int h)
     { var b = At(new TextBox { Multiline = true, ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Bg, ForeColor = Text, Font = F(10), ScrollBars = ScrollBars.Vertical, Text = t.Replace("\r", "").Replace("\n", "\r\n") }, x, y, w, h); Dark(b); p.Controls.Add(b); b.Select(0, 0); return b; }
@@ -155,7 +156,7 @@ class SayForm : Form
 class HealthBar : Control
 {
     readonly int? v; readonly Health st;
-    public HealthBar(int? value, Health status) { v = value; st = status; TabStop = false; AccessibleRole = AccessibleRole.ProgressBar; AccessibleName = "Kesehatan drive"; AccessibleDescription = v == null ? "tidak diketahui" : v + "%"; SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); }
+    public HealthBar(int? value, Health status) { v = value; st = status; TabStop = false; AccessibleRole = AccessibleRole.ProgressBar; AccessibleName = Tr("Kesehatan drive"); AccessibleDescription = v == null ? Tr("tidak diketahui") : v + "%"; SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias; var r = new RectangleF(0, 0, Width - 1, Height - 1); Ui.Fill(g, r, Height, Ui.Hover); if (v == null || v <= 0) return;
@@ -165,11 +166,11 @@ class HealthBar : Control
 
 class NotesForm : Form
 {
-    public NotesForm(string title, string text, string ok = "Tutup", string cancel = null)
+    public NotesForm(string title, string text, string ok = null, string cancel = null)
     {
         Text = AppInfo.Name; BackColor = Ui.Bg; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedDialog; MinimizeBox = MaximizeBox = false; StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; ClientSize = new Size(Ui.S(540), Ui.S(450)); Ui.DarkTitle(this);
         Ui.Lbl(this, title, 24, 18, 490, 32, 14, true); Ui.Reader(this, text, 24, 62, 492, 316);
-        AcceptButton = Ui.Button(this, ok, 346, 396, 170, () => DialogResult = DialogResult.OK, true);
+        AcceptButton = Ui.Button(this, ok ?? Tr("Tutup"), 346, 396, 170, () => DialogResult = DialogResult.OK, true);
         if (cancel != null) CancelButton = Ui.Button(this, cancel, 206, 396, 130, () => DialogResult = DialogResult.Cancel); else CancelButton = AcceptButton;
     }
 }
@@ -183,7 +184,7 @@ class PickForm : Form
         Ui.Lbl(this, title, 24, 18, 410, 32, 14, true); Ui.Lbl(this, note, 24, 52, 412, 42, 9.5, false, Ui.Muted);
         var l = Ui.At(new CheckedListBox { BackColor = Ui.Card, ForeColor = Ui.Text, BorderStyle = BorderStyle.None, Font = Ui.F(10.5), CheckOnClick = true, IntegralHeight = false }, 24, 102, 412, 296); Ui.Dark(l); Controls.Add(l);
         foreach (var n in names) l.Items.Add(n, on.Contains(n));
-        AcceptButton = Ui.Button(this, "Simpan", 306, 416, 130, () => { foreach (var x in l.CheckedItems) Picked.Add((string)x); DialogResult = DialogResult.OK; }, true);
-        CancelButton = Ui.Button(this, "Batal", 186, 416, 110, () => DialogResult = DialogResult.Cancel);
+        AcceptButton = Ui.Button(this, Tr("Simpan"), 306, 416, 130, () => { foreach (var x in l.CheckedItems) Picked.Add((string)x); DialogResult = DialogResult.OK; }, true);
+        CancelButton = Ui.Button(this, Tr("Batal"), 186, 416, 110, () => DialogResult = DialogResult.Cancel);
     }
 }

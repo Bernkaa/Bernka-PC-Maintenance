@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -179,10 +180,10 @@ static class Muat
             if (due) try { m = new FileMeter(root); var mm = m; kenal = new Thread(() => { try { mm.Identify(() => stop); } catch (Exception x) { Perf.Fault("pelajari_file", x); } }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }; kenal.Start(); } catch (Exception x) { Perf.Fault("pelajari_file", x); }
             if (p != null && p.Blok.Count > 0 && p.Langsung < 50)
             {
-                double w = Perf.Clock; ready = Warm(root, p, () => stop, (a, b) => status = "Menyiapkan gambar dan file " + name + " di RAM: " + Gb(a) + " dari " + Gb(b) + "."); sec = Perf.Clock - w; if (ready > 0 && !stop) status = "File " + name + " siap di RAM (" + Gb(ready) + ").";
+                double w = Perf.Clock; ready = Warm(root, p, () => stop, (a, b) => status = Tr("Menyiapkan gambar dan file ") + name + Tr(" di RAM: ") + Gb(a) + Tr(" dari ") + Gb(b) + "."); sec = Perf.Clock - w; if (ready > 0 && !stop) status = Tr("File ") + name + Tr(" siap di RAM (") + Gb(ready) + ").";
             }
-            else if (p != null && p.Langsung >= 50) status = name + " membaca langsung dari drive, jadi filenya tidak bisa disiapkan lebih dulu.";
-            else if (m != null) status = "Mempelajari file yang dibaca " + name + ". Di sesi berikutnya file ini disiapkan lebih dulu.";
+            else if (p != null && p.Langsung >= 50) status = name + Tr(" membaca langsung dari drive, jadi filenya tidak bisa disiapkan lebih dulu.");
+            else if (m != null) status = Tr("Mempelajari file yang dibaca ") + name + Tr(". Di sesi berikutnya file ini disiapkan lebih dulu.");
             loading = false; if (m != null) { double save = Perf.Clock + 600; while (!stop && Perf.Clock - t0 < LearnSeconds) { Thread.Sleep(500); if (Perf.Clock > save) { save = Perf.Clock + 600; if (m.Bytes > 0) Save(root, m.Merge(p)); } } }
         }
         finally

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -56,15 +57,15 @@ abstract class Etw : IDisposable
             Marshal.WriteInt16(ids, 0, 1); Marshal.WriteInt16(ids, 2, (short)events.Length); for (int i = 0; i < events.Length; i++) Marshal.WriteInt16(ids, 4 + i * 2, (short)events[i]);
             Marshal.WriteInt64(desc, 0, ids.ToInt64()); Marshal.WriteInt32(desc, 8, 4 + events.Length * 2); Marshal.WriteInt32(desc, 12, unchecked((int)0x80000200));
             for (int i = 0; i < 48; i += 4) Marshal.WriteInt32(par, i, 0); Marshal.WriteInt32(par, 0, 2); Marshal.WriteInt64(par, 32, desc.ToInt64()); Marshal.WriteInt32(par, 40, 1);
-            int e = EnableTraceEx2(session, ref id, 1, 5, keyword, 0, 0, par); if (e != 0) Log.Write(Name + " " + id + ": kode " + e);
+            int e = EnableTraceEx2(session, ref id, 1, 5, keyword, 0, 0, par); if (e != 0) Log.Write(Name + " " + id + Tr(": kode ") + e);
         }
         finally { Marshal.FreeHGlobal(ids); Marshal.FreeHGlobal(desc); Marshal.FreeHGlobal(par); }
     }
     protected void Begin(Action enable)
     {
-        if (!Environment.Is64BitProcess) throw new NotSupportedException("Butuh Windows 64-bit.");
+        if (!Environment.Is64BitProcess) throw new NotSupportedException(Tr("Butuh Windows 64-bit."));
         var p = Props(); int e; try { e = StartTrace(out session, Name, p); if (e == 183) { StopNamed(); Marshal.FreeHGlobal(p); p = Props(); e = StartTrace(out session, Name, p); } } finally { Marshal.FreeHGlobal(p); }
-        if (e != 0) throw new Exception("Pencatat frame tidak bisa dimulai (kode " + e + ").");
+        if (e != 0) throw new Exception(Tr("Pencatat frame tidak bisa dimulai (kode ") + e + ").");
         enable();
         cb = Raw; logName = Marshal.StringToHGlobalUni(Name); var lf = Marshal.AllocHGlobal(448);
         try
@@ -73,7 +74,7 @@ abstract class Etw : IDisposable
             reader = OpenTrace(lf);
         }
         finally { Marshal.FreeHGlobal(lf); }
-        if (reader == ulong.MaxValue) { int x = Marshal.GetLastWin32Error(); StopNamed(); throw new Exception("Pencatat frame tidak bisa dibaca (kode " + x + ")."); }
+        if (reader == ulong.MaxValue) { int x = Marshal.GetLastWin32Error(); StopNamed(); throw new Exception(Tr("Pencatat frame tidak bisa dibaca (kode ") + x + ")."); }
         th = new Thread(() => { try { ProcessTrace(new[] { reader }, 1, IntPtr.Zero, IntPtr.Zero); } catch { } }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }; th.Start();
     }
     void Raw(IntPtr r) { try { OnEvent(Marshal.ReadInt32(r, 12), (ushort)Marshal.ReadInt16(r, 40), Marshal.ReadByte(r, 42), Marshal.ReadInt64(r, 16), Marshal.ReadIntPtr(r, 96), (ushort)Marshal.ReadInt16(r, 86)); } catch { } }

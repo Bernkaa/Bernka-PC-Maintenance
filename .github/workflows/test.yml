@@ -83,6 +83,9 @@ jobs:
           cmd /c "schtasks /query /tn `"Bernka PC Maintenance`" 2>nul" | Out-Null; if (-not $LASTEXITCODE) { throw 'Tugas lama tersisa' }; Stop-Process -Id $q[0].Id -Force; Start-Sleep 2
           $a = Start-Process $e -PassThru; Start-Sleep 8; if ($a.HasExited) { throw 'Aplikasi tertutup sendiri' }
           $c = Get-Content "$env:APPDATA\Bernka PC Maintenance\config.json" -Raw | ConvertFrom-Json; if ($c.AutoRamPercent -ne 70 -or $c.Games.Count -ne 1) { throw 'Pengaturan lama tidak terbawa' }
+          # Ganti bahasa: salinan baru menunggu yang lama menutup, lalu mengambil alih
+          $b = Start-Process $e '--tunggu' -PassThru; Start-Sleep 4; if ($b.HasExited -or $a.HasExited) { throw 'Salinan baru tidak menunggu' }
+          [Threading.EventWaitHandle]::OpenExisting('BernkaPC.Tutup').Set() | Out-Null; Start-Sleep 10; $q = @(Jalan); if (-not $a.HasExited -or $q.Count -ne 1 -or $q[0].Id -ne $b.Id -or -not $b.MainWindowHandle) { throw "Buka ulang gagal: $($q.Count) proses" }; $a = $b; $null = $a.Handle
           # Pembaruan saat aplikasi terbuka: menutup dengan rapi, menimpa, lalu membuka lagi
           $s = Start-Process $setup '--pasang --buka --diam' -PassThru; $null = $s.Handle; if (-not $s.WaitForExit(90000)) { throw 'Pembaruan macet' }; if ($s.ExitCode) { throw 'Pembaruan gagal' }
           if (-not $a.HasExited) { throw 'Aplikasi lama tidak menutup' }; Start-Sleep 5; if ((Jalan).Count -ne 1) { throw 'Tidak dibuka lagi setelah pembaruan' }

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,7 +26,7 @@ class Drive
     public Health Status = Health.Unknown; public List<string> Reasons = new List<string>(), Infos = new List<string>();
     public string Key { get { return Model + "|" + Serial; } }
     public string Kind { get { return Nvme ? "SSD NVMe" : Ssd == true ? "SSD" : Ssd == false ? "Hard disk" : "Drive"; } }
-    public string Bus { get { switch (BusType) { case 3: return "ATA"; case 7: return "USB"; case 8: return "RAID"; case 10: return "SAS"; case 11: return "SATA"; case 17: return "NVMe"; case 14: case 15: return "virtual"; case 16: return "Storage Spaces"; case 12: case 13: return "kartu memori"; default: return ""; } } }
+    public string Bus { get { switch (BusType) { case 3: return "ATA"; case 7: return "USB"; case 8: return "RAID"; case 10: return "SAS"; case 11: return "SATA"; case 17: return "NVMe"; case 14: case 15: return "virtual"; case 16: return "Storage Spaces"; case 12: case 13: return Tr("kartu memori"); default: return ""; } } }
 }
 
 // Penerjemah data mentah. Tidak menyentuh perangkat, jadi bisa diuji dengan data contoh.
@@ -40,8 +41,8 @@ static class Smart
     public static bool Nvme(Drive d, byte[] b)
     {
         int k = b[1] | b[2] << 8; if (b.Take(512).All(x => x == 0)) return false;
-        d.Nvme = d.HasSmart = true; d.Ssd = true; d.Source = "log kesehatan NVMe"; d.Critical = b[0]; if (k > 0) d.Temp = k - 273; d.Spare = b[3]; d.SpareLimit = b[4];
-        d.UsedPercent = b[5]; d.UsedSource = "laporan resmi drive (NVMe Percentage Used)";
+        d.Nvme = d.HasSmart = true; d.Ssd = true; d.Source = Tr("log kesehatan NVMe"); d.Critical = b[0]; if (k > 0) d.Temp = k - 273; d.Spare = b[3]; d.SpareLimit = b[4];
+        d.UsedPercent = b[5]; d.UsedSource = Tr("laporan resmi drive (NVMe Percentage Used)");
         d.Read = Units(L(b, 32, 8)); d.Written = Units(L(b, 48, 8)); d.Cycles = L(b, 112, 8); d.Hours = L(b, 128, 8); d.Unsafe = L(b, 144, 8); d.MediaErrors = L(b, 160, 8); return true;
     }
     static long Units(long u) { return u > long.MaxValue / 512000 ? long.MaxValue : u * 512000; }
@@ -80,7 +81,7 @@ static class Smart
         if (p == null || p[2] != page) return; long v;
         if (page == 1) { if (Stat(p, 8, 4, out v)) d.Cycles = v; if (Stat(p, 16, 4, out v)) d.Hours = v; if (Stat(p, 24, 6, out v)) d.Written = v * sector; if (Stat(p, 40, 6, out v)) d.Read = v * sector; }
         if (page == 5 && Stat(p, 8, 1, out v)) { int c = (sbyte)v; if (c > 0 && c < 100) d.Temp = c; }
-        if (page == 7 && Stat(p, 8, 1, out v)) { d.UsedPercent = (int)v; d.UsedSource = "laporan resmi drive (ATA Device Statistics)"; }
+        if (page == 7 && Stat(p, 8, 1, out v)) { d.UsedPercent = (int)v; d.UsedSource = Tr("laporan resmi drive (ATA Device Statistics)"); }
     }
     // Cadangan bila statistik baku tidak ada. Hanya atribut yang artinya diketahui untuk merek itu.
     public static void VendorWear(Drive d)
@@ -88,7 +89,7 @@ static class Smart
         if (d.UsedPercent != null || d.Ssd != true) return; var m = d.Model.ToUpperInvariant(); int id = 0;
         if (m.StartsWith("SAMSUNG")) id = 177; else if (m.StartsWith("CT") || m.StartsWith("CRUCIAL") || m.StartsWith("MICRON")) id = 202; else if (m.StartsWith("INTEL")) id = 233; else if (m.StartsWith("KINGSTON")) id = 231;
         var a = d.Attrs.FirstOrDefault(x => x.Id == id); if (a == null || a.Value < 1 || a.Value > 100) return;
-        d.UsedPercent = 100 - a.Value; d.UsedSource = "atribut " + id + " dari pabrikan";
+        d.UsedPercent = 100 - a.Value; d.UsedSource = Tr("atribut ") + id + Tr(" dari pabrikan");
     }
 
     // Persentase kesehatan. SSD: sisa umur tulis yang dilaporkan drive. Lalu dikurangi tanda kerusakan, untuk semua jenis drive.
@@ -96,13 +97,13 @@ static class Smart
     static double Cut(long? n, double first, double perTen, double max) { return n > 0 ? Math.Min(max, first + perTen * Math.Log10(n.Value)) : 0; }
     static void Score(Drive d, bool windowsWarn, int limits)
     {
-        d.Percent = null; d.HealthFrom = "Data drive tidak cukup untuk dihitung.";
-        if (d.Status == Health.Unknown || !d.HasSmart) { if (d.Status == Health.Bad) { d.Percent = 10; d.HealthFrom = "Berdasarkan penilaian Windows, karena SMART tidak terbaca."; } return; }
+        d.Percent = null; d.HealthFrom = Tr("Data drive tidak cukup untuk dihitung.");
+        if (d.Status == Health.Unknown || !d.HasSmart) { if (d.Status == Health.Bad) { d.Percent = 10; d.HealthFrom = Tr("Berdasarkan penilaian Windows, karena SMART tidak terbaca."); } return; }
         if (d.UsedPercent == null && d.Reallocated == null && d.Pending == null && d.MediaErrors == null && d.Status != Health.Bad) return;
         double cut = Cut(d.Reallocated, 5, 10, 40) + Cut(d.Pending, 10, 15, 50) + Cut(d.Uncorrectable, 10, 15, 50) + Cut(d.Reported, 5, 10, 30) + Cut(d.MediaErrors, 10, 15, 50) + (d.Ssd == false ? Cut(d.SpinRetry, 10, 10, 30) : 0) + limits * 15 + (windowsWarn ? 30 : 0);
         double errors = Math.Max(1, 100 - cut); int life = d.UsedPercent == null ? 100 : Math.Max(0, 100 - d.UsedPercent.Value); double p = Math.Min(life, errors); bool capped = d.Status == Health.Bad && p > 10; if (capped) p = 10;
         d.Percent = (int)Math.Floor(p);
-        d.HealthFrom = capped ? "Dibatasi 10% karena drive berisiko rusak." : d.UsedPercent != null && life <= errors ? "Sisa umur tulis, " + d.UsedSource + "." : d.UsedPercent != null ? "Diturunkan dari sisa umur tulis " + life + "% karena ada error." : d.Ssd == true ? "Dihitung aplikasi dari error. Drive tidak melaporkan sisa umur tulis." : "Dihitung aplikasi dari sektor rusak dan error, bukan angka dari pabrik.";
+        d.HealthFrom = capped ? Tr("Dibatasi 10% karena drive berisiko rusak.") : d.UsedPercent != null && life <= errors ? Tr("Sisa umur tulis, ") + d.UsedSource + "." : d.UsedPercent != null ? Tr("Diturunkan dari sisa umur tulis ") + life + Tr("% karena ada error.") : d.Ssd == true ? Tr("Dihitung aplikasi dari error. Drive tidak melaporkan sisa umur tulis.") : Tr("Dihitung aplikasi dari sektor rusak dan error, bukan angka dari pabrik.");
     }
 
     public static void Judge(Drive d)
@@ -113,29 +114,29 @@ static class Smart
     static void Status(Drive d)
     {
         var bad = new List<string>(); var watch = new List<string>(); d.Infos.Clear();
-        if (d.WindowsHealth == 2) bad.Add("Windows menandai drive ini tidak sehat."); if (d.WindowsHealth == 1) watch.Add("Windows memberi peringatan untuk drive ini.");
-        if (d.SelfFail == true) bad.Add("Drive melaporkan dirinya akan rusak (SMART gagal).");
+        if (d.WindowsHealth == 2) bad.Add(Tr("Windows menandai drive ini tidak sehat.")); if (d.WindowsHealth == 1) watch.Add(Tr("Windows memberi peringatan untuk drive ini."));
+        if (d.SelfFail == true) bad.Add(Tr("Drive melaporkan dirinya akan rusak (SMART gagal)."));
         if (d.Critical != null)
         {
-            int c = d.Critical.Value; if ((c & 1) != 0 || d.SpareLimit > 0 && d.Spare < d.SpareLimit) bad.Add("Blok cadangan SSD hampir habis (" + d.Spare + "%, batas " + d.SpareLimit + "%)."); if ((c & 2) != 0) watch.Add("Suhu di luar batas yang ditetapkan pabrik.");
-            if ((c & 4) != 0) bad.Add("Keandalan SSD menurun karena banyak error."); if ((c & 8) != 0) bad.Add("SSD terkunci menjadi hanya-baca."); if ((c & 16) != 0) bad.Add("Pelindung data saat listrik padam di SSD rusak.");
+            int c = d.Critical.Value; if ((c & 1) != 0 || d.SpareLimit > 0 && d.Spare < d.SpareLimit) bad.Add(Tr("Blok cadangan SSD hampir habis (") + d.Spare + Tr("%, batas ") + d.SpareLimit + "%)."); if ((c & 2) != 0) watch.Add(Tr("Suhu di luar batas yang ditetapkan pabrik."));
+            if ((c & 4) != 0) bad.Add(Tr("Keandalan SSD menurun karena banyak error.")); if ((c & 8) != 0) bad.Add(Tr("SSD terkunci menjadi hanya-baca.")); if ((c & 16) != 0) bad.Add(Tr("Pelindung data saat listrik padam di SSD rusak."));
         }
-        foreach (var a in d.Attrs) if (a.Threshold > 0 && a.Threshold < 254 && a.Value > 0 && a.Value < 254 && a.Value <= a.Threshold) (a.Prefail ? bad : watch).Add("Atribut " + a.Id + " (" + Name(a.Id) + ") melewati batas pabrik.");
-        if (d.Pending > 0) watch.Add(d.Pending + " sektor sulit dibaca dan menunggu dialihkan."); if (d.Uncorrectable > 0) watch.Add(d.Uncorrectable + " sektor tidak bisa diperbaiki."); if (d.Reallocated > 0) watch.Add(d.Reallocated + " sektor rusak sudah dialihkan ke cadangan.");
-        if (d.Reported > 0) watch.Add(d.Reported + " error baca/tulis yang tidak bisa dikoreksi pernah terjadi."); if (d.MediaErrors > 0) watch.Add(d.MediaErrors + " error integritas data tercatat."); if (d.Ssd == false && d.SpinRetry > 0) watch.Add("Motor hard disk pernah gagal berputar (" + d.SpinRetry + " kali).");
-        if (d.UsedPercent >= 100) watch.Add("Umur tulis SSD menurut pabrik sudah habis. SSD bisa masih bekerja, tetapi siapkan pengganti."); else if (d.UsedPercent >= 90) watch.Add("Sisa umur tulis SSD tinggal " + (100 - d.UsedPercent) + "%.");
-        if (d.Temp != null && (d.Critical == null || (d.Critical & 2) == 0) && d.Temp >= (d.Nvme ? 80 : d.Ssd == true ? 70 : 60)) watch.Add("Suhu tinggi: " + d.Temp + " °C.");
-        if (d.Crc > 0) d.Infos.Add(d.Crc + " error kabel (CRC) sepanjang umur drive. Bila angkanya terus naik, ganti kabel SATA."); if (d.BadChecksum) d.Infos.Add("Data SMART rusak saat dibaca, jadi tidak dinilai."); if (d.SmartOff) d.Infos.Add("SMART dimatikan di drive ini, biasanya bisa dinyalakan dari BIOS.");
+        foreach (var a in d.Attrs) if (a.Threshold > 0 && a.Threshold < 254 && a.Value > 0 && a.Value < 254 && a.Value <= a.Threshold) (a.Prefail ? bad : watch).Add(Tr("Atribut ") + a.Id + " (" + Name(a.Id) + Tr(") melewati batas pabrik."));
+        if (d.Pending > 0) watch.Add(d.Pending + Tr(" sektor sulit dibaca dan menunggu dialihkan.")); if (d.Uncorrectable > 0) watch.Add(d.Uncorrectable + Tr(" sektor tidak bisa diperbaiki.")); if (d.Reallocated > 0) watch.Add(d.Reallocated + Tr(" sektor rusak sudah dialihkan ke cadangan."));
+        if (d.Reported > 0) watch.Add(d.Reported + Tr(" error baca/tulis yang tidak bisa dikoreksi pernah terjadi.")); if (d.MediaErrors > 0) watch.Add(d.MediaErrors + Tr(" error integritas data tercatat.")); if (d.Ssd == false && d.SpinRetry > 0) watch.Add(Tr("Motor hard disk pernah gagal berputar (") + d.SpinRetry + Tr(" kali)."));
+        if (d.UsedPercent >= 100) watch.Add(Tr("Umur tulis SSD menurut pabrik sudah habis. SSD bisa masih bekerja, tetapi siapkan pengganti.")); else if (d.UsedPercent >= 90) watch.Add(Tr("Sisa umur tulis SSD tinggal ") + (100 - d.UsedPercent) + "%.");
+        if (d.Temp != null && (d.Critical == null || (d.Critical & 2) == 0) && d.Temp >= (d.Nvme ? 80 : d.Ssd == true ? 70 : 60)) watch.Add(Tr("Suhu tinggi: ") + d.Temp + " °C.");
+        if (d.Crc > 0) d.Infos.Add(d.Crc + Tr(" error kabel (CRC) sepanjang umur drive. Bila angkanya terus naik, ganti kabel SATA.")); if (d.BadChecksum) d.Infos.Add(Tr("Data SMART rusak saat dibaca, jadi tidak dinilai.")); if (d.SmartOff) d.Infos.Add(Tr("SMART dimatikan di drive ini, biasanya bisa dinyalakan dari BIOS."));
         d.Reasons = bad.Concat(watch).ToList();
         if (bad.Count > 0) d.Status = Health.Bad; else if (watch.Count > 0) d.Status = Health.Watch;
         // Status "sehat" dari Windows saja tidak cukup untuk menyatakan baik tanpa data dari drive itu sendiri
         // SSD nyata pasti pernah dinyalakan. Log yang isinya nol semua berasal dari drive virtual atau kontroler yang tidak melapor.
-        else if (d.Nvme && d.Cycles == 0 && d.Hours == 0 && d.Written == 0) { d.Status = Health.Unknown; d.UsedPercent = null; d.Reasons.Add("Drive ini hanya melaporkan angka nol, jadi kondisinya tidak bisa dinilai."); }
-        else if (d.HasSmart) { d.Status = Health.Good; d.Reasons.Add("Tidak ada tanda kerusakan di data yang dilaporkan drive."); }
-        else { d.Status = Health.Unknown; d.Reasons.Add(d.BusType == 7 ? "Kotak USB ini tidak meneruskan data SMART. Sambungkan drive langsung ke PC untuk memeriksanya." : d.BusType == 14 || d.BusType == 15 ? "Ini drive virtual, jadi tidak punya data kesehatan fisik." : "Drive atau drivernya tidak memberikan data SMART."); }
+        else if (d.Nvme && d.Cycles == 0 && d.Hours == 0 && d.Written == 0) { d.Status = Health.Unknown; d.UsedPercent = null; d.Reasons.Add(Tr("Drive ini hanya melaporkan angka nol, jadi kondisinya tidak bisa dinilai.")); }
+        else if (d.HasSmart) { d.Status = Health.Good; d.Reasons.Add(Tr("Tidak ada tanda kerusakan di data yang dilaporkan drive.")); }
+        else { d.Status = Health.Unknown; d.Reasons.Add(d.BusType == 7 ? Tr("Kotak USB ini tidak meneruskan data SMART. Sambungkan drive langsung ke PC untuk memeriksanya.") : d.BusType == 14 || d.BusType == 15 ? Tr("Ini drive virtual, jadi tidak punya data kesehatan fisik.") : Tr("Drive atau drivernya tidak memberikan data SMART.")); }
     }
-    static readonly Dictionary<int, string> names = new Dictionary<int, string> { { 1, "tingkat error baca" }, { 3, "waktu berputar" }, { 4, "jumlah start/stop" }, { 5, "sektor dialihkan" }, { 7, "tingkat error cari" }, { 9, "jam menyala" }, { 10, "gagal berputar" }, { 12, "jumlah dinyalakan" }, { 177, "keausan sel" }, { 184, "error ujung ke ujung" }, { 187, "error tidak terkoreksi" }, { 188, "perintah kehabisan waktu" }, { 190, "suhu aliran udara" }, { 192, "mati mendadak" }, { 193, "siklus parkir head" }, { 194, "suhu" }, { 196, "kejadian pengalihan" }, { 197, "sektor menunggu" }, { 198, "sektor tidak terbaca" }, { 199, "error kabel (CRC)" }, { 200, "error tulis" }, { 241, "total ditulis" }, { 242, "total dibaca" } };
-    public static string Name(int id) { string s; return names.TryGetValue(id, out s) ? s : "khusus pabrikan"; }
+    static Dictionary<int, string> names { get { return new Dictionary<int, string> { { 1, Tr("tingkat error baca") }, { 3, Tr("waktu berputar") }, { 4, Tr("jumlah start/stop") }, { 5, Tr("sektor dialihkan") }, { 7, Tr("tingkat error cari") }, { 9, Tr("jam menyala") }, { 10, Tr("gagal berputar") }, { 12, Tr("jumlah dinyalakan") }, { 177, Tr("keausan sel") }, { 184, Tr("error ujung ke ujung") }, { 187, Tr("error tidak terkoreksi") }, { 188, Tr("perintah kehabisan waktu") }, { 190, Tr("suhu aliran udara") }, { 192, Tr("mati mendadak") }, { 193, Tr("siklus parkir head") }, { 194, Tr("suhu") }, { 196, Tr("kejadian pengalihan") }, { 197, Tr("sektor menunggu") }, { 198, Tr("sektor tidak terbaca") }, { 199, Tr("error kabel (CRC)") }, { 200, Tr("error tulis") }, { 241, Tr("total ditulis") }, { 242, Tr("total dibaca") } }; } }
+    public static string Name(int id) { string s; return names.TryGetValue(id, out s) ? s : Tr("khusus pabrikan"); }
 }
 
 static class Disks
@@ -255,14 +256,14 @@ static class Disks
     // Membaca contoh yang tersebar rata dari awal sampai akhir drive, melewati cache Windows. Tidak menulis apa pun.
     public static ReadResult ReadTest(Drive d, int samples, Action<int> progress, Func<bool> cancel)
     {
-        const int block = 1 << 20; var r = new ReadResult(); var h = Open(d.Number, R, 0x20000000); if (h == IntPtr.Zero) throw new Exception("Drive tidak bisa dibuka untuk dibaca."); var buf = VirtualAlloc(IntPtr.Zero, new IntPtr(block), 0x3000, 4);
+        const int block = 1 << 20; var r = new ReadResult(); var h = Open(d.Number, R, 0x20000000); if (h == IntPtr.Zero) throw new Exception(Tr("Drive tidak bisa dibuka untuk dibaca.")); var buf = VirtualAlloc(IntPtr.Zero, new IntPtr(block), 0x3000, 4);
         try
         {
             if (buf == IntPtr.Zero) throw new OutOfMemoryException(); double sum = 0; long span = Math.Max(0, d.Size - block); int ok = 0; samples = (int)Math.Max(1, Math.Min(samples, d.Size / block));
             for (int i = 0; i < samples && !cancel(); i++)
             {
                 long pos = samples == 1 ? 0 : (long)((decimal)span * i / (samples - 1)) / block * block; int got; var w = System.Diagnostics.Stopwatch.StartNew(); bool good = SetFilePointerEx(h, pos, IntPtr.Zero, 0) && ReadFile(h, buf, block, out got, IntPtr.Zero) && got == block; int err = good ? 0 : Marshal.GetLastWin32Error(); double ms = w.Elapsed.TotalMilliseconds;
-                if (!good) { if (err == 2 || err == 21 || err == 433 || err == 1167) throw new Exception("Drive terputus saat diuji."); r.Errors++; r.At.Add(pos); if (r.Errors >= 10) { r.Done++; break; } } else { ok++; sum += ms; if (ms > r.Max) r.Max = ms; if (ms > 1000) r.Slow++; }
+                if (!good) { if (err == 2 || err == 21 || err == 433 || err == 1167) throw new Exception(Tr("Drive terputus saat diuji.")); r.Errors++; r.At.Add(pos); if (r.Errors >= 10) { r.Done++; break; } } else { ok++; sum += ms; if (ms > r.Max) r.Max = ms; if (ms > 1000) r.Slow++; }
                 r.Done++; progress(r.Done * 100 / samples);
             }
             r.Cancelled = cancel(); r.Avg = ok > 0 ? sum / ok : 0; return r;
@@ -270,24 +271,26 @@ static class Disks
         finally { if (buf != IntPtr.Zero) VirtualFree(buf, IntPtr.Zero, 0x8000); CloseHandle(h); }
     }
 
-    static string Num(long v) { return v.ToString("N0", new System.Globalization.CultureInfo("id-ID")); }
-    public static string Big(long b) { double t = b / 1e12; var c = new System.Globalization.CultureInfo("id-ID"); return t >= 1 ? t.ToString("0.0", c) + " TB" : (b / 1e9).ToString("0", c) + " GB"; }   // satuan desimal, sama dengan label pabrik
+    static string Num(long v) { return v.ToString("N0", Bahasa.Budaya); }
+    public static string Big(long b) { double t = b / 1e12; var c = Bahasa.Budaya; return t >= 1 ? t.ToString("0.0", c) + " TB" : (b / 1e9).ToString("0", c) + " GB"; }   // satuan desimal, sama dengan label pabrik
     public static List<string[]> Stats(Drive d)
     {
         var l = new List<string[]>(); Action<string, string> A = (k, v) => l.Add(new[] { k, v });
-        if (d.UsedPercent != null) A("Sisa umur tulis", Math.Max(0, 100 - d.UsedPercent.Value) + "%"); if (d.Temp != null) A("Suhu", d.Temp + " °C"); if (d.Hours != null) A("Total menyala", Num(d.Hours.Value) + " jam"); if (d.Written != null) A("Total ditulis", Big(d.Written.Value));
-        if (d.Nvme) { A("Blok cadangan", d.Spare + "%"); A("Error data", Num(d.MediaErrors ?? 0)); A("Mati mendadak", Num(d.Unsafe ?? 0)); }
-        else { if (d.Reallocated != null) A("Sektor dialihkan", Num(d.Reallocated.Value)); if (d.Pending != null) A("Sektor menunggu", Num(d.Pending.Value)); if (d.Uncorrectable != null) A("Tidak terbaca", Num(d.Uncorrectable.Value)); }
-        if (d.Cycles != null) A("Dinyalakan", Num(d.Cycles.Value) + " kali"); return l;
+        if (d.UsedPercent != null) A(Tr("Sisa umur tulis"), Math.Max(0, 100 - d.UsedPercent.Value) + "%"); if (d.Temp != null) A(Tr("Suhu"), d.Temp + " °C"); if (d.Hours != null) A(Tr("Total menyala"), Jml(Num(d.Hours.Value), " jam")); if (d.Written != null) A(Tr("Total ditulis"), Big(d.Written.Value));
+        if (d.Nvme) { A(Tr("Blok cadangan"), d.Spare + "%"); A(Tr("Error data"), Num(d.MediaErrors ?? 0)); A(Tr("Mati mendadak"), Num(d.Unsafe ?? 0)); }
+        else { if (d.Reallocated != null) A(Tr("Sektor dialihkan"), Num(d.Reallocated.Value)); if (d.Pending != null) A(Tr("Sektor menunggu"), Num(d.Pending.Value)); if (d.Uncorrectable != null) A(Tr("Tidak terbaca"), Num(d.Uncorrectable.Value)); }
+        if (d.Cycles != null) A(Tr("Dinyalakan"), Jml(Num(d.Cycles.Value), " kali")); return l;
     }
-    public static string StatusText(Health h) { return h == Health.Good ? "Baik" : h == Health.Watch ? "Perlu diawasi" : h == Health.Bad ? "Berisiko rusak" : "Tidak diketahui"; }
+    // Untuk laporan GitHub: tetap sama apa pun bahasanya, karena dibaca alat/analisis.py
+    public static string StatusId(Health h) { return h == Health.Good ? "Baik" : h == Health.Watch ? "Perlu diawasi" : h == Health.Bad ? "Berisiko rusak" : "Tidak diketahui"; }
+    public static string StatusText(Health h) { return h == Health.Good ? Tr("Baik") : h == Health.Watch ? Tr("Perlu diawasi") : h == Health.Bad ? Tr("Berisiko rusak") : Tr("Tidak diketahui"); }
     public static string Report(Drive d)
     {
-        var s = new StringBuilder(); s.AppendLine("Status: " + StatusText(d.Status)); s.AppendLine("Kesehatan: " + (d.Percent == null ? "tidak bisa dihitung" : d.Percent + "%") + " (" + d.HealthFrom.TrimEnd('.') + ")"); foreach (var x in d.Reasons.Concat(d.Infos)) s.AppendLine("  •  " + x);
-        s.AppendLine().AppendLine("Model: " + d.Model).AppendLine("Nomor seri: " + d.Serial).AppendLine("Firmware: " + d.Firmware).AppendLine("Jenis: " + d.Kind + (d.Rpm > 0 ? ", " + Num(d.Rpm) + " rpm" : "") + (d.Bus != "" ? ", " + d.Bus : "")).AppendLine("Kapasitas: " + Big(d.Size)).AppendLine("Sumber data: " + (d.Source == "" ? "tidak ada" : d.Source));
-        s.AppendLine("Penilaian Windows: " + (d.WindowsHealth == 0 ? "sehat" : d.WindowsHealth == 1 ? "peringatan" : d.WindowsHealth == 2 ? "tidak sehat" : "tidak tersedia")); if (d.SelfFail != null) s.AppendLine("Penilaian drive sendiri: " + (d.SelfFail.Value ? "GAGAL" : "lulus")); s.AppendLine();
-        foreach (var x in Stats(d)) s.AppendLine(x[0] + ": " + x[1]); if (d.Read != null) s.AppendLine("Total dibaca: " + Big(d.Read.Value)); if (d.UsedPercent != null) s.AppendLine("Sisa umur dihitung dari: " + d.UsedSource);
-        if (d.Attrs.Count > 0) { s.AppendLine().AppendLine("Atribut SMART (nilai / terburuk / batas / mentah)"); foreach (var a in d.Attrs) s.AppendLine(a.Id + "  " + Smart.Name(a.Id) + ":  " + a.Value + " / " + a.Worst + " / " + a.Threshold + " / " + a.Raw); }
+        var s = new StringBuilder(); s.AppendLine("Status: " + StatusText(d.Status)); s.AppendLine(Tr("Kesehatan: ") + (d.Percent == null ? Tr("tidak bisa dihitung") : d.Percent + "%") + " (" + d.HealthFrom.TrimEnd('.') + ")"); foreach (var x in d.Reasons.Concat(d.Infos)) s.AppendLine("  •  " + x);
+        s.AppendLine().AppendLine("Model: " + d.Model).AppendLine(Tr("Nomor seri: ") + d.Serial).AppendLine("Firmware: " + d.Firmware).AppendLine(Tr("Jenis: ") + d.Kind + (d.Rpm > 0 ? ", " + Num(d.Rpm) + " rpm" : "") + (d.Bus != "" ? ", " + d.Bus : "")).AppendLine(Tr("Kapasitas: ") + Big(d.Size)).AppendLine(Tr("Sumber data: ") + (d.Source == "" ? Tr("tidak ada") : d.Source));
+        s.AppendLine(Tr("Penilaian Windows: ") + (d.WindowsHealth == 0 ? Tr("sehat") : d.WindowsHealth == 1 ? Tr("peringatan") : d.WindowsHealth == 2 ? Tr("tidak sehat") : Tr("tidak tersedia"))); if (d.SelfFail != null) s.AppendLine(Tr("Penilaian drive sendiri: ") + (d.SelfFail.Value ? Tr("GAGAL") : Tr("lulus"))); s.AppendLine();
+        foreach (var x in Stats(d)) s.AppendLine(x[0] + ": " + x[1]); if (d.Read != null) s.AppendLine(Tr("Total dibaca: ") + Big(d.Read.Value)); if (d.UsedPercent != null) s.AppendLine(Tr("Sisa umur dihitung dari: ") + d.UsedSource);
+        if (d.Attrs.Count > 0) { s.AppendLine().AppendLine(Tr("Atribut SMART (nilai / terburuk / batas / mentah)")); foreach (var a in d.Attrs) s.AppendLine(a.Id + "  " + Smart.Name(a.Id) + ":  " + a.Value + " / " + a.Worst + " / " + a.Threshold + " / " + a.Raw); }
         return s.ToString().TrimEnd();
     }
     // Penghitung kerusakan yang tidak boleh bertambah
@@ -299,7 +302,7 @@ static class Disks
         foreach (var d in l.Where(x => x.HasSmart && x.Serial != ""))
         {
             string old; c.Drives.TryGetValue(d.Key, out old); var p = (old ?? "").Split('|'); int st; long dm; bool known = p.Length == 2 & int.TryParse(p[0], out st) & long.TryParse(p.Length == 2 ? p[1] : "", out dm); long now = Damage(d);
-            if (known && now > dm) { var t = "Error bertambah " + Num(now - dm) + " sejak pemeriksaan sebelumnya."; d.Reasons.Insert(0, t); news.Add(d.Model + ": " + t + " Segera cadangkan data."); }
+            if (known && now > dm) { var t = Tr("Error bertambah ") + Num(now - dm) + Tr(" sejak pemeriksaan sebelumnya."); d.Reasons.Insert(0, t); news.Add(d.Model + ": " + t + Tr(" Segera cadangkan data.")); }
             else if (d.Status >= Health.Watch && (!known || (int)d.Status > st)) news.Add(d.Model + ": " + StatusText(d.Status) + ". " + d.Reasons[0]);
             c.Drives[d.Key] = (int)d.Status + "|" + now;
         }

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -52,29 +53,29 @@ static class GameMode
             if (c.GamePower) try
             {
                 var old = Plan(); var hp = HighPerf;
-                if (old == HighPerf) r.Add("Paket daya sudah High performance.");
+                if (old == HighPerf) r.Add(Tr("Paket daya sudah High performance."));
                 else
                 {
                     c.OldPlan = old == Guid.Empty ? "" : old.ToString(); Config.Save();
-                    if (old != Guid.Empty && PowerSetActiveScheme(IntPtr.Zero, ref hp) == 0) r.Add("Paket daya: High performance.");
-                    else { c.OldPlan = ""; r.Add("Paket daya High performance tidak tersedia di PC ini, dilewati."); }
+                    if (old != Guid.Empty && PowerSetActiveScheme(IntPtr.Zero, ref hp) == 0) r.Add(Tr("Paket daya: High performance."));
+                    else { c.OldPlan = ""; r.Add(Tr("Paket daya High performance tidak tersedia di PC ini, dilewati.")); }
                 }
             }
-            catch (Exception e) { r.Add("Paket daya tidak bisa diubah: " + e.Message); }
+            catch (Exception e) { r.Add(Tr("Paket daya tidak bisa diubah: ") + e.Message); }
             if (c.CloseApps.Count > 0)
             {
                 int n = 0;
                 foreach (var a in c.CloseApps) foreach (var p in Process.GetProcessesByName(a)) using (p) try { if (p.CloseMainWindow()) n++; } catch { }
-                r.Add(n > 0 ? n + " aplikasi latar diminta menutup." : "Tidak ada aplikasi pilihan yang sedang terbuka.");
+                r.Add(n > 0 ? Jml(n, " aplikasi latar diminta menutup.") : Tr("Tidak ada aplikasi pilihan yang sedang terbuka."));
             }
             if (c.GameServices)
             {
                 // Dicatat dulu, baru dihentikan, supaya tetap bisa dipulihkan bila aplikasi mati mendadak
                 var s = ToPause.Where(Services.CanPause).ToList(); if (s.Count > 0) { c.StoppedServices.AddRange(s); Config.Save(); stopping = Services.StopAll(s); }
-                r.Add(s.Count > 0 ? s.Count + " layanan latar dijeda." : "Tidak ada layanan latar yang perlu dijeda.");
+                r.Add(s.Count > 0 ? Jml(s.Count, " layanan latar dijeda.") : Tr("Tidak ada layanan latar yang perlu dijeda."));
             }
-            if (c.GamePriority && !CanBoost) r.Add("Prioritas game dibiarkan normal karena prosesor hanya " + Environment.ProcessorCount + " thread.");
-            if (c.GameQuiet) { int n = Tenang.Lower(GameList.Running().SelectMany(x => x.Value).ToList()); if (n > 0) r.Add(n + " aplikasi latar mengalah."); }
+            if (c.GamePriority && !CanBoost) r.Add(Tr("Prioritas game dibiarkan normal karena prosesor hanya ") + Environment.ProcessorCount + Tr(" thread."));
+            if (c.GameQuiet) { int n = Tenang.Lower(GameList.Running().SelectMany(x => x.Value).ToList()); if (n > 0) r.Add(Jml(n, " aplikasi latar mengalah.")); }
             if (c.GameRam) r.Add(Ram.Light().Text);
             Config.Save(); Log.Write("Mode Game aktif: " + string.Join(" ", r)); return r;
         }

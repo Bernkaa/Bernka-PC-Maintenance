@@ -21,7 +21,7 @@ Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**
 | Defragment | Persentase data terpecah di tiap hard disk, lalu merapikannya dengan mesin defrag bawaan Windows. SSD hanya diberi TRIM, tidak pernah di-defrag |
 | Dynamic Island | Pulau di atas layar dan dock pengganti taskbar |
 | Windows | **Setelan**: perekaman latar Xbox, penjadwalan GPU, akselerasi mouse, animasi, dan lainnya. **Saat dinyalakan**: aplikasi yang ikut terbuka bersama Windows |
-| Pengaturan | **Umum**: tema terang atau gelap, perilaku, RAM otomatis. **Pembaruan** dari GitHub Releases. **Laporan**: keandalan aplikasi dan kirim masukan |
+| Pengaturan | **Umum**: bahasa Indonesia atau Inggris, tema terang atau gelap, perilaku, RAM otomatis. **Pembaruan** dari GitHub Releases. **Laporan**: keandalan aplikasi dan kirim masukan |
 
 ![Kesehatan Drive](docs/kesehatan-drive.png)
 
@@ -57,7 +57,7 @@ Nyalakan Mode Game lalu main sekitar 7 menit: aplikasi mengukur sendiri FPS game
 
 Pulau kecil di atas layar untuk musik, pencarian, catatan, dan papan klip, dinyalakan dan dimatikan dari Beranda. Mesinnya dibangun dari kode [PixelPerch](https://github.com/Rover1218/PixelPerch) (hak cipta © 2026 Rover1218, lisensi MIT), disesuaikan oleh [dynamic-island/ubah.py](dynamic-island/ubah.py), dan disertakan di dalam aplikasi ini. Terima kasih kepada pembuatnya. Proyek PixelPerch tidak terkait dengan aplikasi ini, jadi laporkan masalahnya di repo ini.
 
-Mesin ini berjalan sebagai proses tersendiri dengan hak biasa, bernama Bernka - PC Utility di Task Manager, dan tanpa ikon di dekat jam: klik kanan pulau atau dock untuk menunya. Yang berbeda dari PixelPerch asli: nama dan ikonnya, pembaruannya datang bersama aplikasi ini, dan tab notifikasi tidak ada karena membutuhkan paket milik PixelPerch. Dock pengganti taskbar menyala secara bawaan dan bisa dimatikan kapan saja di menu Dynamic Island. Saat aplikasi ini dihapus, catatan dan riwayatnya tetap ada di `%LOCALAPPDATA%\Programs\Bernka Dynamic Island\data`.
+Mesin ini berjalan sebagai proses tersendiri dengan hak biasa, bernama Bernka - PC Utility di Task Manager, dan tanpa ikon di dekat jam: klik kanan pulau atau dock untuk menunya. Yang berbeda dari PixelPerch asli: nama dan ikonnya, pembaruannya datang bersama aplikasi ini, pilihan bahasanya Indonesia dan Inggris, dan tab notifikasi tidak ada karena membutuhkan paket milik PixelPerch. Dock pengganti taskbar menyala secara bawaan dan bisa dimatikan kapan saja di menu Dynamic Island. Saat aplikasi ini dihapus, catatan dan riwayatnya tetap ada di `%LOCALAPPDATA%\Programs\Bernka Dynamic Island\data`.
 
 **Windows 10:** dock di sana aslinya tembus pandang tanpa efek buram. Bernka PC menambahkan kaca buram di belakangnya, selama aplikasi ini berjalan. Caranya dipilih otomatis menurut yang didukung PC, dan bisa dimatikan di menu Dynamic Island.
 
@@ -77,7 +77,7 @@ Mesin ini berjalan sebagai proses tersendiri dengan hak biasa, bernama Bernka - 
 
 C# dengan .NET Framework 4.8 dan WinForms, keduanya bawaan Windows. Kode aplikasinya asli dan **tidak memakai pustaka pihak ketiga**, kecuali mesin Dynamic Island yang dibangun dari PixelPerch dan pustaka Rust yang dipakainya. Satu file `.exe` menjadi aplikasi, installer, dan uninstaller.
 
-- `Steam.cs`: daftar dan deteksi game. `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Defrag.cs`: defrag dan TRIM. `Kaca.cs`: kaca buram dock di Windows 10. `Game.cs`: Mode Game. `Tenang.cs`: aplikasi latar mengalah dan penahan FPS. `Tweaks.cs`: setelan dan startup
+- `Steam.cs`: daftar dan deteksi game. `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Defrag.cs`: defrag dan TRIM. `Bahasa.cs`: terjemahan Inggris. `Kaca.cs`: kaca buram dock di Windows 10. `Game.cs`: Mode Game. `Tenang.cs`: aplikasi latar mengalah dan penahan FPS. `Tweaks.cs`: setelan dan startup
 - `Setup.cs`: pemasangan dan penghapusan. `Update.cs`: nomor versi, catatan rilis, pembaruan. `Ui.cs`, `App.cs`: tampilan
 - `Perf.cs`: log performa dan laporan. `Banding.cs`: perbandingan dalam satu sesi. `Muat.cs`: menyiapkan file game di RAM. `PixelPerch.cs`, `Island.cs`: Dynamic Island Mode dan Beranda. `dynamic-island/`: penyesuaian kode PixelPerch, dibangun oleh `.github/workflows/pulau.yml`. `Frames.cs`: pengukur FPS. `Masukan.cs`: menu Performa. `alat/analisis.py`: analisis laporan
 - `tests/SelfTest.cs`: uji otomatis di Windows 11, Server 2022, dan Server 2025 lewat GitHub Actions. Hasil baca drive dibandingkan dengan smartctl, yang hanya dipakai di mesin uji
@@ -90,7 +90,7 @@ Mulai versi 1.1.2, file rilis ditandatangani dengan sertifikat yang dibuat sendi
 
 ## English
 
-**Bernka - PC Utility** is a free, MIT-licensed maintenance tool for Windows 10 and 11. The interface is in Indonesian.
+**Bernka - PC Utility** is a free, MIT-licensed maintenance tool for Windows 10 and 11. The interface is available in Indonesian (default) and English: choose in Settings > General (Pengaturan > Umum), or while installing.
 
 - **Memory:** shows used, cached and free RAM, and releases background memory and standby cache on request
 - **Maintenance:** one-click removal of temporary files, browser cache and crash reports, plus DNS flush and SSD TRIM

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -15,15 +16,41 @@ using Dict = System.Collections.Generic.Dictionary<string, object>;
 // Satu-satunya tempat nomor versi. build.sh dan workflow rilis membacanya dari sini.
 static class AppInfo
 {
-    public const string Version = "1.9.0";
+    public const string Version = "1.10.0";
     public const string Name = "Bernka - PC Utility";
     public const string Repo = "Bernkaa/Bernka-PC-Maintenance";
     public const string License = "MIT License\n\nCopyright (c) 2026 Alvian William Yudhistira\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n";
     // Dynamic Island dibuat dari PixelPerch. Lisensi MIT mewajibkan hak cipta pembuatnya tetap disertakan.
     public static string IslandLicense { get { return "Dynamic Island\n\nBased on PixelPerch " + PixelPerch.Version + " (https://github.com/Rover1218/PixelPerch), modified for " + Name + ".\nBrand logos inside it belong to their owners.\n\n" + License.Replace("Alvian William Yudhistira", "Rover1218"); } }
     public static string LicenseText { get { return Regex.Replace(License + "\n\n" + IslandLicense, @"(?<!\n)\n(?!\n)", " "); } }
+    static readonly string[][] NotesEn =
+    {
+        new[] { "1.10.0", "December 27, 2026",
+            "Two languages: Indonesian and English. Choose in Settings, General, or while installing",
+            "Dynamic Island is now available in Indonesian and follows the app's language" },
+        new[] { "1.9.0", "December 27, 2026",
+            "New name: Bernka - PC Utility (formerly Bernka - PC Maintenance). Your settings are kept.",
+            "Dynamic Island is now part of this app: it appears as Bernka - PC Utility in Task Manager, with no icon near the clock",
+            "Dynamic Island no longer needs a separate download, and your old settings are moved over",
+            "Based on PixelPerch 1.4.1, which fixes two security problems" },
+        new[] { "1.8.0", "December 27, 2026",
+            "Windows 10: what's behind the Dynamic Island dock is now blurred, like on Windows 11",
+            "Windows 10: how to install the Windows 11 fonts and icons for the dock, in the Dynamic Island menu" },
+        new[] { "1.7.0", "December 27, 2026",
+            "New Defragment menu: see how fragmented your hard disks are, then defragment them",
+            "SSDs are never defragmented. They get an Optimize button (TRIM) instead" },
+        new[] { "1.6.0", "December 27, 2026",
+            "Game Mode makes browsers and background apps give way, so the processor puts the game first",
+            "Inventory, menu, and icon images are prepared in RAM too",
+            "FPS results tell you what is holding FPS back" },
+        new[] { "1.5.0", "December 27, 2026",
+            "A new look across the whole app, with light and dark themes" },
+    };
     public static readonly string[][] Notes =
     {
+        new[] { "1.10.0", "27 Desember 2026",
+            "Dua bahasa: Indonesia dan Inggris. Pilih di Pengaturan, Umum, atau saat memasang",
+            "Dynamic Island kini berbahasa Indonesia, dan mengikuti bahasa aplikasi" },
         new[] { "1.9.0", "27 Desember 2026",
             "Nama baru: Bernka - PC Utility (sebelumnya Bernka - PC Maintenance). Pengaturan lama tetap dipakai.",
             "Dynamic Island kini bagian dari aplikasi ini: tampil sebagai Bernka - PC Utility di Task Manager, dan tanpa ikon di dekat jam",
@@ -105,7 +132,7 @@ static class AppInfo
     public static string NotesText()
     {
         var sb = new StringBuilder();
-        foreach (var n in Notes) { sb.AppendLine("Versi " + n[0] + "  (" + n[1] + ")"); for (int i = 2; i < n.Length; i++) sb.AppendLine("  •  " + n[i]); sb.AppendLine(); }
+        foreach (var n in Bahasa.English ? NotesEn : Notes) { sb.AppendLine(Tr("Versi ") + n[0] + "  (" + n[1] + ")"); for (int i = 2; i < n.Length; i++) sb.AppendLine("  •  " + n[i]); sb.AppendLine(); }
         return sb.ToString().TrimEnd();
     }
     public static Version Parse(string v)
@@ -134,14 +161,14 @@ static class Updater
         {
             var h = e.Response as HttpWebResponse; int code = h == null ? 0 : (int)h.StatusCode;
             if (code == 404) return null;
-            throw new Exception(code == 403 || code == 429 ? "GitHub sedang membatasi permintaan. Coba lagi dalam satu jam." : "Tidak bisa menghubungi GitHub. Periksa koneksi internet.");
+            throw new Exception(code == 403 || code == 429 ? Tr("GitHub sedang membatasi permintaan. Coba lagi dalam satu jam.") : Tr("Tidak bisa menghubungi GitHub. Periksa koneksi internet."));
         }
         return Read(text);
     }
     public static Release Read(string json)
     {
-        var d = new JavaScriptSerializer { MaxJsonLength = 8 << 20 }.DeserializeObject(json) as Dict; if (d == null) throw new Exception("Jawaban GitHub tidak terbaca.");
-        var rel = new Release { Version = AppInfo.Parse(S(d, "tag_name")).ToString(3), Notes = Plain(S(d, "body")) };
+        var d = new JavaScriptSerializer { MaxJsonLength = 8 << 20 }.DeserializeObject(json) as Dict; if (d == null) throw new Exception(Tr("Jawaban GitHub tidak terbaca."));
+        var rel = new Release { Version = AppInfo.Parse(S(d, "tag_name")).ToString(3), Notes = Plain(Bagian(S(d, "body"))) };
         var assets = d.ContainsKey("assets") && d["assets"] is IEnumerable ? ((IEnumerable)d["assets"]).OfType<Dict>() : new Dict[0];
         var a = assets.FirstOrDefault(x => Regex.IsMatch(S(x, "name"), @"^Bernka-PC-(Utility|Maintenance)-Setup.*\.exe$", RegexOptions.IgnoreCase));
         if (a != null)
@@ -151,6 +178,8 @@ static class Updater
         }
         return rel;
     }
+    // Catatan rilis berisi bahasa Indonesia, lalu bagian "## English"
+    public static string Bagian(string md) { var m = Regex.Match(md, @"^##\s*English\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase); return !m.Success ? md : Bahasa.English ? md.Substring(m.Index + m.Length).Trim() : md.Substring(0, m.Index).Trim(); }
     static string S(Dict d, string k) { return d.ContainsKey(k) && d[k] != null ? Convert.ToString(d[k]) : ""; }
     // Rilis yang installer-nya belum dilampirkan dianggap belum siap
     public static bool Newer(Release r) { return r != null && !string.IsNullOrEmpty(r.Url) && AppInfo.Parse(r.Version) > AppInfo.Parse(AppInfo.Version); }
@@ -159,11 +188,11 @@ static class Updater
 
     public static string Download(Release r, Action<int> progress)
     {
-        if (!Regex.IsMatch(r.Url ?? "", "^https://github\\.com/Bernkaa/Bernka-PC-(Maintenance|Utility)/releases/download/", RegexOptions.IgnoreCase)) throw new Exception("Alamat unduhan tidak berasal dari repo resmi, jadi dibatalkan.");
-        if (r.Sha256 == null) throw new Exception("GitHub tidak memberikan hash SHA-256 untuk rilis ini, jadi keasliannya tidak bisa diperiksa.");
+        if (!Regex.IsMatch(r.Url ?? "", "^https://github\\.com/Bernkaa/Bernka-PC-(Maintenance|Utility)/releases/download/", RegexOptions.IgnoreCase)) throw new Exception(Tr("Alamat unduhan tidak berasal dari repo resmi, jadi dibatalkan."));
+        if (r.Sha256 == null) throw new Exception(Tr("GitHub tidak memberikan hash SHA-256 untuk rilis ini, jadi keasliannya tidak bisa diperiksa."));
         var file = Path.Combine(Sys.SafeDir(), "Bernka-PC-Utility-Setup.exe");
         Fetch(r.Url, file, r.Size, progress);
-        if (Hash(file) != r.Sha256) { File.Delete(file); throw new Exception("File pembaruan tidak cocok dengan hash resmi, jadi dibatalkan dan dihapus."); }
+        if (Hash(file) != r.Sha256) { File.Delete(file); throw new Exception(Tr("File pembaruan tidak cocok dengan hash resmi, jadi dibatalkan dan dihapus.")); }
         return file;
     }
     public static void Fetch(string url, string file, long size, Action<int> progress)

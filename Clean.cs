@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -82,7 +83,7 @@ static class Cleaner
         {
             var b = blocked == null ? null : blocked(); if (b != null) return b;
             int sk; t.Freed = Delete(dirs(), age, c, out sk);
-            return Sys.Size(t.Freed) + " dibersihkan" + (sk > 0 ? ", " + sk + " file sedang dipakai dilewati" : "");
+            return Sys.Size(t.Freed) + Tr(" dibersihkan") + (sk > 0 ? ", " + sk + Tr(" file sedang dipakai dilewati") : "");
         };
         return t;
     }
@@ -107,25 +108,25 @@ static class Cleaner
     {
         var w = Sys.WinDir; var l = Sys.Local; var pd = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData); var ssd = IsSsd();
         var L = new List<CleanTask>();
-        L.Add(Files("temp", "File sementara", "Folder Temp Windows dan aplikasi. File yang berumur kurang dari 24 jam tidak disentuh, begitu juga cache shader game.", true, 24, () => new[] { Path.Combine(l, "Temp"), Path.Combine(w, "Temp") }));
-        L.Add(Files("wer", "Laporan error lama", "Sisa laporan saat aplikasi atau Windows pernah berhenti mendadak.", true, 24, () => new[] { Path.Combine(l, "CrashDumps"), Path.Combine(l, @"Microsoft\Windows\WER"), Path.Combine(pd, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(pd, @"Microsoft\Windows\WER\ReportQueue"), Path.Combine(w, "Minidump") }));
-        var br = Files("browser", "Cache browser", "Chrome, Edge, Brave, Firefox. Kata sandi, riwayat, dan login tidak ikut terhapus. Browser yang terbuka dilewati.", true, 0, () => BrowserDirs(true));
-        var run0 = br.Run; br.Run = c => { var open = Browsers.Where(b => Directory.Exists(Path.Combine(l, b.Root)) && Running(b.Proc)).Select(b => b.Name).ToArray(); return run0(c) + (open.Length > 0 ? ". " + string.Join(", ", open) + " sedang terbuka, dilewati" : ""); };
+        L.Add(Files("temp", Tr("File sementara"), Tr("Folder Temp Windows dan aplikasi. File yang berumur kurang dari 24 jam tidak disentuh, begitu juga cache shader game."), true, 24, () => new[] { Path.Combine(l, "Temp"), Path.Combine(w, "Temp") }));
+        L.Add(Files("wer", Tr("Laporan error lama"), Tr("Sisa laporan saat aplikasi atau Windows pernah berhenti mendadak."), true, 24, () => new[] { Path.Combine(l, "CrashDumps"), Path.Combine(l, @"Microsoft\Windows\WER"), Path.Combine(pd, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(pd, @"Microsoft\Windows\WER\ReportQueue"), Path.Combine(w, "Minidump") }));
+        var br = Files("browser", Tr("Cache browser"), Tr("Chrome, Edge, Brave, Firefox. Kata sandi, riwayat, dan login tidak ikut terhapus. Browser yang terbuka dilewati."), true, 0, () => BrowserDirs(true));
+        var run0 = br.Run; br.Run = c => { var open = Browsers.Where(b => Directory.Exists(Path.Combine(l, b.Root)) && Running(b.Proc)).Select(b => b.Name).ToArray(); return run0(c) + (open.Length > 0 ? ". " + string.Join(", ", open) + Tr(" sedang terbuka, dilewati") : ""); };
         L.Add(br);
-        L.Add(new CleanTask { Id = "dns", Title = "Segarkan alamat internet (DNS)", Note = "Membantu bila situs atau server game gagal dibuka setelah alamatnya berubah.", Default = true, Run = c => DnsFlushResolverCache() ? "Selesai" : "Tidak berhasil" });
-        L.Add(new CleanTask { Id = "disk", Title = ssd == false ? "Defrag hard disk sistem" : ssd == true ? "Jaga kecepatan SSD" : "Optimalkan drive sistem", Default = ssd == true,
-            Note = ssd == false ? "Merapikan data di hard disk. Bisa memakan waktu berjam-jam, jalankan saat PC tidak dipakai." : ssd == null ? "Jenis drive tidak dikenali, jadi Windows yang memilih cara optimasinya." : "Memberi tahu SSD blok mana yang sudah kosong. Bukan defrag, tidak mengurangi umur SSD.",
-            Run = c => { int x = Sys.Run("defrag.exe", w.Substring(0, 2) + (ssd == true ? " /L" : " /O"), 6 * 3600 * 1000); return x == 0 ? "Selesai" : "Drive ini tidak mendukung optimasi (kode " + x + ")"; } });
-        L.Add(new CleanTask { Id = "ram", Title = "Bersihkan RAM", Note = "Melepas memori aplikasi latar dan mengosongkan cache.", Default = true, Run = c => Ram.Clean().Text.TrimEnd('.') });
-        var bin = new CleanTask { Id = "bin", Title = "Isi Recycle Bin", Note = "Dihapus permanen dan tidak bisa dikembalikan.", Default = false, Measure = BinSize };
-        bin.Run = c => { long n = BinSize(); if (n == 0) return "Sudah kosong"; int h = SHEmptyRecycleBin(IntPtr.Zero, null, 7); if (h != 0) return "Tidak berhasil"; bin.Freed = n; return Sys.Size(n) + " dibersihkan"; };
+        L.Add(new CleanTask { Id = "dns", Title = Tr("Segarkan alamat internet (DNS)"), Note = Tr("Membantu bila situs atau server game gagal dibuka setelah alamatnya berubah."), Default = true, Run = c => DnsFlushResolverCache() ? Tr("Selesai") : Tr("Tidak berhasil") });
+        L.Add(new CleanTask { Id = "disk", Title = ssd == false ? Tr("Defrag hard disk sistem") : ssd == true ? Tr("Jaga kecepatan SSD") : Tr("Optimalkan drive sistem"), Default = ssd == true,
+            Note = ssd == false ? Tr("Merapikan data di hard disk. Bisa memakan waktu berjam-jam, jalankan saat PC tidak dipakai.") : ssd == null ? Tr("Jenis drive tidak dikenali, jadi Windows yang memilih cara optimasinya.") : Tr("Memberi tahu SSD blok mana yang sudah kosong. Bukan defrag, tidak mengurangi umur SSD."),
+            Run = c => { int x = Sys.Run("defrag.exe", w.Substring(0, 2) + (ssd == true ? " /L" : " /O"), 6 * 3600 * 1000); return x == 0 ? Tr("Selesai") : Tr("Drive ini tidak mendukung optimasi (kode ") + x + ")"; } });
+        L.Add(new CleanTask { Id = "ram", Title = Tr("Bersihkan RAM"), Note = Tr("Melepas memori aplikasi latar dan mengosongkan cache."), Default = true, Run = c => Ram.Clean().Text.TrimEnd('.') });
+        var bin = new CleanTask { Id = "bin", Title = Tr("Isi Recycle Bin"), Note = Tr("Dihapus permanen dan tidak bisa dikembalikan."), Default = false, Measure = BinSize };
+        bin.Run = c => { long n = BinSize(); if (n == 0) return Tr("Sudah kosong"); int h = SHEmptyRecycleBin(IntPtr.Zero, null, 7); if (h != 0) return Tr("Tidak berhasil"); bin.Freed = n; return Sys.Size(n) + Tr(" dibersihkan"); };
         L.Add(bin);
-        var wu = Files("wu", "Unduhan Windows Update", "Sisa unduhan pembaruan. Pembaruan yang belum terpasang akan diunduh ulang.", false, 0, () => new[] { Path.Combine(w, @"SoftwareDistribution\Download") });
+        var wu = Files("wu", Tr("Unduhan Windows Update"), Tr("Sisa unduhan pembaruan. Pembaruan yang belum terpasang akan diunduh ulang."), false, 0, () => new[] { Path.Combine(w, @"SoftwareDistribution\Download") });
         var run1 = wu.Run; wu.Run = c => { var st = new List<string>(); try { Services.Stop(new[] { "wuauserv", "bits" }, st.Add); return run1(c); } finally { Services.Start(st); } };
         L.Add(wu);
-        L.Add(new CleanTask { Id = "sfc", Title = "Perbaiki file sistem Windows", Note = "Menjalankan DISM lalu SFC bawaan Windows. Biasanya 10 sampai 30 menit dan butuh internet.", Default = false,
-            Run = c => { int d = Sys.Run("dism.exe", "/Online /Cleanup-Image /RestoreHealth", 3600 * 1000); if (c()) return "DISM selesai (kode " + d + "), SFC dibatalkan"; int s = Sys.Run("sfc.exe", "/scannow", 3600 * 1000);
-                return d == 0 && s == 0 ? "File sistem sudah diperiksa dan baik" : "Ada yang belum bisa diperbaiki (DISM " + d + ", SFC " + s + "). Rinciannya di C:\\Windows\\Logs\\CBS\\CBS.log"; } });
+        L.Add(new CleanTask { Id = "sfc", Title = Tr("Perbaiki file sistem Windows"), Note = Tr("Menjalankan DISM lalu SFC bawaan Windows. Biasanya 10 sampai 30 menit dan butuh internet."), Default = false,
+            Run = c => { int d = Sys.Run("dism.exe", "/Online /Cleanup-Image /RestoreHealth", 3600 * 1000); if (c()) return Tr("DISM selesai (kode ") + d + Tr("), SFC dibatalkan"); int s = Sys.Run("sfc.exe", "/scannow", 3600 * 1000);
+                return d == 0 && s == 0 ? Tr("File sistem sudah diperiksa dan baik") : Tr("Ada yang belum bisa diperbaiki (DISM ") + d + ", SFC " + s + Tr("). Rinciannya di C:\\Windows\\Logs\\CBS\\CBS.log"); } });
         return L;
     }
     static long BinSize() { try { var r = new RB { cb = Marshal.SizeOf(typeof(RB)) }; return SHQueryRecycleBin(null, ref r) == 0 ? r.size : 0; } catch { return 0; } }
@@ -148,7 +149,7 @@ static class Services
                 s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30)); done.Add(n);
             }
         }
-        catch (Exception e) { Log.Write("Layanan " + n + " tidak bisa dihentikan: " + e.Message); }
+        catch (Exception e) { Log.Write("Layanan " + n + Tr(" tidak bisa dihentikan: ") + e.Message); }
         return done;
     }
     public static bool CanPause(string n) { try { using (var s = new ServiceController(n)) return s.Status == ServiceControllerStatus.Running && s.CanStop && !s.DependentServices.Any(d => d.Status == ServiceControllerStatus.Running); } catch { return false; } }
@@ -165,7 +166,7 @@ static class Services
                 if (s.Status == ServiceControllerStatus.Stopped) { s.Start(); s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20)); }
             }
         }
-        catch (Exception e) { ok = false; Log.Write("Layanan " + n + " tidak bisa dijalankan lagi: " + e.Message); }
+        catch (Exception e) { ok = false; Log.Write("Layanan " + n + Tr(" tidak bisa dijalankan lagi: ") + e.Message); }
         return ok;
     }
 }

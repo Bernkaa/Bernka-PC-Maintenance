@@ -75,6 +75,18 @@ ganti('src/settings/model.rs', ('row(k!("Look for updates"), k!("On GitHub, ever
 # Tab notifikasi butuh paket identitas PixelPerch
 ganti('src/app.rs', ('.filter(|id| !(windows_quick && *id == PanelId::Controls))', '.filter(|id| *id != PanelId::Notifications && !(windows_quick && *id == PanelId::Controls))'))
 
+# Dua bahasa: Inggris dan Indonesia (id.txt), dengan bawaan Indonesia. Terjemahan lain dari PixelPerch tidak ditampilkan.
+shutil.copy(SINI / 'id.txt', A / 'src/i18n/lang/id.txt')
+ganti('src/i18n/mod.rs',
+    ('pub enum Lang {\n    En,\n', 'pub enum Lang {\n    En,\n    Id,\n'),
+    ('pub const ALL: [Lang; 14] = [Lang::En, Lang::PtBr, Lang::ZhCn, Lang::ZhTw, Lang::Es, Lang::Fr, Lang::De, Lang::Hi, Lang::Ja, Lang::Ko, Lang::Ru, Lang::Vi, Lang::Tr, Lang::He];', '/// In the order of the enum, as `from_u8` counts on it.\n    pub const ALL: [Lang; 2] = [Lang::En, Lang::Id];'),
+    ('            Lang::En => "en",\n', '            Lang::En => "en",\n            Lang::Id => "id",\n'),
+    ('            Lang::En => "English",\n', '            Lang::En => "English",\n            Lang::Id => "Bahasa Indonesia",\n'),
+    ('            Lang::En => "en-us",\n', '            Lang::En => "en-us",\n            Lang::Id => "id-ID",\n'),
+    ('            Lang::En => return "",\n', '            Lang::En => return "",\n            Lang::Id => include_bytes!(concat!(env!("OUT_DIR"), "/id.packed")),\n'),
+    ('        "en" => Lang::En,\n', '        "en" => Lang::En,\n        "id" | "in" => Lang::Id,\n'))
+ganti('src/config/mod.rs', ('language: crate::i18n::SYSTEM.to_string(),', 'language: "id".to_string(),'))
+
 # Nama yang terlihat pengguna. Nama kelas jendela, kunci, dan format data dibiarkan.
 lewati = {'src/net.rs', 'src/store.rs', 'src/autostart.rs', 'src/setup/identity.rs', 'src/update/offer.rs', 'src/i18n/keys.rs'}; jml = 0
 for f in sorted((A / 'src').rglob('*.rs')):

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -139,10 +140,10 @@ static class Perf
             var i = new Impact { Game = g.Key, Off = Of(g.Where(x => !B(x, "mode")).ToList()), On = Of(g.Where(x => B(x, "mode")).ToList()) };
             int a = i.Off == null ? 0 : i.Off.Sessions, b = i.On == null ? 0 : i.On.Sessions;
             if (a > 0 && b > 0) { i.Delta = Math.Round((i.On.Fps / i.Off.Fps - 1) * 100, 1); if (i.Off.Low1 > 0) i.DeltaLow = Math.Round((i.On.Low1 / i.Off.Low1 - 1) * 100, 1); }
-            if (a < NeedSessions || b < NeedSessions) { i.Verdict = "kurang_data"; i.Text = "Belum diukur. Nyalakan Mode Game lalu main sekitar 7 menit"; }
-            else if (Math.Abs(i.Delta.Value) < 3) { i.Verdict = "sama"; i.Text = "Tidak ada beda berarti"; }
-            else if (i.Delta > 0 ? i.On.Min > i.Off.Fps && i.Off.Max < i.On.Fps : i.On.Max < i.Off.Fps && i.Off.Min > i.On.Fps) { i.Verdict = i.Delta > 0 ? "lebih_baik" : "lebih_buruk"; i.Text = i.Delta > 0 ? "Lebih lancar dengan Mode Game" : "Lebih lambat dengan Mode Game"; }
-            else { i.Verdict = "belum_pasti"; i.Text = "Hasil antar-sesi masih naik turun"; }
+            if (a < NeedSessions || b < NeedSessions) { i.Verdict = "kurang_data"; i.Text = Tr("Belum diukur. Nyalakan Mode Game lalu main sekitar 7 menit"); }
+            else if (Math.Abs(i.Delta.Value) < 3) { i.Verdict = "sama"; i.Text = Tr("Tidak ada beda berarti"); }
+            else if (i.Delta > 0 ? i.On.Min > i.Off.Fps && i.Off.Max < i.On.Fps : i.On.Max < i.Off.Fps && i.Off.Min > i.On.Fps) { i.Verdict = i.Delta > 0 ? "lebih_baik" : "lebih_buruk"; i.Text = i.Delta > 0 ? Tr("Lebih lancar dengan Mode Game") : Tr("Lebih lambat dengan Mode Game"); }
+            else { i.Verdict = "belum_pasti"; i.Text = Tr("Hasil antar-sesi masih naik turun"); }
             r.Add(i);
         }
         return r.OrderByDescending(x => x.Runs > 0).ThenByDescending(x => x.Last).ThenByDescending(x => (x.Off == null ? 0 : x.Off.Sessions) + (x.On == null ? 0 : x.On.Sessions)).ToList();
@@ -156,12 +157,12 @@ static class Perf
     {
         l = l.Skip(Math.Max(0, l.Count - 3)).ToList(); double m; var i = new Impact { Game = game, Runs = l.Count, Off = Avg(l, "tanpa"), On = Avg(l, "dengan") }; i.Verdict = Banding.Verdict(l.SelectMany(x => Arr(x, "pasangan")).ToArray(), out m); i.Delta = Math.Round(m, 1); i.DeltaLow = Math.Round(l.SelectMany(x => Arr(x, "pasangan_low1")).DefaultIfEmpty(0).Average(), 1);
         DateTime.TryParse(S(l.Last(), "t"), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out i.Last); int cap = Caps.FirstOrDefault(c => Math.Abs(i.On.Fps / c - 1) < .01 && Math.Abs(i.Off.Fps / c - 1) < .01);
-        i.Text = i.Verdict == "lebih_baik" ? "Lebih lancar dengan Mode Game" : i.Verdict == "lebih_buruk" ? "Lebih lambat dengan Mode Game" : i.Verdict == "sama" ? (cap > 0 ? "Sama, FPS dibatasi di " + cap : "Tidak ada beda berarti") : i.Runs >= 3 ? "Terlalu naik turun untuk disimpulkan" : "Belum pasti, diukur lagi saat bermain berikutnya"; var z = l.Last(); Func<string, double> v = k => Has(z, k) ? N(z, k) : -1; double gu = v("gpu"); i.Limit = GpuMeter.Advice(gu < 3 ? -1 : gu,   // 0% saat game berjalan berarti tidak terbaca
+        i.Text = i.Verdict == "lebih_baik" ? Tr("Lebih lancar dengan Mode Game") : i.Verdict == "lebih_buruk" ? Tr("Lebih lambat dengan Mode Game") : i.Verdict == "sama" ? (cap > 0 ? Tr("Sama, FPS dibatasi di ") + cap : Tr("Tidak ada beda berarti")) : i.Runs >= 3 ? Tr("Terlalu naik turun untuk disimpulkan") : Tr("Belum pasti, diukur lagi saat bermain berikutnya"); var z = l.Last(); Func<string, double> v = k => Has(z, k) ? N(z, k) : -1; double gu = v("gpu"); i.Limit = GpuMeter.Advice(gu < 3 ? -1 : gu,   // 0% saat game berjalan berarti tidak terbaca
             v("cpu"), v("vram"), cap); return i;
     }
     // Sudah jelas: ukur lagi setelah 14 hari. Belum jelas: ukur di sesi berikutnya, sampai 3 kali.
     public static bool NeedMeasure(string game) { var i = Impacts(Read(14)).FirstOrDefault(x => x.Game == game); return i == null || i.Runs == 0 || i.Runs < 3 && (i.Verdict == "belum_pasti" || i.Verdict == "kurang_data"); }
-    public static string Describe(Impact i) { var id = new System.Globalization.CultureInfo("id-ID"); return "Tanpa Mode Game " + i.Off.Fps.ToString("0", id) + " FPS, dengan Mode Game " + i.On.Fps.ToString("0", id) + " FPS. " + i.Text + "."; }
+    public static string Describe(Impact i) { var id = Bahasa.Budaya; return Tr("Tanpa Mode Game ") + i.Off.Fps.ToString("0", id) + Tr(" FPS, dengan Mode Game ") + i.On.Fps.ToString("0", id) + Tr(" FPS. ") + i.Text + "."; }
 
     // ---------- Laporan untuk pengembang
     static string Os() { try { using (var k = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64).OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) { int b; int.TryParse(Convert.ToString(k.GetValue("CurrentBuildNumber")), out b); return (Convert.ToString(k.GetValue("InstallationType")) == "Server" ? "Server " : b >= 22000 ? "11 " : "10 ") + k.GetValue("DisplayVersion") + " (" + b + "." + k.GetValue("UBR") + ")"; } } catch { return "?"; } }
@@ -185,8 +186,8 @@ static class Perf
     public static Rec Report(int days, bool games, List<Drive> drives)
     {
         var log = Read(days); var name = Namer(games); var c = Config.Cur; var m = Ram.Read();
-        var o = R("skema", 1, "versi", AppInfo.Version, "dibuat", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), "windows", Os());
-        o["pc"] = R("prosesor", Wmi("Win32_Processor", "Name").FirstOrDefault() ?? "", "thread", Environment.ProcessorCount, "ram_gb", Math.Round(m.Total / 1073741824.0), "gpu", Wmi("Win32_VideoController", "Name").Take(3).ToArray(), "drive", (drives ?? new List<Drive>()).Take(8).Select(d => R("model", d.Model, "jenis", d.Kind, "bus", d.Bus, "status", Disks.StatusText(d.Status), "persen", d.Percent, "sumber", d.Source)).ToArray());
+        var o = R("skema", 1, "bahasa", Config.Cur.Lang, "versi", AppInfo.Version, "dibuat", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), "windows", Os());
+        o["pc"] = R("prosesor", Wmi("Win32_Processor", "Name").FirstOrDefault() ?? "", "thread", Environment.ProcessorCount, "ram_gb", Math.Round(m.Total / 1073741824.0), "gpu", Wmi("Win32_VideoController", "Name").Take(3).ToArray(), "drive", (drives ?? new List<Drive>()).Take(8).Select(d => R("model", d.Model, "jenis", d.Kind, "bus", d.Bus, "status", Disks.StatusId(d.Status), "persen", d.Percent, "sumber", d.Source)).ToArray());
         o["setelan"] = R("game_terdaftar", GameList.Active().Count, "game_steam", GameList.Active().Count(x => x.Steam), "auto_game", c.AutoGame, "daya", c.GamePower, "layanan", c.GameServices, "ram", c.GameRam, "prioritas", c.GamePriority, "auto_ram", c.AutoRam, "ukur_otomatis", c.AutoMeasure);
         o["keandalan"] = Summary(log, days);
         var d2 = log.Where(x => S(x, "e") == "dampak").ToList(); o["dampak_awal"] = d2.Count == 0 ? null : R("n", d2.Count, "ram_mb", Med(d2.Select(x => N(x, "ram_mb"))), "proses", Med(d2.Select(x => N(x, "proses"))), "cpu", Med(d2.Where(x => !B(x, "game_jalan")).Select(x => N(x, "cpu"))));
@@ -227,7 +228,7 @@ static class Tracker
     public static string Current { get { return game; } }
     // Uji banding dalam satu sesi, lihat Banding.cs
     static Banding ab; static GpuMeter gpu; static readonly List<double> abCpu = new List<double>(); static bool abAsked; static string result; public static Func<bool, bool> Pauser = GameMode.Pause; public static Func<int[], bool> Focused = pids => pids.Contains(Ram.ForegroundPid());
-    public static string Status { get { var a = ab; var g = game; return a == null || g == null ? "" : "Mengukur " + g + ": bagian " + a.Part + " dari " + Banding.Plan.Length + (a.Paused ? ", Mode Game dijeda sebentar." : "."); } }
+    public static string Status { get { var a = ab; var g = game; return a == null || g == null ? "" : Tr("Mengukur ") + g + Tr(": bagian ") + a.Part + Tr(" dari ") + Banding.Plan.Length + (a.Paused ? Tr(", Mode Game dijeda sebentar.") : "."); } }
     // Hasil yang belum disampaikan, sekali ambil
     public static bool HasResult { get { return result != null; } }
     public static string TakeResult() { return System.Threading.Interlocked.Exchange(ref result, null); }

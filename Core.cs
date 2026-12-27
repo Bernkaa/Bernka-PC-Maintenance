@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -24,6 +25,7 @@ class Config
     public Dictionary<string, bool> Clean = new Dictionary<string, bool>();
     public Dictionary<string, List<string>> Backup = new Dictionary<string, List<string>>();
     public bool IslandAsked = false, DockAsked = false, DockGlass = true;
+    public string Lang = "id", IslandLang = "";   // bahasa: "id" atau "en". IslandLang = yang terakhir diteruskan ke Dynamic Island
     public string Theme = "ikut", LastGame = "", MeasureAfter = "";   // hasil ukur sebelum waktu ini diabaikan (tombol Ukur ulang)
     public string LastTune = ""; public long LastFreed = 0, TotalFreed = 0;
     public string LastCheck = "", LastSeen = "", SkipVersion = "";
@@ -166,11 +168,11 @@ static class Sys
             p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
             p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
             p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
-            if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } output = ""; throw new TimeoutException(exe + " terlalu lama, dihentikan."); }
+            if (!p.WaitForExit(timeoutMs)) { try { p.Kill(); } catch { } output = ""; throw new TimeoutException(exe + Tr(" terlalu lama, dihentikan.")); }
             p.WaitForExit(); lock (sb) output = sb.ToString(); return p.ExitCode;
         }
     }
-    static readonly System.Globalization.CultureInfo Id = new System.Globalization.CultureInfo("id-ID");
+    static System.Globalization.CultureInfo Id { get { return Bahasa.Budaya; } }
     public static string Size(long b)
     {
         double v = Math.Abs((double)b); string s = b < 0 ? "-" : "";
@@ -224,10 +226,10 @@ static class Ram
     public class Result { public long UsedBefore, UsedAfter, CacheBefore, CacheAfter; public bool CacheOk, Ringan;
         public string Text { get {
             long u = UsedBefore - UsedAfter, c = CacheBefore - CacheAfter;
-            if (Ringan) return c > 1 << 20 ? Sys.Size(c) + " cache lama dilepas." : "Tidak ada cache lama yang perlu dilepas.";
-            var s = u > 1 << 20 ? Sys.Size(u) + " RAM dilepas dari aplikasi latar" : "Tidak ada RAM aplikasi yang perlu dilepas";
-            if (!CacheOk) return s + ". Cache tidak bisa dikosongkan di PC ini.";
-            return s + (c > 1 << 20 ? ", " + Sys.Size(c) + " cache dikosongkan." : "."); } } }
+            if (Ringan) return c > 1 << 20 ? Sys.Size(c) + Tr(" cache lama dilepas.") : Tr("Tidak ada cache lama yang perlu dilepas.");
+            var s = u > 1 << 20 ? Sys.Size(u) + Tr(" RAM dilepas dari aplikasi latar") : Tr("Tidak ada RAM aplikasi yang perlu dilepas");
+            if (!CacheOk) return s + Tr(". Cache tidak bisa dikosongkan di PC ini.");
+            return s + (c > 1 << 20 ? ", " + Sys.Size(c) + Tr(" cache dikosongkan.") : "."); } } }
 
     // Pembersihan penuh, untuk tombol Bersihkan RAM dan tune up. Cache dikosongkan DULU, baru memori aplikasi latar dilepas.
     // Dengan urutan ini memori yang dilepas tetap ada di RAM sebagai cadangan, jadi aplikasi yang dibuka lagi tidak perlu membacanya ulang dari drive.

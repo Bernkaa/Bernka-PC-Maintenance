@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -63,19 +64,31 @@ static class PixelPerch
     {
         lock (gate)
         {
-            bool punya = File.Exists(Exe); var lama = OldExe; bool toko = !punya && FromStore; if (Current && lama == null && !toko) return; var isi = Engine; if (isi == null) throw new Exception("Mesin Dynamic Island tidak ada di versi ini."); bool nyala = Running, masuk = nyala || AtSignIn; Close();
-            Directory.CreateDirectory(Home); if ((File.GetAttributes(Home) & FileAttributes.ReparsePoint) != 0) throw new Exception("Folder Dynamic Island tidak seperti biasanya, jadi tidak diubah."); var data = Path.Combine(Home, "data");
+            bool punya = File.Exists(Exe); var lama = OldExe; bool toko = !punya && FromStore; if (Current && lama == null && !toko) return; var isi = Engine; if (isi == null) throw new Exception(Tr("Mesin Dynamic Island tidak ada di versi ini.")); bool nyala = Running, masuk = nyala || AtSignIn; Close();
+            Directory.CreateDirectory(Home); if ((File.GetAttributes(Home) & FileAttributes.ReparsePoint) != 0) throw new Exception(Tr("Folder Dynamic Island tidak seperti biasanya, jadi tidak diubah.")); var data = Path.Combine(Home, "data");
             if (!Directory.Exists(data)) try
             {
                 var dari = lama != null ? Path.Combine(Path.GetDirectoryName(lama), "data") : null; if (dari != null && Directory.Exists(dari)) { var tmp = data + ".baru"; if (Directory.Exists(tmp)) Directory.Delete(tmp, true); Copy(dari, tmp); Directory.Move(tmp, data); }
                 else if (toko) { var c = Path.Combine(Sys.Local, "Packages", Family, @"LocalState\config.toml"); if (File.Exists(c)) { Directory.CreateDirectory(data); File.Copy(c, Path.Combine(data, "config.toml")); } }   // catatan versi Store terenkripsi untuk aplikasinya sendiri
                 var cf = Path.Combine(data, "config.toml"); if (File.Exists(cf)) File.WriteAllText(cf, HideTray(File.ReadAllText(cf)), new UTF8Encoding(false));
             }
-            catch (Exception e) { throw new Exception("Pengaturan Dynamic Island yang lama tidak bisa dipindahkan: " + e.Message); }
+            catch (Exception e) { throw new Exception(Tr("Pengaturan Dynamic Island yang lama tidak bisa dipindahkan: ") + e.Message); }
             var baru = Exe + ".baru"; File.WriteAllBytes(baru, isi); for (int i = 0; ; i++) try { if (File.Exists(Exe)) File.Delete(Exe); File.Move(baru, Exe); break; } catch (Exception e) { if (i >= 30 || !(e is IOException || e is UnauthorizedAccessException)) throw; Thread.Sleep(200); }
             File.WriteAllText(Path.Combine(Home, "LISENSI.txt"), AppInfo.IslandLicense.Replace("\n", "\r\n")); if (lama != null) RemoveOld(lama); if (toko) StoreOff();
             Log.Write("Mesin Dynamic Island " + Version + (lama != null || toko ? " menggantikan PixelPerch" : " siap")); if (nyala) { Launch(); Wait(true, 20); } else if (masuk) try { using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var k = r.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) k.SetValue(RunName, "\"" + Exe + "\" --startup"); } catch (Exception e) { Log.Write(e.Message); }
         }
+    }
+    // Bahasa aplikasi diteruskan sekali tiap kali berganti, jadi pilihan sendiri di pengaturan Dynamic Island tidak ditimpa
+    public static void SyncLang()
+    {
+        var c = Config.Cur; if (c.IslandLang == c.Lang || !File.Exists(Exe)) return; var d = DataDir; Directory.CreateDirectory(d); var f = Path.Combine(d, "config.toml"); bool ada = File.Exists(f); if (ada && (File.GetAttributes(f) & FileAttributes.ReparsePoint) != 0) return;
+        var tmp = f + ".bernka"; File.WriteAllText(tmp, WriteLang(ada ? File.ReadAllText(f) : "", c.Lang), new UTF8Encoding(false)); if (ada) File.Replace(tmp, f, null); else File.Move(tmp, f); c.IslandLang = c.Lang; Config.Save();
+    }
+    public static string WriteLang(string t, string lang)
+    {
+        string nl = t.Contains("\r\n") ? "\r\n" : "\n", baris = "language = \"" + lang + "\""; var l = t.Split('\n').ToList(); int g = l.FindIndex(x => Regex.IsMatch(x, @"^\s*\[\s*[""']?general[""']?\s*\]")); if (g < 0) return t + (t == "" || t.EndsWith("\n") ? "" : nl) + (t.Trim() == "" ? "" : nl) + "[general]" + nl + baris + nl;
+        for (int i = g + 1; i < l.Count && !l[i].TrimStart().StartsWith("["); i++) if (Regex.IsMatch(l[i], @"^\s*[""']?language[""']?\s*=")) { l[i] = baris + (l[i].EndsWith("\r") ? "\r" : ""); return string.Join("\n", l); }
+        if (g == l.Count - 1) { l[g] += nl == "\n" ? "" : "\r"; l.Add(baris + nl); } else l.Insert(g + 1, baris + (nl == "\n" ? "" : "\r")); return string.Join("\n", l);
     }
     public static string HideTray(string t) { return Regex.Replace(t, @"^(\s*show_tray_icon\s*=\s*)true\b", "$1false", RegexOptions.Multiline); }
     static void Copy(string a, string b) { Directory.CreateDirectory(b); foreach (var f in Directory.GetFiles(a)) File.Copy(f, Path.Combine(b, Path.GetFileName(f)), true); foreach (var d in Directory.GetDirectories(a)) if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0) Copy(d, Path.Combine(b, Path.GetFileName(d))); }
@@ -106,7 +119,7 @@ static class PixelPerch
 
     // Dibuka lewat Explorer supaya berjalan dengan hak biasa. Bernka PC berjalan sebagai Administrator, dan hak itu tidak boleh ikut ke aplikasi lain.
     static void Open(string what) { using (Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + what + "\"") { UseShellExecute = false })) { } }
-    static void Launch() { if (!File.Exists(Exe)) throw new Exception("Dynamic Island belum terpasang."); Open(Exe); }
+    static void Launch() { if (!File.Exists(Exe)) throw new Exception(Tr("Dynamic Island belum terpasang.")); Open(Exe); }
     public static void OpenSettings() { Launch(); }   // dibuka saat sudah berjalan berarti menampilkan pengaturannya
 
     public const string Version = "1.4.1";   // versi PixelPerch yang menjadi dasarnya, lihat dynamic-island/VERSI
@@ -114,14 +127,14 @@ static class PixelPerch
     // Nyala atau mati sekarang, dan juga saat masuk Windows berikutnya
     public static bool Set(bool on)
     {
-        if (on) { Ensure(); SignIn(true); if (!Running) Launch(); if (!Wait(true, 20)) throw new Exception("Dynamic Island tidak mau terbuka. Coba mulai ulang PC."); }
+        if (on) { Ensure(); SyncLang(); SignIn(true); if (!Running) Launch(); if (!Wait(true, 20)) throw new Exception(Tr("Dynamic Island tidak mau terbuka. Coba mulai ulang PC.")); }
         else { SignIn(false); Close(); }
         Log.Write("Dynamic Island " + (on ? "dinyalakan" : "dimatikan")); return on;
     }
     static void Close()
     {
         int pid; var w = Window(out pid); if (w == IntPtr.Zero) return; PostMessage(w, Quit, IntPtr.Zero, IntPtr.Zero); if (Wait(false, 8)) return;
-        w = Window(out pid); if (w != IntPtr.Zero) PostMessage(w, EndSession, (IntPtr)1, (IntPtr)1); if (!Wait(false, 8)) throw new Exception("Dynamic Island tidak mau tertutup. Tutup lewat Task Manager, lalu coba lagi.");
+        w = Window(out pid); if (w != IntPtr.Zero) PostMessage(w, EndSession, (IntPtr)1, (IntPtr)1); if (!Wait(false, 8)) throw new Exception(Tr("Dynamic Island tidak mau tertutup. Tutup lewat Task Manager, lalu coba lagi."));
     }
     // ---------- Dock pengganti taskbar: satu baris di file pengaturan PixelPerch, yang dibacanya lagi begitu berubah
     static string DataDir { get { if (File.Exists(Exe)) return Path.Combine(Home, "data"); var e = OldExe; return e != null ? Path.Combine(Path.GetDirectoryName(e), "data") : FromStore ? Path.Combine(Sys.Local, "Packages", Family, "LocalState") : null; } }
@@ -155,8 +168,8 @@ static class PixelPerch
     public static bool? Dock { get { try { var f = Path.Combine(DataDir ?? "", "config.toml"); return DataDir != null && File.Exists(f) ? ReadDock(File.ReadAllText(f)) : null; } catch { return null; } } }
     public static void SetDock(bool on)
     {
-        Ensure(); var d = DataDir; if (d == null) throw new Exception("Dynamic Island belum terpasang."); Directory.CreateDirectory(d); var f = Path.Combine(d, "config.toml"); bool ada = File.Exists(f);
-        if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0 || ada && (File.GetAttributes(f) & FileAttributes.ReparsePoint) != 0) throw new Exception("Folder pengaturan Dynamic Island tidak seperti biasanya, jadi tidak diubah.");
+        Ensure(); var d = DataDir; if (d == null) throw new Exception(Tr("Dynamic Island belum terpasang.")); Directory.CreateDirectory(d); var f = Path.Combine(d, "config.toml"); bool ada = File.Exists(f);
+        if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0 || ada && (File.GetAttributes(f) & FileAttributes.ReparsePoint) != 0) throw new Exception(Tr("Folder pengaturan Dynamic Island tidak seperti biasanya, jadi tidak diubah."));
         var baru = WriteDock(ada ? File.ReadAllText(f) : "", on); var tmp = f + ".bernka"; File.WriteAllText(tmp, baru, new UTF8Encoding(false)); if (ada) File.Replace(tmp, f, null); else File.Move(tmp, f); Log.Write("Dock Dynamic Island " + (on ? "menggantikan taskbar" : "dimatikan"));
     }
     static bool Wait(bool want, int sec) { var end = DateTime.UtcNow.AddSeconds(sec); while (DateTime.UtcNow < end) { if (Running == want) return true; Thread.Sleep(200); } return Running == want; }

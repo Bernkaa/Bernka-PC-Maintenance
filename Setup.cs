@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Alvian William Yudhistira
 // SPDX-License-Identifier: MIT
+using static Bahasa;
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -35,7 +36,7 @@ static class Setup
     }
     public static void Install(bool desktop)
     {
-        if (!CloseRunning(60)) throw new Exception("Aplikasi yang lama masih terbuka. Tutup dulu, lalu coba lagi."); Directory.CreateDirectory(Dir);
+        if (!CloseRunning(60)) throw new Exception(Tr("Aplikasi yang lama masih terbuka. Tutup dulu, lalu coba lagi.")); Directory.CreateDirectory(Dir);
         var n = Target + ".baru"; File.Copy(Sys.Exe, n, true); if (File.Exists(Target)) File.Delete(Target); File.Move(n, Target);
         File.WriteAllText(Path.Combine(Dir, "LICENSE.txt"), (AppInfo.License + "\n\n" + AppInfo.IslandLicense).Replace("\n", "\r\n")); Shortcut(Menu); if (desktop) Shortcut(Desk);
         using (var r = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) using (var k = r.CreateSubKey(Reg))
@@ -79,7 +80,7 @@ static class Setup
     public static int Uninstall(bool quiet)
     {
         bool restore = true;
-        if (!quiet) { var a = MessageBox.Show("Hapus " + AppInfo.Name + "?\n\nPilih Yes untuk menghapus dan mengembalikan setelan Windows yang pernah diubah ke nilai aslinya.\nPilih No untuk menghapus tetapi membiarkan setelannya.", AppInfo.Name, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question); if (a == DialogResult.Cancel) return 2; restore = a == DialogResult.Yes; }
+        if (!quiet) { var a = MessageBox.Show(Tr("Hapus ") + AppInfo.Name + Tr("?\n\nPilih Yes untuk menghapus dan mengembalikan setelan Windows yang pernah diubah ke nilai aslinya.\nPilih No untuk menghapus tetapi membiarkan setelannya."), AppInfo.Name, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question); if (a == DialogResult.Cancel) return 2; restore = a == DialogResult.Yes; }
         try { using (var e = EventWaitHandle.OpenExisting(Program.CloseEvent)) e.Set(); } catch (WaitHandleCannotBeOpenedException) { }
         for (int i = 0; i < 80 && Process.GetProcessesByName("BernkaPC").Length > 1; i++) Thread.Sleep(250);
         PixelPerch.Remove(); GameMode.Stop(); if (restore) Tweaks.RestoreAll(); try { Startup.SelfSet(false); } catch (Exception e) { Log.Write(e.Message); }
@@ -87,24 +88,26 @@ static class Setup
         using (var r = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) r.DeleteSubKeyTree(Reg, false);
         // .exe yang sedang berjalan tidak bisa menghapus dirinya, jadi cmd menghapusnya sesaat setelah proses ini selesai
         if (Sys.Exe.Equals(Target, StringComparison.OrdinalIgnoreCase)) Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /c \"ping -n 4 127.0.0.1 >nul & del /f /q \"" + Target + "\" & rd \"" + Dir + "\"\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory });
-        if (!quiet) MessageBox.Show(AppInfo.Name + " sudah dihapus.", AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return 0;
+        if (!quiet) MessageBox.Show(AppInfo.Name + Tr(" sudah dihapus."), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return 0;
     }
 }
 
 class SetupForm : Form
 {
+    public static bool Ulang;   // dibuka lagi dengan bahasa yang baru dipilih
     public SetupForm()
     {
         Text = AppInfo.Name; BackColor = Ui.Bg; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(500), Ui.S(330)); Ui.DarkTitle(this); try { Icon = Icon.ExtractAssociatedIcon(Sys.Exe); } catch { }
-        Ui.Lbl(this, AppInfo.Name, 28, 24, 450, 38, 17, true); Ui.Lbl(this, "Versi " + AppInfo.Version + ", lisensi MIT", 30, 64, 440, 24, 10, false, Ui.Muted);
-        Ui.Lbl(this, "Dipasang ke " + Setup.Dir + ". Pengaturan dari versi sebelumnya tetap dipakai.", 30, 100, 440, 48, 10);
-        var g = Ui.At(new Toggle { Checked = true, AccessibleName = "Pintasan di desktop" }, 30, 160, 50, 30); Controls.Add(g); Ui.Lbl(this, "Buat pintasan di desktop", 88, 165, 300, 24);
+        Ui.Lbl(this, AppInfo.Name, 28, 22, 290, 38, 15, true); Ui.Lbl(this, Tr("Versi ") + AppInfo.Version + Tr(", lisensi MIT"), 30, 64, 440, 24, 10, false, Ui.Muted);
+        Ui.Choice(this, 472, 22, new[] { "Indonesia", "English" }, Bahasa.English ? 1 : 0, i => { if (Bahasa.English == (i == 1)) return; Config.Cur.Lang = i == 1 ? "en" : "id"; Config.Save(); Bahasa.Pakai(i == 1); Ulang = true; Close(); }, 32);
+        Ui.Lbl(this, Tr("Dipasang ke ") + Setup.Dir + Tr(". Pengaturan dari versi sebelumnya tetap dipakai."), 30, 100, 440, 48, 10);
+        var g = Ui.At(new Toggle { Checked = true, AccessibleName = Tr("Pintasan di desktop") }, 30, 160, 50, 30); Controls.Add(g); Ui.Lbl(this, Tr("Buat pintasan di desktop"), 88, 165, 300, 24);
         var st = Ui.Lbl(this, "", 30, 208, 440, 44, 10, false, Ui.Muted); Btn go = null, lic = null;
-        go = Ui.Button(this, "Pasang", 330, 268, 142, () =>
+        go = Ui.Button(this, Tr("Pasang"), 330, 268, 142, () =>
         {
-            go.Enabled = lic.Enabled = g.Enabled = false; st.ForeColor = Ui.Muted; st.Text = "Memasang..."; bool desk = g.Checked; Exception err = null;
-            var th = new Thread(() => { try { Setup.Install(desk); } catch (Exception e) { err = e; Log.Write(e.ToString()); } BeginInvoke((Action)(() => { if (err == null) { Setup.Launch(); Close(); } else { go.Enabled = lic.Enabled = g.Enabled = true; st.ForeColor = Ui.Bad; st.Text = "Tidak berhasil: " + err.Message; } })); }); th.SetApartmentState(ApartmentState.STA); th.IsBackground = true; th.Start();
+            go.Enabled = lic.Enabled = g.Enabled = false; st.ForeColor = Ui.Muted; st.Text = Tr("Memasang..."); bool desk = g.Checked; Exception err = null;
+            var th = new Thread(() => { try { Setup.Install(desk); } catch (Exception e) { err = e; Log.Write(e.ToString()); } BeginInvoke((Action)(() => { if (err == null) { Setup.Launch(); Close(); } else { go.Enabled = lic.Enabled = g.Enabled = true; st.ForeColor = Ui.Bad; st.Text = Tr("Tidak berhasil: ") + err.Message; } })); }); th.SetApartmentState(ApartmentState.STA); th.IsBackground = true; th.Start();
         }, true, 42); AcceptButton = go;
-        lic = Ui.Button(this, "Baca lisensi", 30, 268, 130, () => { using (var d = new NotesForm("Lisensi MIT", AppInfo.LicenseText)) d.ShowDialog(this); }, false, 42);
+        lic = Ui.Button(this, Tr("Baca lisensi"), 30, 268, 130, () => { using (var d = new NotesForm(Tr("Lisensi MIT"), AppInfo.LicenseText)) d.ShowDialog(this); }, false, 42);
     }
 }
