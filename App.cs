@@ -65,14 +65,14 @@ partial class Main_ : Form
         var side = Ui.At(new Panel { BackColor = Ui.Side }, 0, 0, 216, H);
         Ui.Lbl(side, "Bernka", 24, 24, 170, 34, 18, true); Ui.Lbl(side, "PC Utility", 25, 57, 170, 20, 9, false, Ui.Muted);
         // Nomor halaman tetap; menu hanya menampilkan tujuh tujuan. Halaman yang satu urusan digabung dengan pilihan di kanan atas.
-        var title = new[] { "", Tr("Rapikan PC"), Tr("Kesehatan drive"), "Game", "Windows", "Windows", Tr("Pengaturan"), "Game", Tr("Pengaturan"), "Dynamic Island Mode", Tr("Pengaturan"), "Defragment" };
+        var title = new[] { "", Tr("Rapikan PC"), Tr("Kesehatan drive"), "Game", "Windows", "Windows", Tr("Pengaturan"), "Game", Tr("Pengaturan"), "Dynamic Island Mode", Tr("Pengaturan"), "Defragment", "Game" };
         var names = new[] { Tr("Beranda"), Tr("Rapikan PC"), "Game", Tr("Kesehatan drive"), "Defragment", "Dynamic Island", "Windows", Tr("Pengaturan") }; var first = new[] { 0, 1, 3, 2, 11, 9, 4, 8 }; var icon = new[] { "\uE80F", "\uE90F", "\uE7FC", "\uEDA2", "\uE80A", "\uE7F4", "\uE770", "\uE713" };
         pages = new Panel[title.Length]; nav = new Btn[names.Length];
         for (int i = 0; i < names.Length; i++) { int n = first[i]; nav[i] = Ui.Button(side, names[i], 14, 104 + i * 48, 188, () => Go(n), false, 44); nav[i].Nav = true; nav[i].Icon = icon[i]; nav[i].Font = Ui.F(10.5); }
         for (int i = 0; i < title.Length; i++) { pages[i] = Ui.At(new Panel { BackColor = Ui.Bg, Visible = false }, 216, 0, W - 216, H); Controls.Add(pages[i]); if (i > 0) Ui.Lbl(pages[i], title[i], 31, 26, 400, 42, 21, true); }
         foreach (var g in tabs) foreach (var n in g) { var gg = g; Ui.Choice(pages[n], 792, 30, g.Select(x => tabName[x]).ToArray(), Array.IndexOf(g, n), i => Go(gg[i])); }
         verLbl = Ui.Lbl(side, Tr("Versi ") + AppInfo.Version, 26, H - 42, 170, 20, 9, false, Ui.Muted); verLbl.Cursor = Cursors.Hand; verLbl.Click += (s, e) => Go(6); Controls.Add(side);
-        Home(pages[0]); Care(pages[1]); DrivePage(pages[2]); Game(pages[3]); Settings(pages[4]); StartupPage(pages[5]); Update_(pages[6]); PerfPage(pages[7]); Options(pages[8]); IslandPage(pages[9]); ReportPage(pages[10]); DefragPage(pages[11]); IslandUi(); Go(0);
+        Home(pages[0]); Care(pages[1]); DrivePage(pages[2]); Game(pages[3]); Settings(pages[4]); StartupPage(pages[5]); Update_(pages[6]); PerfPage(pages[7]); Options(pages[8]); IslandPage(pages[9]); ReportPage(pages[10]); DefragPage(pages[11]); BoostPage(pages[12]); IslandUi(); Go(0);
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += ThemeChanged;
 
         var menu = new ContextMenuStrip(); menu.Items.Add(Tr("Buka aplikasi"), null, (s, e) => ShowMe()); menu.Items.Add(Tr("Rapikan PC"), null, (s, e) => { ShowMe(); Tune(); }); menu.Items.Add(Tr("Bersihkan RAM"), null, (s, e) => CleanRam(true)); menu.Items.Add(Tr("Mode Game nyala/mati"), null, (s, e) => ToggleGame()); menu.Items.Add(Tr("Dynamic Island nyala/mati"), null, (s, e) => { if (!PixelPerch.Installed) { ShowMe(); Go(0); } ToggleIsland(); }); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(Tr("Keluar"), null, (s, e) => { quit = true; Close(); });
@@ -89,13 +89,13 @@ partial class Main_ : Form
     protected override void SetVisibleCore(bool v) { if (hidden) { v = false; } base.SetVisibleCore(v); }
     void ShowMe() { hidden = false; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
     // Halaman yang satu urusan, dan nama pilihannya
-    static readonly int[][] tabs = { new[] { 3, 7 }, new[] { 4, 5 }, new[] { 8, 6, 10 } }; static Dictionary<int, string> tabName { get { return new Dictionary<int, string> { { 3, Tr("Mode Game") }, { 7, Tr("Hasil FPS") }, { 4, Tr("Setelan") }, { 5, Tr("Saat dinyalakan") }, { 8, Tr("Umum") }, { 6, Tr("Pembaruan") }, { 10, Tr("Laporan") } }; } }
-    static readonly int[] navOf = { 0, 1, 3, 2, 6, 6, 7, 2, 7, 5, 7, 4 }; Label verLbl; bool scanned;
+    static readonly int[][] tabs = { new[] { 3, 12, 7 }, new[] { 4, 5 }, new[] { 8, 6, 10 } }; static Dictionary<int, string> tabName { get { return new Dictionary<int, string> { { 3, Tr("Mode Game") }, { 12, Tr("Naikkan FPS") }, { 7, Tr("Hasil FPS") }, { 4, Tr("Setelan") }, { 5, Tr("Saat dinyalakan") }, { 8, Tr("Umum") }, { 6, Tr("Pembaruan") }, { 10, Tr("Laporan") } }; } }
+    static readonly int[] navOf = { 0, 1, 3, 2, 6, 6, 7, 2, 7, 5, 7, 4, 2 }; Label verLbl; bool scanned;
     void ThemeChanged(object s, Microsoft.Win32.UserPreferenceChangedEventArgs e) { if (e.Category == Microsoft.Win32.UserPreferenceCategory.General) Post(() => Ui.Retheme(this, Ui.WantDark())); }
     public void Go(int n)
     {
         for (int i = 0; i < pages.Length; i++) pages[i].Visible = i == n; for (int i = 0; i < nav.Length; i++) { nav[i].Selected = i == navOf[n]; nav[i].Invalidate(); }
-        if (n == 5 && !sLoaded) LoadStartup(); if (n == 11 && Created && !fLoaded && !GameMode.Active) LoadVols(); if (n == 9 || n == 0) IslandUi(); if ((n == 7 || n == 10) && Created) LoadPerf(); if (n == 1 && Created && !scanned && !GameMode.Active) { scanned = true; Scan(); }
+        if (n == 5 && !sLoaded) LoadStartup(); if (n == 11 && Created && !fLoaded && !GameMode.Active) LoadVols(); if (n == 9 || n == 0) IslandUi(); if (n == 12 && Created) LoadBoost(); if ((n == 7 || n == 10) && Created) LoadPerf(); if (n == 1 && Created && !scanned && !GameMode.Active) { scanned = true; Scan(); }
     }
     void Balon(int ms, string t, string s, ToolTipIcon i) { Perf.Step = "notifikasi"; tray.ShowBalloonTip(ms, t, s, i); Perf.Step = ""; }
     void Post(Action a) { try { if (!IsDisposed && IsHandleCreated) BeginInvoke(a); } catch (InvalidOperationException) { } }
@@ -268,7 +268,7 @@ partial class Main_ : Form
         var k = Config.Cur; Ui.Lbl(p, Tr("Saat Mode Game menyala"), 34, 208, 340, 26, 11.5, true); var g = Ui.Group(p, 32, 238, 372); int y = 0;
         Ui.Switch(g, ref y, 48, Tr("Tenaga penuh"), Tr("Memakai paket daya High performance."), k.GamePower, v => { k.GamePower = v; Config.Save(); }); Ui.Switch(g, ref y, 48, Tr("Jeda pekerjaan latar"), Tr("Pengindeks pencarian dan telemetri Windows."), k.GameServices, v => { k.GameServices = v; Config.Save(); });
         Ui.Switch(g, ref y, 48, Tr("Tenangkan aplikasi lain"), Tr("Browser dan lainnya mengalah pada game."), k.GameQuiet, v => { k.GameQuiet = v; Config.Save(); if (!v) Bg(() => { Tenang.Restore(); return 0; }, _ => { }); });
-        Ui.Switch(g, ref y, 48, Tr("Dahulukan game"), Tr("Game mendapat giliran prosesor lebih dulu."), k.GamePriority, v => { k.GamePriority = v; Config.Save(); }); Ui.Switch(g, ref y, 48, Tr("Lepas cache RAM lama"), Tr("Memberi ruang untuk game saat mulai."), k.GameRam, v => { k.GameRam = v; Config.Save(); });
+        Ui.Switch(g, ref y, 48, Tr("Dahulukan game"), Tr("Game mendapat giliran prosesor lebih dulu."), k.GamePriority, v => { k.GamePriority = v; Config.Save(); }); Ui.Switch(g, ref y, 48, Tr("Lepas cache RAM lama"), Tr("Hanya bila RAM kosong hampir habis."), k.GameRam, v => { k.GameRam = v; Config.Save(); });
         Ui.Switch(g, ref y, 48, Tr("Siapkan file game di RAM"), Tr("Senjata dan inventory lebih cepat muncul."), k.Preload, v => { k.Preload = v; Config.Save(); }); int at = y; closeNote = Ui.Row(g, ref y, 48, Tr("Tutup aplikasi lain"), CloseText(), 110).Parent.Controls.OfType<Label>().Last();
         Ui.Button(g, Tr("Pilih"), 274, at + 7, 74, () =>
         {

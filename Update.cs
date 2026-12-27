@@ -16,7 +16,7 @@ using Dict = System.Collections.Generic.Dictionary<string, object>;
 // Satu-satunya tempat nomor versi. build.sh dan workflow rilis membacanya dari sini.
 static class AppInfo
 {
-    public const string Version = "1.10.0";
+    public const string Version = "1.11.0";
     public const string Name = "Bernka - PC Utility";
     public const string Repo = "Bernkaa/Bernka-PC-Maintenance";
     public const string License = "MIT License\n\nCopyright (c) 2026 Alvian William Yudhistira\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n";
@@ -25,6 +25,12 @@ static class AppInfo
     public static string LicenseText { get { return Regex.Replace(License + "\n\n" + IslandLicense, @"(?<!\n)\n(?!\n)", " "); } }
     static readonly string[][] NotesEn =
     {
+        new[] { "1.11.0", "December 27, 2026",
+            "New Raise FPS page: lighten Unreal Engine game graphics in one click, undo it anytime, and compare the results",
+            "Finds what limits FPS on the PC: RAM speed, games on a hard disk, monitor refresh rate, and apps that load the processor",
+            "Game Mode avoids unneeded changes, and switches to a light mode if a game measures slower",
+            "The last three games are prepared in RAM, not just one",
+            "FPS measuring is more precise and no longer adds load only to the Game Mode side" },
         new[] { "1.10.0", "December 27, 2026",
             "Two languages: Indonesian and English. Choose in Settings, General, or while installing",
             "Dynamic Island is now available in Indonesian and follows the app's language" },
@@ -48,6 +54,12 @@ static class AppInfo
     };
     public static readonly string[][] Notes =
     {
+        new[] { "1.11.0", "27 Desember 2026",
+            "Halaman baru Naikkan FPS: meringankan grafis game Unreal Engine dengan satu klik, bisa dikembalikan, dan hasilnya dibandingkan",
+            "Mencari penahan FPS di PC: kecepatan RAM, game di hard disk, refresh rate monitor, dan aplikasi yang membebani prosesor",
+            "Mode Game menghindari perubahan yang tidak perlu, dan beralih ke mode ringan bila sebuah game terukur lebih lambat",
+            "Tiga game terakhir disiapkan di RAM, bukan hanya satu",
+            "Pengukuran FPS lebih teliti, dan tidak lagi membebani hanya sisi Mode Game" },
         new[] { "1.10.0", "27 Desember 2026",
             "Dua bahasa: Indonesia dan Inggris. Pilih di Pengaturan, Umum, atau saat memasang",
             "Dynamic Island kini berbahasa Indonesia, dan mengikuti bahasa aplikasi" },

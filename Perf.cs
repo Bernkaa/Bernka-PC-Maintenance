@@ -134,7 +134,8 @@ static class Perf
     // Hanya menyimpulkan bila tiap sisi punya cukup sesi, selisihnya minimal 3%, dan rentang hasilnya tidak saling menutupi
     public static List<Impact> Impacts(List<Rec> log)
     {
-        var r = new List<Impact>(); var after = Config.Cur.MeasureAfter; var uji = log.Where(x => S(x, "e") == "uji_mode" && (after == "" || string.CompareOrdinal(S(x, "t"), after) > 0)).GroupBy(x => S(x, "game")).ToList(); foreach (var g in uji) r.Add(Measured(g.Key, g.ToList()));
+        var r = new List<Impact>(); var after = Config.Cur.MeasureAfter; log = log.Where(x => S(x, "e") != "uji_mode" && S(x, "e") != "sesi_game" || Unreal.Since(S(x, "game")) == "" || string.CompareOrdinal(S(x, "t"), Unreal.Since(S(x, "game"))) > 0).ToList();   // setelan grafis berubah: hasil lama tidak lagi setara
+         var uji = log.Where(x => S(x, "e") == "uji_mode" && (after == "" || string.CompareOrdinal(S(x, "t"), after) > 0)).GroupBy(x => S(x, "game")).ToList(); foreach (var g in uji) r.Add(Measured(g.Key, g.ToList()));
         foreach (var g in log.Where(x => S(x, "e") == "sesi_game" && Has(x, "fps")).GroupBy(x => S(x, "game")).Where(g => !uji.Any(u => u.Key == g.Key)))
         {
             var i = new Impact { Game = g.Key, Off = Of(g.Where(x => !B(x, "mode")).ToList()), On = Of(g.Where(x => B(x, "mode")).ToList()) };
@@ -155,9 +156,9 @@ static class Perf
     static readonly int[] Caps = { 30, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240 };
     static Impact Measured(string game, List<Rec> l)
     {
-        l = l.Skip(Math.Max(0, l.Count - 3)).ToList(); double m; var i = new Impact { Game = game, Runs = l.Count, Off = Avg(l, "tanpa"), On = Avg(l, "dengan") }; i.Verdict = Banding.Verdict(l.SelectMany(x => Arr(x, "pasangan")).ToArray(), out m); i.Delta = Math.Round(m, 1); i.DeltaLow = Math.Round(l.SelectMany(x => Arr(x, "pasangan_low1")).DefaultIfEmpty(0).Average(), 1);
+        l = l.Skip(Math.Max(0, l.Count - 3)).ToList(); double m, ml; var lowV = Banding.Verdict(l.SelectMany(x => Arr(x, "pasangan_low1")).ToArray(), out ml); var i = new Impact { Game = game, Runs = l.Count, Off = Avg(l, "tanpa"), On = Avg(l, "dengan") }; i.Verdict = Banding.Verdict(l.SelectMany(x => Arr(x, "pasangan")).ToArray(), out m); i.Delta = Math.Round(m, 1); i.DeltaLow = Math.Round(l.SelectMany(x => Arr(x, "pasangan_low1")).DefaultIfEmpty(0).Average(), 1);
         DateTime.TryParse(S(l.Last(), "t"), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out i.Last); int cap = Caps.FirstOrDefault(c => Math.Abs(i.On.Fps / c - 1) < .01 && Math.Abs(i.Off.Fps / c - 1) < .01);
-        i.Text = i.Verdict == "lebih_baik" ? Tr("Lebih lancar dengan Mode Game") : i.Verdict == "lebih_buruk" ? Tr("Lebih lambat dengan Mode Game") : i.Verdict == "sama" ? (cap > 0 ? Tr("Sama, FPS dibatasi di ") + cap : Tr("Tidak ada beda berarti")) : i.Runs >= 3 ? Tr("Terlalu naik turun untuk disimpulkan") : Tr("Belum pasti, diukur lagi saat bermain berikutnya"); var z = l.Last(); Func<string, double> v = k => Has(z, k) ? N(z, k) : -1; double gu = v("gpu"); i.Limit = GpuMeter.Advice(gu < 3 ? -1 : gu,   // 0% saat game berjalan berarti tidak terbaca
+        i.Text = i.Verdict == "lebih_baik" ? Tr("Lebih lancar dengan Mode Game") : i.Verdict == "lebih_buruk" ? Tr("Lebih lambat dengan Mode Game") : (i.Verdict == "sama" || i.Verdict == "belum_pasti") && lowV == "lebih_baik" ? Tr("Rata-rata sama, saat terberat lebih lancar") : i.Verdict == "sama" ? (cap > 0 ? Tr("Sama, FPS dibatasi di ") + cap : Tr("Tidak ada beda berarti")) : i.Runs >= 3 ? Tr("Terlalu naik turun untuk disimpulkan") : Tr("Belum pasti, diukur lagi saat bermain berikutnya"); var z = l.Last(); Func<string, double> v = k => Has(z, k) ? N(z, k) : -1; double gu = v("gpu"); i.Limit = GpuMeter.Advice(gu < 3 ? -1 : gu,   // 0% saat game berjalan berarti tidak terbaca
             v("cpu"), v("vram"), cap); return i;
     }
     // Sudah jelas: ukur lagi setelah 14 hari. Belum jelas: ukur di sesi berikutnya, sampai 3 kali.
@@ -173,6 +174,13 @@ static class Perf
         if (string.IsNullOrEmpty(s)) return ""; s = Regex.Replace(s, @"(?i)([a-z]:\\+users\\+)[^\\/:*?""<>|\r\n]+", "$1(pengguna)"); s = Regex.Replace(s, @"[\w.+-]+@[\w-]+\.[\w.]+", "(email)");
         foreach (var n in new[] { Environment.UserName, Environment.MachineName }) if (n != null && n.Length >= 3) s = Regex.Replace(s, @"(?i)(?<![\w])" + Regex.Escape(n) + @"(?![\w])", "(disamarkan)"); return s;
     }
+    // Pemakaian kartu grafis dan memorinya dari pengukuran terakhir; -1 = belum terbaca
+    public static void LastUse(List<Rec> log, string game, out double gpu, out double vram) { var x = log.LastOrDefault(z => S(z, "e") == "uji_mode" && S(z, "game") == game); gpu = x != null && Has(x, "gpu") && N(x, "gpu") >= 3 ? N(x, "gpu") : -1; vram = x != null && Has(x, "vram") ? N(x, "vram") : -1; }
+    // Rata-rata FPS per tingkat setelan grafis, dari sesi dengan Mode Game menyala. Sessions = 0 bila belum ada.
+    public static Side ByLevel(List<Rec> log, string game, string level)
+    {
+        var v = log.Where(x => S(x, "game") == game && S(x, "grafis") == level).Select(x => S(x, "e") == "uji_mode" ? Sub(x, "dengan") : S(x, "e") == "sesi_game" && B(x, "mode") && Has(x, "fps") ? x : null).Where(x => x != null && N(x, "fps") > 0).ToList(); return v.Count == 0 ? new Side() : new Side { Sessions = v.Count, Fps = Med(v.Select(x => N(x, "fps"))), Low1 = Med(v.Select(x => N(x, "low1"))) };
+    }
     static Func<string, string> Namer(bool games) { var m = new Dictionary<string, string>(); return g => { if (games || g == "") return g; string v; if (!m.TryGetValue(g, out v)) m[g] = v = "Game " + (m.Count + 1); return v; }; }
     public static Rec Summary(List<Rec> log, int days)
     {
@@ -183,16 +191,18 @@ static class Perf
         o["galat"] = E("galat").GroupBy(x => S(x, "di") + "|" + S(x, "jenis") + "|" + S(x, "jejak")).Select(g => R("di", S(g.Last(), "di"), "jenis", S(g.Last(), "jenis"), "pesan", S(g.Last(), "pesan"), "jejak", S(g.Last(), "jejak"), "n", g.Count(), "versi", S(g.Last(), "v"), "terakhir", S(g.Last(), "t"))).OrderByDescending(x => N(x, "n")).Take(8).ToArray(); return o;
     }
     static Rec SideRec(Side s) { return s == null ? null : R("sesi", s.Sessions, "fps", Math.Round(s.Fps, 1), "low1", Math.Round(s.Low1, 1), "sendat_per_menit", Math.Round(s.Stutter, 2)); }
+    static object OnHdd(string game) { var g = GameList.Active().FirstOrDefault(x => x.Name == game); var d = g == null ? null : Muat.RootOf(g); return d == null ? null : (object)(Cleaner.IsSsd(d.Substring(0, 2)) == false); }
     public static Rec Report(int days, bool games, List<Drive> drives)
     {
         var log = Read(days); var name = Namer(games); var c = Config.Cur; var m = Ram.Read();
         var o = R("skema", 1, "bahasa", Config.Cur.Lang, "versi", AppInfo.Version, "dibuat", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"), "windows", Os());
-        o["pc"] = R("prosesor", Wmi("Win32_Processor", "Name").FirstOrDefault() ?? "", "thread", Environment.ProcessorCount, "ram_gb", Math.Round(m.Total / 1073741824.0), "gpu", Wmi("Win32_VideoController", "Name").Take(3).ToArray(), "drive", (drives ?? new List<Drive>()).Take(8).Select(d => R("model", d.Model, "jenis", d.Kind, "bus", d.Bus, "status", Disks.StatusId(d.Status), "persen", d.Percent, "sumber", d.Source)).ToArray());
+        o["pc"] = R("prosesor", Wmi("Win32_Processor", "Name").FirstOrDefault() ?? "", "thread", Environment.ProcessorCount, "ram_gb", Math.Round(m.Total / 1073741824.0), "ram_mts", Diagnosa.RamNow, "layar_hz", Diagnosa.Hz, "paket_daya", GameMode.Plan().ToString(), "gpu", Wmi("Win32_VideoController", "Name").Take(3).ToArray(), "drive", (drives ?? new List<Drive>()).Take(8).Select(d => R("model", d.Model, "jenis", d.Kind, "bus", d.Bus, "status", Disks.StatusId(d.Status), "persen", d.Percent, "sumber", d.Source)).ToArray());
         o["setelan"] = R("game_terdaftar", GameList.Active().Count, "game_steam", GameList.Active().Count(x => x.Steam), "auto_game", c.AutoGame, "daya", c.GamePower, "layanan", c.GameServices, "ram", c.GameRam, "prioritas", c.GamePriority, "auto_ram", c.AutoRam, "ukur_otomatis", c.AutoMeasure);
         o["keandalan"] = Summary(log, days);
         var d2 = log.Where(x => S(x, "e") == "dampak").ToList(); o["dampak_awal"] = d2.Count == 0 ? null : R("n", d2.Count, "ram_mb", Med(d2.Select(x => N(x, "ram_mb"))), "proses", Med(d2.Select(x => N(x, "proses"))), "cpu", Med(d2.Where(x => !B(x, "game_jalan")).Select(x => N(x, "cpu"))));
         o["game"] = Impacts(log).Take(10).Select(i => R("game", name(i.Game), "tanpa", SideRec(i.Off), "dengan", SideRec(i.On), "selisih_fps", i.Delta, "selisih_low1", i.DeltaLow, "hasil", i.Verdict, "penahan", i.Limit, "cara", i.Runs > 0 ? "satu_sesi" : "antar_sesi")).ToArray();
-        o["game_tanpa_fps"] = log.Count(x => S(x, "e") == "sesi_game" && !Has(x, "fps")); return o;
+        o["file_game"] = log.Where(x => S(x, "e") == "siap_file").GroupBy(x => S(x, "game")).Take(10).Select(g => R("game", name(g.Key), "siap_mb", N(g.Last(), "siap_mb"), "detik", N(g.Last(), "detik"), "dari_ram_persen", g.Last().ContainsKey("dari_ram_persen") ? g.Last()["dari_ram_persen"] : null, "hard_disk", OnHdd(g.Key))).ToArray();
+        o["grafis"] = GameList.Active().Where(x => Unreal.LevelOf(x.Name) != "").Take(10).Select(x => { var a = ByLevel(log, x.Name, ""); var b = ByLevel(log, x.Name, Unreal.LevelOf(x.Name)); return R("game", name(x.Name), "tingkat", Unreal.LevelOf(x.Name), "fps_asli", a.Sessions == 0 ? (object)null : Math.Round(a.Fps, 1), "fps_sekarang", b.Sessions == 0 ? (object)null : Math.Round(b.Fps, 1)); }).ToArray(); try { o["temuan"] = Diagnosa.Semua().Select(x => x.Id).Distinct().ToArray(); } catch { } o["game_tanpa_fps"] = log.Count(x => S(x, "e") == "sesi_game" && !Has(x, "fps")); return o;
     }
     public static string Pretty(Rec o)
     {
@@ -209,7 +219,7 @@ static class Perf
     // File log lengkap yang sudah disamarkan, untuk dilampirkan bila diminta
     public static string SaveZip(string folder, Rec report, int days, bool games)
     {
-        var f = Path.Combine(folder, "Bernka-log-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip"); var name = Namer(games); var log = Read(days);
+        var f = Path.Combine(folder, "Bernka-log-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip"); var name = Namer(games); var log = Read(days).Where(x => S(x, "e") != "beban_latar").ToList();
         using (var fs = File.Create(f)) using (var z = new ZipArchive(fs, ZipArchiveMode.Create))
         {
             Action<string, string> add = (n, t) => { using (var w = new StreamWriter(z.CreateEntry(n).Open(), new UTF8Encoding(false))) w.Write(t); };
@@ -223,7 +233,7 @@ static class Perf
 // Mencatat satu sesi bermain per keadaan Mode Game. Bila Mode Game diubah di tengah permainan, sesinya dipecah dua.
 static class Tracker
 {
-    static readonly object gate = new object(); static FrameMeter meter; static string game; static bool mode, warm; static double began; static int gone; static readonly List<double> cpu = new List<double>(), ram = new List<double>();
+    static readonly object gate = new object(); static FrameMeter meter; static LatarMeter latar; static string game; static bool mode, warm; static double began; static int gone; static readonly List<double> cpu = new List<double>(), ram = new List<double>();
     public static double WarmSeconds = 45, MinSeconds = 120;   // awal sesi (layar muat dan menu) tidak dihitung
     public static string Current { get { return game; } }
     // Uji banding dalam satu sesi, lihat Banding.cs
@@ -234,17 +244,17 @@ static class Tracker
     public static string TakeResult() { return System.Threading.Interlocked.Exchange(ref result, null); }
     static void FinishTest()
     {
-        var a = ab; if (a == null) return; a.End(); ab = null; var gp = gpu; gpu = null; if (gp != null) gp.Dispose(); var d = a.Result(); if (d == null) return; d["game"] = game;
+        var a = ab; if (a == null) return; a.End(); ab = null; var gp = gpu; gpu = null; if (gp != null) gp.Dispose(); var d = a.Result(); if (d == null) return; d["game"] = game; d["grafis"] = Unreal.LevelOf(game);
         if (abCpu.Count > 0) d["cpu"] = Math.Round(Perf.Med(abCpu), 0); if (gp != null && gp.Use.Count > 3 && Perf.Med(gp.Use) >= 3) d["gpu"] = Math.Round(Perf.Med(gp.Use), 0); long tot = GpuMeter.TotalMemory(); if (gp != null && gp.Mem.Count > 3 && tot > 0) d["vram"] = Math.Round(Perf.Med(gp.Mem) * 100 / tot, 0); Perf.Write("uji_mode", d);
-        var i = Perf.Impacts(Perf.Read(30)).FirstOrDefault(x => x.Game == game); if (i != null && i.Runs > 0) result = game + "\n" + Perf.Describe(i);
+        var i = Perf.Impacts(Perf.Read(30)).FirstOrDefault(x => x.Game == game); if (i != null && i.Verdict == "lebih_buruk" && !Config.Cur.Ringan.Contains(game)) { Config.Cur.Ringan.Add(game); Config.Save(); } if (i != null && i.Runs > 0) result = game + "\n" + Perf.Describe(i);
     }
-    static void Open(string g, bool m, int[] pids) { abAsked = false; game = g; mode = m; warm = false; gone = 0; began = Perf.Clock; cpu.Clear(); ram.Clear(); if (meter == null) try { meter = new FrameMeter(); } catch (Exception e) { Perf.Fault("pencatat_frame", e); } if (meter != null) { meter.Pids = pids; meter.Reset(); } }
+    static void Open(string g, bool m, int[] pids) { abAsked = false; game = g; latar = new LatarMeter(); mode = m; warm = false; gone = 0; began = Perf.Clock; cpu.Clear(); ram.Clear(); if (meter == null) try { meter = new FrameMeter(); } catch (Exception e) { Perf.Fault("pencatat_frame", e); } if (meter != null) { meter.Pids = pids; meter.Reset(); } }
     static void Close()
     {
-        if (game == null) return; if (ab != null) { FinishTest(); game = null; return; } double sec = Perf.Clock - began - WarmSeconds; var f = warm && meter != null ? meter.Stats() : null;
+        if (game == null) return; if (latar != null) { latar.Write(); latar = null; } if (ab != null) { FinishTest(); game = null; return; } double sec = Perf.Clock - began - WarmSeconds; var f = warm && meter != null ? meter.Stats() : null;
         if (warm && sec >= MinSeconds)
         {
-            var d = Perf.R("game", game, "mode", mode, "detik", (int)sec, "cpu", cpu.Count == 0 ? 0 : Math.Round(cpu.Average(), 1), "ram_persen", ram.Count == 0 ? 0 : Math.Round(ram.Average(), 1));
+            var d = Perf.R("game", game, "grafis", Unreal.LevelOf(game), "mode", mode, "detik", (int)sec, "cpu", cpu.Count == 0 ? 0 : Math.Round(cpu.Average(), 1), "ram_persen", ram.Count == 0 ? 0 : Math.Round(ram.Average(), 1));
             // Angka FPS hanya disimpan bila frame tercatat hampir sepanjang sesi; selebihnya tidak bisa dibandingkan
             if (f != null && f.Seconds >= Math.Min(60, MinSeconds) && f.Frames >= 100) { d["fps"] = Math.Round(f.Fps, 1); d["low1"] = Math.Round(f.Low1, 1); d["frame"] = f.Frames; d["sendat_per_menit"] = Math.Round(f.Stutters / f.Seconds * 60, 2); }
             Perf.Write("sesi_game", d);
@@ -258,9 +268,10 @@ static class Tracker
             if (!Config.Cur.PerfLog) { Shut(); return; }
             if (g == null) { if (game != null && ++gone >= 3) Shut(); return; }
             gone = 0; if (game != null && (game != g || mode != m)) Close(); if (game == null) { Open(g, m, pids); return; }
-            if (meter != null) meter.Pids = pids; if (!warm) { if (Perf.Clock - began >= WarmSeconds) { warm = true; if (meter != null) meter.Reset(); } return; }
+            if (meter != null) meter.Pids = pids; if (latar != null && warm) latar.Sample(pids); if (!warm) { if (Perf.Clock - began >= WarmSeconds) { warm = true; if (meter != null) meter.Reset(); } return; }
             if (!abAsked && !Muat.Loading) { abAsked = true; if (m && meter != null && Config.Cur.AutoMeasure && (Pauser != GameMode.Pause || GameMode.CanPause) && Perf.NeedMeasure(g)) { ab = new Banding(() => Perf.Clock, meter.Stats, meter.Reset, Pauser); abCpu.Clear(); try { gpu = new GpuMeter(pids); } catch (Exception e) { Perf.Fault("pencatat_gpu", e); } } }
-            if (ab != null) { bool fokus = Focused(pids); if (fokus && !ab.Paused) { abCpu.Add(cpuNow); if (gpu != null) gpu.Sample(); } ab.Step(fokus); if (!ab.Ended) return; FinishTest(); meter.Reset(); cpu.Clear(); ram.Clear(); began = Perf.Clock - WarmSeconds; return; }
+            // Beban mencatatnya harus sama di kedua sisi, kalau tidak Mode Game tampak lebih lambat
+            if (ab != null) { bool fokus = Focused(pids); if (fokus) { if (gpu != null) gpu.Sample(); if (!ab.Paused) abCpu.Add(cpuNow); } ab.Step(fokus); if (!ab.Ended) return; FinishTest(); meter.Reset(); cpu.Clear(); ram.Clear(); began = Perf.Clock - WarmSeconds; return; }
             cpu.Add(cpuNow); ram.Add(ramNow);
         }
     }

@@ -5,11 +5,11 @@ using System.Collections.Generic;
 using System.Linq;
 
 // Membandingkan dengan dan tanpa Mode Game di dalam satu sesi bermain, tanpa langkah apa pun dari pengguna.
-// Urutannya A B B A A B B A (A = Mode Game jalan, B = dijeda), supaya perubahan adegan game yang perlahan saling meniadakan.
+// Urutannya A B B A diulang tiga kali (A = Mode Game jalan, B = dijeda), supaya perubahan adegan game yang perlahan saling meniadakan.
 class Banding
 {
-    public const string Plan = "ABBAABBA";
-    public static double Segment = 30, Settle = 10, AwaySeconds = 60, MaxSeconds = 1500;
+    public const string Plan = "ABBAABBAABBA";
+    public static double Segment = 20, Settle = 10, AwaySeconds = 60, MaxSeconds = 1500;
     readonly Func<double> clock; readonly Func<FrameStats> stats; readonly Action reset; readonly Func<bool, bool> pause; readonly List<FrameStats> done = new List<FrameStats>();
     double begun, until, start, away = -1; bool measuring; int retry;
     public bool Paused { get; private set; }

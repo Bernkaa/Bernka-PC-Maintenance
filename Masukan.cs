@@ -17,9 +17,9 @@ partial class Main_
     void PerfPage(Panel p)
     {
         pInfo = Ui.Lbl(p, "", 33, 76, 740, 22, 10, false, Ui.Muted); pGames = Ui.Scroll(p, 32, 108, 784, 366);
-        var g = Config.Cur; var c = Ui.Group(p, 32, 490, 760); int y = 0; Ui.Switch(c, ref y, 56, Tr("Ukur sendiri saat bermain"), Tr("Mode Game dijeda dua kali sekitar 1 menit untuk membandingkan FPS."), g.AutoMeasure, v => { g.AutoMeasure = v; Config.Save(); });
+        var g = Config.Cur; var c = Ui.Group(p, 32, 490, 760); int y = 0; Ui.Switch(c, ref y, 56, Tr("Ukur sendiri saat bermain"), Tr("Mode Game dijeda tiga kali sekitar 1 menit untuk membandingkan FPS."), g.AutoMeasure, v => { g.AutoMeasure = v; Config.Save(); });
         Ui.Switch(c, ref y, 56, Tr("Catat performa di PC ini"), Tr("Tidak ada yang dikirim otomatis."), g.PerfLog, v => { g.PerfLog = v; Config.Save(); if (!v) System.Threading.ThreadPool.QueueUserWorkItem(_ => Tracker.Stop()); });
-        Ui.Button(p, Tr("Ukur ulang"), 32, 618, 130, () => { if (!Ui.Ask(this, Tr("Hasil ukur sekarang disembunyikan, dan tiap game diukur lagi saat dimainkan berikutnya."), Tr("Ukur ulang"))) return; Config.Cur.MeasureAfter = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"); Config.Save(); LoadPerf(); }, false, 42);
+        Ui.Button(p, Tr("Ukur ulang"), 32, 618, 130, () => { if (!Ui.Ask(this, Tr("Hasil ukur sekarang disembunyikan, dan tiap game diukur lagi saat dimainkan berikutnya."), Tr("Ukur ulang"))) return; Config.Cur.Ringan.Clear(); Config.Cur.MeasureAfter = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"); Config.Save(); LoadPerf(); }, false, 42);
     }
     void ReportPage(Panel p)
     {

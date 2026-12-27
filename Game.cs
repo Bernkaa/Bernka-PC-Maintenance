@@ -18,18 +18,24 @@ static class GameMode
     // Pengindeks pencarian, prapemuat aplikasi, dan telemetri: semuanya aman dihentikan sementara
     public static readonly string[] ServiceList = { "WSearch", "SysMain", "DiagTrack" };
     // SysMain menyiapkan aplikasi di RAM sebelum dibuka. Di hard disk, menghentikannya membuat aplikasi lain lambat dibuka, jadi hanya dijeda di SSD.
-    public static IEnumerable<string> ToPause { get { bool ssd = Cleaner.IsSsd() == true; return ServiceList.Where(s => s != "SysMain" || ssd); } }
+    // Begitu juga bila ada game di hard disk: justru di sana prapemuatnya paling berguna.
+    public static IEnumerable<string> ToPause { get { bool ssd = Cleaner.IsSsd() == true && !GameList.Active().Select(x => Muat.RootOf(x)).Where(x => x != null).Select(x => x.Substring(0, 2).ToUpperInvariant()).Distinct().Any(x => Cleaner.IsSsd(x) == false); return ServiceList.Where(s => s != "SysMain" || ssd); } }
     static readonly object gate = new object();
 
     // Layanan seperti pengindeks bisa butuh belasan detik untuk berhenti. Mode Game tidak menunggunya; yang perlu kepastian memanggil Settle.
     static List<Thread> stopping = new List<Thread>(); public static void Settle() { foreach (var t in stopping) t.Join(35000); stopping = new List<Thread>(); }
+    // Paket daya bawaan pabrik yang sudah menjaga inti tetap siap, dan prosesor yang justru butuh inti diparkir saat bermain (dua kepingan, satu ber-V-Cache)
+    static readonly Guid RyzenBalanced = new Guid("9897998c-92de-4669-853f-b7cd3ecb2790");
+    static bool? parks; static bool NeedsParking { get { if (parks == null) try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0")) parks = System.Text.RegularExpressions.Regex.IsMatch(Convert.ToString(k.GetValue("ProcessorNameString")), @"\b(79[05]0|99[05]0)X3D"); } catch { parks = false; } return parks.Value; } }
+    // Game yang terukur lebih lambat dengan Mode Game: hanya penyiapan file yang dijalankan
+    static volatile bool light; public static bool Light { get { return light; } } static bool IsLight(string game) { return game != null && Config.Cur.Ringan.Contains(game); }
     // Di prosesor 4 thread atau kurang, game berprioritas tinggi bisa menghabiskan giliran Steam, suara, dan aplikasi lain
     public static bool CanBoost { get { return Config.Cur.GamePriority && Environment.ProcessorCount > 4; } }
     public static bool Active { get { return Config.Cur.GameActive; } }
     static readonly HashSet<int> boosted = new HashSet<int>(); static volatile bool paused;
     public static bool Paused { get { return paused; } }
     // Ada sesuatu yang berubah saat Mode Game menyala, jadi ada yang bisa dibandingkan
-    public static bool CanPause { get { var c = Config.Cur; return c.GameActive && (c.OldPlan != "" || c.StoppedServices.Count > 0 || CanBoost || c.GameQuiet); } }
+    public static bool CanPause { get { var c = Config.Cur; return c.GameActive && !light && (c.OldPlan != "" || c.StoppedServices.Count > 0 || CanBoost || c.GameQuiet); } }
     // Menjeda sementara untuk pengukuran. Catatan keadaan asli tetap tersimpan, jadi Stop tetap bisa memulihkan semuanya.
     public static bool Pause(bool on)
     {
@@ -49,11 +55,14 @@ static class GameMode
         lock (gate)
         {
             var c = Config.Cur; var r = new List<string>(); if (c.GameActive) return r;
-            c.GameActive = true; c.OldPlan = ""; c.StoppedServices.Clear(); Config.Save();
-            if (c.GamePower) try
+            c.GameActive = true; c.OldPlan = ""; c.StoppedServices.Clear(); Config.Save(); var jalan = GameList.Running(); var game = jalan.Keys.FirstOrDefault(); light = paused = IsLight(game);
+            if (light) r.Add(game + Tr(" terukur lebih lambat dengan Mode Game, jadi hanya filenya yang disiapkan."));
+            if (c.GamePower && !light) try
             {
                 var old = Plan(); var hp = HighPerf;
                 if (old == HighPerf) r.Add(Tr("Paket daya sudah High performance."));
+                else if (old == RyzenBalanced) r.Add(Tr("Paket daya Ryzen Balanced sudah tepat, dibiarkan."));
+                else if (NeedsParking) r.Add(Tr("Paket daya dibiarkan, karena prosesor ini mengatur intinya sendiri untuk game."));
                 else
                 {
                     c.OldPlan = old == Guid.Empty ? "" : old.ToString(); Config.Save();
@@ -68,15 +77,16 @@ static class GameMode
                 foreach (var a in c.CloseApps) foreach (var p in Process.GetProcessesByName(a)) using (p) try { if (p.CloseMainWindow()) n++; } catch { }
                 r.Add(n > 0 ? Jml(n, " aplikasi latar diminta menutup.") : Tr("Tidak ada aplikasi pilihan yang sedang terbuka."));
             }
-            if (c.GameServices)
+            if (c.GameServices && !light)
             {
                 // Dicatat dulu, baru dihentikan, supaya tetap bisa dipulihkan bila aplikasi mati mendadak
                 var s = ToPause.Where(Services.CanPause).ToList(); if (s.Count > 0) { c.StoppedServices.AddRange(s); Config.Save(); stopping = Services.StopAll(s); }
                 r.Add(s.Count > 0 ? Jml(s.Count, " layanan latar dijeda.") : Tr("Tidak ada layanan latar yang perlu dijeda."));
             }
-            if (c.GamePriority && !CanBoost) r.Add(Tr("Prioritas game dibiarkan normal karena prosesor hanya ") + Environment.ProcessorCount + Tr(" thread."));
-            if (c.GameQuiet) { int n = Tenang.Lower(GameList.Running().SelectMany(x => x.Value).ToList()); if (n > 0) r.Add(Jml(n, " aplikasi latar mengalah.")); }
-            if (c.GameRam) r.Add(Ram.Light().Text);
+            if (c.GamePriority && !CanBoost && !light) r.Add(Tr("Prioritas game dibiarkan normal karena prosesor hanya ") + Environment.ProcessorCount + Tr(" thread."));
+            if (c.GameQuiet && !light) { int n = Tenang.Lower(jalan.SelectMany(x => x.Value).ToList()); if (n > 0) r.Add(Jml(n, " aplikasi latar mengalah.")); }
+            // Cache Windows dipakai ulang sendiri saat dibutuhkan, jadi hanya dilepas bila RAM kosong hampir habis
+            if (c.GameRam && !light) { var m = Ram.Read(); if (m.Free < m.Total / 20) r.Add(Ram.Light().Text); else r.Add(Tr("RAM masih lega, cache dibiarkan.")); }
             Config.Save(); Log.Write("Mode Game aktif: " + string.Join(" ", r)); return r;
         }
     }
@@ -84,7 +94,7 @@ static class GameMode
     {
         lock (gate)
         {
-            paused = false; var c = Config.Cur; if (!c.GameActive) return true; bool ok = true; Guid g;
+            paused = light = false; var c = Config.Cur; if (!c.GameActive) return true; bool ok = true; Guid g;
             // Bila paket daya sudah diganti orangnya sendiri di tengah jalan, pilihan itu dibiarkan
             if (Guid.TryParse(c.OldPlan, out g) && Plan() == HighPerf) ok = PowerSetActiveScheme(IntPtr.Zero, ref g) == 0;
             Tenang.Restore(); Settle(); ok &= Services.Start(c.StoppedServices.Where(s => ServiceList.Contains(s)).ToList());
@@ -101,6 +111,7 @@ static class GameMode
             if (!boost) { foreach (var id in boosted) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == ProcessPriorityClass.AboveNormal) p.PriorityClass = ProcessPriorityClass.Normal; } catch { } boosted.Clear(); }
             boosted.IntersectWith(pids);
         }
+        if (Active && g.Key != null && IsLight(g.Key) != light) { bool l = IsLight(g.Key); if (l != paused) Pause(l); light = l; }
         // Aplikasi yang baru dibuka ikut mengalah. Game sendiri selalu dikecualikan.
         if (Active && !paused && Config.Cur.GameQuiet && g.Key != null && Perf.Clock - quietAt > 10) { quietAt = Perf.Clock; lock (gate) if (Active && !paused) { Unlower(pids); Tenang.Lower(pids); } }
         if (boost && !paused) foreach (var id in pids) try { using (var p = Process.GetProcessById(id)) if (p.PriorityClass == ProcessPriorityClass.Normal || p.PriorityClass == ProcessPriorityClass.BelowNormal) { p.PriorityClass = ProcessPriorityClass.AboveNormal; lock (boosted) boosted.Add(id); } } catch { } // game dengan anti-cheat menolak: biarkan

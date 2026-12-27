@@ -16,7 +16,7 @@ Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**
 | --- | --- |
 | Beranda | Keadaan PC dalam satu kalimat, tombol **Rapikan PC**, Dynamic Island Mode, Mode Game, RAM, dan drive |
 | Rapikan PC | 1 klik: file sementara, laporan error, cache browser, DNS, TRIM SSD, RAM. Bila perlu: Recycle Bin, sisa Windows Update, DISM + SFC. Cache shader game tidak pernah dihapus |
-| Game | **Mode Game**: paket daya High performance, jeda layanan latar, prioritas game, aplikasi latar mengalah, siapkan file game (termasuk inventory dan ikon) di RAM, tutup aplikasi pilihan. **Hasil FPS**: perbandingan dengan dan tanpa Mode Game |
+| Game | **Mode Game**: paket daya High performance, jeda layanan latar, prioritas game, aplikasi latar mengalah, siapkan file game (termasuk inventory dan ikon) di RAM, tutup aplikasi pilihan. **Naikkan FPS**: meringankan setelan grafis game Unreal Engine 4 dan 5 dengan satu klik (bisa dikembalikan), dan mencari penahan FPS di PC. **Hasil FPS**: perbandingan dengan dan tanpa Mode Game |
 | Kesehatan drive | Kondisi, sisa umur, suhu, jam pakai, sektor rusak, rincian SMART, dan uji baca |
 | Defragment | Persentase data terpecah di tiap hard disk, lalu merapikannya dengan mesin defrag bawaan Windows. SSD hanya diberi TRIM, tidak pernah di-defrag |
 | Dynamic Island | Pulau di atas layar dan dock pengganti taskbar |
@@ -77,7 +77,7 @@ Mesin ini berjalan sebagai proses tersendiri dengan hak biasa, bernama Bernka - 
 
 C# dengan .NET Framework 4.8 dan WinForms, keduanya bawaan Windows. Kode aplikasinya asli dan **tidak memakai pustaka pihak ketiga**, kecuali mesin Dynamic Island yang dibangun dari PixelPerch dan pustaka Rust yang dipakainya. Satu file `.exe` menjadi aplikasi, installer, dan uninstaller.
 
-- `Steam.cs`: daftar dan deteksi game. `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Defrag.cs`: defrag dan TRIM. `Bahasa.cs`: terjemahan Inggris. `Kaca.cs`: kaca buram dock di Windows 10. `Game.cs`: Mode Game. `Tenang.cs`: aplikasi latar mengalah dan penahan FPS. `Tweaks.cs`: setelan dan startup
+- `Steam.cs`: daftar dan deteksi game. `Core.cs`: pengaturan, log, RAM. `Clean.cs`: perawatan. `Disk.cs`: kesehatan drive. `Defrag.cs`: defrag dan TRIM. `Bahasa.cs`: terjemahan Inggris. `Kaca.cs`: kaca buram dock di Windows 10. `Game.cs`: Mode Game. `Unreal.cs`: setelan grafis game. `Diagnosa.cs`: penahan FPS di PC. `Tenang.cs`: aplikasi latar mengalah dan penahan FPS. `Tweaks.cs`: setelan dan startup
 - `Setup.cs`: pemasangan dan penghapusan. `Update.cs`: nomor versi, catatan rilis, pembaruan. `Ui.cs`, `App.cs`: tampilan
 - `Perf.cs`: log performa dan laporan. `Banding.cs`: perbandingan dalam satu sesi. `Muat.cs`: menyiapkan file game di RAM. `PixelPerch.cs`, `Island.cs`: Dynamic Island Mode dan Beranda. `dynamic-island/`: penyesuaian kode PixelPerch, dibangun oleh `.github/workflows/pulau.yml`. `Frames.cs`: pengukur FPS. `Masukan.cs`: menu Performa. `alat/analisis.py`: analisis laporan
 - `tests/SelfTest.cs`: uji otomatis di Windows 11, Server 2022, dan Server 2025 lewat GitHub Actions. Hasil baca drive dibandingkan dengan smartctl, yang hanya dipakai di mesin uji

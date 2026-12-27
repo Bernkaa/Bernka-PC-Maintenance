@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix: { os: [windows-2022, windows-2025, windows-11-arm] }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@v4
         with: { name: uji }
@@ -39,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           $p = Start-Process .\BernkaPC-uji.exe -ArgumentList '--selftest',"$pwd\hasil" -PassThru
-          if (-not $p.WaitForExit(600000)) { $p.Kill(); Write-Host 'Macet' }
+          if (-not $p.WaitForExit(960000)) { $p.Kill(); Write-Host 'Macet' }
           Get-Content hasil\hasil.txt -Encoding utf8
           # Ringkasan sebagai anotasi supaya terbaca tanpa membuka log
           $t = (Get-Content hasil\hasil.txt -Encoding utf8 -Raw) -replace '%','%25' -replace "`r",'' -replace "`n",'%0A'

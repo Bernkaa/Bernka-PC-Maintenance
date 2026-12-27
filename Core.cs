@@ -27,6 +27,9 @@ class Config
     public bool IslandAsked = false, DockAsked = false, DockGlass = true;
     public string Lang = "id", IslandLang = "";   // bahasa: "id" atau "en". IslandLang = yang terakhir diteruskan ke Dynamic Island
     public string Theme = "ikut", LastGame = "", MeasureAfter = "";   // hasil ukur sebelum waktu ini diabaikan (tombol Ukur ulang)
+    public Dictionary<string, List<string>> Grafis = new Dictionary<string, List<string>>();   // berkas setelan game -> tingkat, lalu nama|asli|baru
+    public Dictionary<string, string> GrafisSejak = new Dictionary<string, string>();   // nama game -> waktu|tingkat
+    public List<string> RecentGames = new List<string>(), Ringan = new List<string>();   // Ringan = game yang terukur lebih lambat dengan Mode Game
     public string LastTune = ""; public long LastFreed = 0, TotalFreed = 0;
     public string LastCheck = "", LastSeen = "", SkipVersion = "";
     public string LastDrive = ""; public Dictionary<string, string> Drives = new Dictionary<string, string>(), Defrags = new Dictionary<string, string>();   // hasil pemeriksaan drive terakhir
@@ -52,7 +55,7 @@ class Config
                 if (c == null) c = new Config();
                 c.Games = c.Games ?? new List<string>(); c.SteamOff = c.SteamOff ?? new List<string>(); c.CloseApps = c.CloseApps ?? new List<string>();
                 c.Clean = c.Clean ?? new Dictionary<string, bool>(); c.Backup = c.Backup ?? new Dictionary<string, List<string>>();
-                c.Drives = c.Drives ?? new Dictionary<string, string>(); c.StoppedServices = c.StoppedServices ?? new List<string>(); c.Defrags = c.Defrags ?? new Dictionary<string, string>(); c.Lowered = c.Lowered ?? new List<string>();
+                c.Drives = c.Drives ?? new Dictionary<string, string>(); c.StoppedServices = c.StoppedServices ?? new List<string>(); c.Defrags = c.Defrags ?? new Dictionary<string, string>(); c.Lowered = c.Lowered ?? new List<string>(); c.Grafis = c.Grafis ?? new Dictionary<string, List<string>>(); c.GrafisSejak = c.GrafisSejak ?? new Dictionary<string, string>(); c.RecentGames = c.RecentGames ?? new List<string>(); c.Ringan = c.Ringan ?? new List<string>();
                 c.AutoRamPercent = Math.Max(50, Math.Min(95, c.AutoRamPercent));
                 cur = c; return c;
             }
