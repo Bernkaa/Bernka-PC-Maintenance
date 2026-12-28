@@ -136,6 +136,7 @@ jobs:
         shell: pwsh
         run: |
           $d = 'C:\tokouji'; New-Item -ItemType Directory $d | Out-Null; Copy-Item uji\BernkaPC-toko-uji.exe $d; icacls $d /grant '*S-1-5-32-545:(OI)(CI)F' | Out-Null
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { }
           powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e
           $s = 'Uji-' + [guid]::NewGuid(); $k = ConvertTo-SecureString $s -AsPlainText -Force; New-LocalUser ujibiasa -Password $k | Out-Null; Add-LocalGroupMember -SID S-1-5-32-545 -Member ujibiasa
           $p = Start-Process "$d\BernkaPC-toko-uji.exe" -ArgumentList '--selftest', "$d\hasil" -WorkingDirectory $d -LoadUserProfile -PassThru -Credential (New-Object PSCredential('ujibiasa', $k)); $null = $p.Handle
@@ -224,5 +225,5 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: "toko-*", path: /tmp/toko }
       - run: |
-          git checkout --orphan tampilan && git rm -rfq . && cp /tmp/hasil/*.png . && { find /tmp/toko -name 'toko-*.png' -exec cp -f {} . \; ; } && cp -n /tmp/semua/*/kaca-*.png . ; git add *.png
+          git checkout --orphan tampilan && git rm -rfq . && cp /tmp/hasil/*.png . && { find /tmp/toko -name 'toko-*.png' -exec cp -f {} . \; ; } && cp -n /tmp/semua/*/kaca-*.png . ; cp /tmp/toko/toko-windows-2025/*.msix . ; git add *.png *.msix
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screenshot dari ${GITHUB_SHA::7}" && git push -f origin tampilan

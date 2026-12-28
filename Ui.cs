@@ -117,7 +117,7 @@ class Btn : Button
     protected override void OnResize(EventArgs e) { base.OnResize(e); if (Seg && Width > 4) using (var p = Ui.Round(new RectangleF(0, 0, Width, Height), Height)) { var old = Region; Region = new Region(p); if (old != null) old.Dispose(); } }
     protected override void OnPaint(PaintEventArgs e)
     {
-        var g = e.Graphics; var under = Parent.BackColor; g.Clear(under); g.SmoothingMode = SmoothingMode.AntiAlias; var r = new RectangleF(1, 1, Width - 3, Height - 3); float d = Seg ? Height : Ui.S(20);
+        var g = e.Graphics; var under = Parent.BackColor; g.Clear(Seg && Parent.Parent != null ? Parent.Parent.BackColor : under); g.SmoothingMode = SmoothingMode.AntiAlias; if (Seg) Ui.Fill(g, new RectangleF(-Left, -Top, Parent.Width - 1, Parent.Height - 1), Parent.Height, under); var r = new RectangleF(1, 1, Width - 3, Height - 3); float d = Seg ? Height : Ui.S(20);
         Color bg = Primary ? (over ? Ui.Mix(Ui.Accent, Ui.Dark_ ? Color.White : Color.Black, .14) : Ui.Accent) : Nav ? (Selected ? Ui.Soft : over ? Ui.Mix(under, Ui.Soft, .5) : under) : Seg ? (Selected ? Ui.Pick : over ? Ui.Mix(under, Ui.Pick, .4) : under) : Ui.Mix(under, Ui.Text, over ? .2 : .11);
         if (down) bg = Ui.Mix(bg, Color.Black, .1); if (!Enabled) bg = Ui.Mix(under, Ui.Hover, .6);
         Ui.Fill(g, r, d, bg);

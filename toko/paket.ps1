@@ -11,6 +11,9 @@ try {
   $x = $x.Replace('@NAME@', (& $e $i.name)).Replace('@PUBLISHER@', (& $e $i.publisher)).Replace('@PUBLISHERDISPLAY@', (& $e $i.publisherDisplayName)).Replace('@DISPLAY@', (& $e $i.displayName)).Replace('@VERSION@', $Versi)
   [IO.File]::WriteAllText("$t\AppxManifest.xml", $x, (New-Object Text.UTF8Encoding $false))
   $pri = Join-Path $sdk.Directory 'makepri.exe'; Push-Location $t
-  try { & $pri createconfig /cf "$t\priconfig.xml" /dq en-US /o | Out-Null; & $pri new /pr $t /cf "$t\priconfig.xml" /of "$t\resources.pri" /mn "$t\AppxManifest.xml" /o | Out-Null; if ($LASTEXITCODE) { throw 'makepri gagal' } } finally { Pop-Location }
+  try { & $pri createconfig /cf "$t\priconfig.xml" /dq en-US /o | Out-Null
+    # Satu paket untuk semua resolusi. Tanpa ini ikon resolusi tinggi dipisah ke indeks yang tidak dibaca Windows.
+    $k = [xml](Get-Content "$t\priconfig.xml" -Raw); $n = $k.SelectSingleNode('//packaging'); if ($n) { [void]$n.ParentNode.RemoveChild($n) }; $k.Save("$t\priconfig.xml")
+    & $pri new /pr $t /cf "$t\priconfig.xml" /of "$t\resources.pri" /mn "$t\AppxManifest.xml" /o | Out-Null; if ($LASTEXITCODE) { throw 'makepri gagal' } } finally { Pop-Location }
   Remove-Item "$t\priconfig.xml"; & $sdk.FullName pack /d $t /p $Keluar /o; if ($LASTEXITCODE) { throw 'makeappx gagal' }
 } finally { Remove-Item $t -Recurse -Force }

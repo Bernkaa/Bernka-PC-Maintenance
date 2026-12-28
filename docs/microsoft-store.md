@@ -1,6 +1,6 @@
 # Menerbitkan di Microsoft Store
 
-Status 28 Desember 2026: **belum diajukan**. Paketnya sudah bisa dibuat, tinggal diisi identitas dari Partner Center.
+Status 28 Desember 2026: **belum diajukan**. Paketnya sudah memakai identitas dari Partner Center dan siap diunggah.
 
 Jalurnya MSIX, jadi tidak perlu membeli sertifikat: Microsoft menandatanganinya setelah lolos pemeriksaan. Sebagai gantinya, edisi Store berjalan **tanpa hak administrator**, karena izin untuk itu (`allowElevation`) jarang disetujui.
 
@@ -20,8 +20,8 @@ Dynamic Island tidak disertakan di pengajuan pertama. Namanya merek dagang Apple
 ## Langkah
 
 - [x] 1. Buat akun Individual developer.
-- [ ] 2. Di Partner Center: Apps and games, New product, **MSIX or PWA app**, pesan nama `Bernka - PC Utility`.
-- [ ] 3. Buka Product management, **Product identity**, lalu isi `toko/identitas.json` dengan Package/Identity/Name, Package/Identity/Publisher, dan PublisherDisplayName. Harus sama persis.
+- [x] 2. Pesan nama di Partner Center: `Bernka PC Utility` (tanpa tanda hubung), Store ID `9PFG5H3S7SM6`.
+- [x] 3. Isi `toko/identitas.json` dari halaman Product identity. Harus sama persis.
 - [ ] 4. Ambil file `.msix` dari artifact `toko-windows-2025` di GitHub Actions, lalu unggah di halaman Packages.
 - [ ] 5. Isi bahan di bawah, lalu kirim.
 
@@ -40,7 +40,7 @@ Membuat paketnya sendiri di Windows: `./build.sh STORE` di Ubuntu, lalu `toko\pa
 
 ### Deskripsi (Indonesia)
 
-Bernka - PC Utility membantu merawat PC Windows 10 dan 11 dari satu aplikasi yang gratis dan kodenya terbuka.
+Bernka PC Utility membantu merawat PC Windows 10 dan 11 dari satu aplikasi yang gratis dan kodenya terbuka.
 
 - Merapikan file sementara, cache browser, dan laporan error dengan satu klik
 - Melihat pemakaian RAM dan melepas memori aplikasi latar
@@ -52,7 +52,7 @@ Aplikasi berjalan tanpa hak administrator. Pengaruhnya berbeda di setiap PC dan 
 
 ### Description (English)
 
-Bernka - PC Utility looks after Windows 10 and 11 PCs from one free, open-source app.
+Bernka PC Utility looks after Windows 10 and 11 PCs from one free, open-source app.
 
 - Clears temporary files, browser cache, and error reports in one click
 - Shows memory use and releases memory held by background apps

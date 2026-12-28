@@ -13,6 +13,11 @@ using System.Windows.Forms;
 
 static partial class SelfTest
 {
+    static List<GameGrafis> ContohToko(bool en)
+    {
+        var l = SampleBoost(); l[0].U.G.Name = en ? "Sample game 1" : "Contoh game 1"; l[1].U.G.Name = en ? "Sample game 2" : "Contoh game 2";
+        l[0].Hasil = Bahasa.Tr("Tingkat ini aktif. Pilih Asli untuk mengembalikannya."); l[1].Hasil = Bahasa.Tr("Pilih tingkat, lalu bandingkan FPS di dalam game sebelum dan sesudahnya."); return l;
+    }
     public static int RunToko(string dir)
     {
         Directory.CreateDirectory(dir); tujuan = dir; Config.Dir = Path.Combine(dir, "data"); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Ui.Init(Main_.W, Main_.H); Latar.OnUi = false;
@@ -38,7 +43,7 @@ static partial class SelfTest
                         if (c is Btn && !((Btn)c).Nav && c.Text != "" && TextRenderer.MeasureText(c.Text, c.Font).Width > c.Width - 4) salah.Add(h + " tombol terpotong: " + c.Text);
                         var k = c.Controls.Cast<Control>().Where(x => x.Visible && x.Width > 0 && (x is Btn || x is Label && x.Text != "" || x is Toggle)).ToList(); for (int i = 0; i < k.Count; i++) for (int j = i + 1; j < k.Count; j++) if ((k[i] is Btn || k[j] is Btn) && k[i].Bounds.IntersectsWith(k[j].Bounds)) salah.Add(h + " bertumpuk: " + k[i].Text + " / " + k[j].Text); foreach (Control x in c.Controls) lihat(x, h);
                     };
-                    foreach (var n in new[] { 0, 1, 3, 12, 8, 10 }) { f.Go(n); diam(n == 12 ? 6 : 1.5); if (n == 12) f.ShowBoost(SampleBoost(), SampleTemuan().Where(x => x.Id != "hvci").ToList()); diam(.3); using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "toko-" + (en ? "en" : "id") + n + ".png")); } lihat(pg[n], "hal" + n); }
+                    foreach (var n in new[] { 0, 1, 3, 12, 8, 10 }) { f.Go(n); diam(n == 12 ? 6 : 1.5); if (n == 12) f.ShowBoost(ContohToko(en), SampleTemuan().Where(x => x.Id != "hvci").Select(x => { x.Judul = x.Judul.Replace("Contoh Game A", en ? "Sample game 1" : "Contoh game 1"); return x; }).ToList()); diam(.3); using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(Path.Combine(dir, "toko-" + (en ? "en" : "id") + n + ".png")); } lihat(pg[n], "hal" + n); }
                     foreach (Control c in f.Controls) if (!pg.Contains(c)) lihat(c, "menu"); Config.Cur.CloseToTray = false; f.Close();
                 }
             }

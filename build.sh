@@ -30,6 +30,7 @@ END
 R
 # Mesin Dynamic Island dari dynamic-island/ (dibangun di Windows). Tanpa file ini aplikasi tetap jadi, tetapi Dynamic Island tidak tersedia.
 R=; if [ -n "$TOKO" ]; then :; elif [ -f pulau/BernkaIsland.exe ]; then gzip -9nc pulau/BernkaIsland.exe > build/pulau.gz; R=-resource:build/pulau.gz,pulau.gz; elif [ -n "$WAJIB_PULAU" ]; then echo "::error::pulau/BernkaIsland.exe tidak ada"; exit 1; fi
+[ -z "$TOKO" ] || sed -i 's/Bernka - PC Utility/Bernka PC Utility/' build/app.rc
 x86_64-w64-mingw32-windres --preprocessor=gcc --preprocessor-arg=-E --preprocessor-arg=-xc-header --preprocessor-arg=-DRC_INVOKED -O res build/app.rc build/app.res
 mcs -nologo -warnaserror -nowarn:0649 -target:winexe -platform:anycpu -optimize+ -sdk:4.5 $D $R -win32res:build/app.res -out:build/BernkaPC.exe \
   -r:System.Windows.Forms,System.Drawing,System.Web.Extensions,System.Core,System.ServiceProcess,System.Management,System.IO.Compression Bahasa.cs Core.cs Clean.cs Steam.cs Game.cs Tweaks.cs Update.cs Disk.cs Setup.cs Ui.cs Frames.cs Perf.cs Banding.cs Muat.cs Tenang.cs Unreal.cs Diagnosa.cs Naikkan.cs Defrag.cs Kaca.cs PixelPerch.cs Island.cs Masukan.cs App.cs $X
