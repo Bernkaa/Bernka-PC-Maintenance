@@ -24,7 +24,7 @@ static class Program
     static int Main(string[] args)
     {
 #if TEST
-        if (args.Length > 1 && args[0] == "--selftest") return Edisi.Toko ? SelfTest.RunToko(args[1]) : SelfTest.Run(args[1]);
+        if (args.Length > 1 && args[0] == "--selftest") return Edisi.Toko ? args.Contains("--paket") ? SelfTest.RunPaket(args[1]) : SelfTest.RunToko(args[1]) : SelfTest.Run(args[1]);
 #endif
         Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Ui.Init(Main_.W, Main_.H); Ui.Apply(Ui.WantDark());
         try
@@ -75,18 +75,18 @@ partial class Main_ : Form
         var side = Ui.At(new Panel { BackColor = Ui.Side }, 0, 0, 216, H);
         Ui.Lbl(side, "Bernka", 24, 24, 170, 34, 18, true); Ui.Lbl(side, "PC Utility", 25, 57, 170, 20, 9, false, Ui.Muted);
         // Nomor halaman tetap; menu hanya menampilkan tujuh tujuan. Halaman yang satu urusan digabung dengan pilihan di kanan atas.
-        var title = new[] { "", Tr("Rapikan PC"), Tr("Kesehatan drive"), "Game", "Windows", "Windows", Tr("Pengaturan"), "Game", Tr("Pengaturan"), "Dynamic Island Mode", Tr("Pengaturan"), "Defragment", "Game" };
-        var names = new[] { Tr("Beranda"), Tr("Rapikan PC"), "Game", Tr("Kesehatan drive"), "Defragment", "Dynamic Island", "Windows", Tr("Pengaturan") }; var first = new[] { 0, 1, 3, 2, 11, 9, 4, 8 }; var icon = new[] { "\uE80F", "\uE90F", "\uE7FC", "\uEDA2", "\uE80A", "\uE7F4", "\uE770", "\uE713" };
-        if (Edisi.Toko) { var ada = new[] { 0, 1, 2, 7 }; names = ada.Select(x => names[x]).ToArray(); first = ada.Select(x => first[x]).ToArray(); icon = ada.Select(x => icon[x]).ToArray(); } tujuan = first;
+        var title = new[] { "", Tr("Rapikan PC"), Tr("Kesehatan drive"), "Game", "Windows", "Windows", Tr("Pengaturan"), "Game", Tr("Pengaturan"), Sebutan("Dynamic Island Mode"), Tr("Pengaturan"), "Defragment", "Game" };
+        var names = new[] { Tr("Beranda"), Tr("Rapikan PC"), "Game", Tr("Kesehatan drive"), "Defragment", Sebutan(Edisi.Toko ? "Dynamic Island Mode" : "Dynamic Island"), "Windows", Tr("Pengaturan") }; var first = new[] { 0, 1, 3, 2, 11, 9, 4, 8 }; var icon = new[] { "\uE80F", "\uE90F", "\uE7FC", "\uEDA2", "\uE80A", "\uE7F4", "\uE770", "\uE713" };
+        if (Edisi.Toko) { var ada = new[] { 0, 1, 2, 3, 5, 6, 7 }; names = ada.Select(x => names[x]).ToArray(); first = ada.Select(x => first[x]).ToArray(); icon = ada.Select(x => icon[x]).ToArray(); } tujuan = first;
         pages = new Panel[title.Length]; nav = new Btn[names.Length];
         for (int i = 0; i < names.Length; i++) { int n = first[i]; nav[i] = Ui.Button(side, names[i], 14, 104 + i * 48, 188, () => Go(n), false, 44); nav[i].Nav = true; nav[i].Icon = icon[i]; nav[i].Font = Ui.F(10.5); }
         for (int i = 0; i < title.Length; i++) { pages[i] = Ui.At(new Panel { BackColor = Ui.Bg, Visible = false }, 216, 0, W - 216, H); Controls.Add(pages[i]); if (i > 0) Ui.Lbl(pages[i], title[i], 31, 26, 400, 42, 21, true); }
         foreach (var g in tabs) foreach (var n in g) { var gg = g; Ui.Choice(pages[n], 792, 30, g.Select(x => tabName[x]).ToArray(), Array.IndexOf(g, n), i => Go(gg[i])); }
         verLbl = Ui.Lbl(side, Tr("Versi ") + AppInfo.Version, 26, H - 42, 170, 20, 9, false, Ui.Muted); if (!Edisi.Toko) { verLbl.Cursor = Cursors.Hand; verLbl.Click += (s, e) => Go(6); } Controls.Add(side);
-        Home(pages[0]); Care(pages[1]); DrivePage(pages[2]); Game(pages[3]); Settings(pages[4]); StartupPage(pages[5]); Update_(pages[6]); PerfPage(pages[7]); Options(pages[8]); if (!Edisi.Toko) IslandPage(pages[9]); ReportPage(pages[10]); DefragPage(pages[11]); BoostPage(pages[12]); IslandUi(); Go(0);
+        Home(pages[0]); Care(pages[1]); DrivePage(pages[2]); Game(pages[3]); if (Edisi.Toko) AlatPage(pages[4]); else { Settings(pages[4]); StartupPage(pages[5]); } Update_(pages[6]); PerfPage(pages[7]); Options(pages[8]); IslandPage(pages[9]); ReportPage(pages[10]); DefragPage(pages[11]); BoostPage(pages[12]); IslandUi(); Go(0);
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += ThemeChanged;
 
-        var menu = new ContextMenuStrip(); menu.Items.Add(Tr("Buka aplikasi"), null, (s, e) => ShowMe()); menu.Items.Add(Tr("Rapikan PC"), null, (s, e) => { ShowMe(); Tune(); }); menu.Items.Add(Tr("Bersihkan RAM"), null, (s, e) => CleanRam(true)); menu.Items.Add(Tr("Mode Game nyala/mati"), null, (s, e) => ToggleGame()); if (!Edisi.Toko) menu.Items.Add(Tr("Dynamic Island nyala/mati"), null, (s, e) => { if (!PixelPerch.Installed) { ShowMe(); Go(0); } ToggleIsland(); }); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(Tr("Keluar"), null, (s, e) => { quit = true; Close(); });
+        var menu = new ContextMenuStrip(); menu.Items.Add(Tr("Buka aplikasi"), null, (s, e) => ShowMe()); menu.Items.Add(Tr("Rapikan PC"), null, (s, e) => { ShowMe(); Tune(); }); menu.Items.Add(Tr("Bersihkan RAM"), null, (s, e) => CleanRam(true)); menu.Items.Add(Tr("Mode Game nyala/mati"), null, (s, e) => ToggleGame()); menu.Items.Add(Tr("Dynamic Island nyala/mati"), null, (s, e) => { if (!PixelPerch.Installed) { ShowMe(); Go(0); } ToggleIsland(); }); menu.Items.Add(new ToolStripSeparator()); menu.Items.Add(Tr("Keluar"), null, (s, e) => { quit = true; Close(); });
         tray = new NotifyIcon { Icon = Icon, Text = AppInfo.Name, ContextMenuStrip = menu, Visible = true }; tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowMe(); };
         var th = new Thread(() => { var w = new WaitHandle[] { show, close }; while (WaitHandle.WaitAny(w) == 0) Post(ShowMe); Post(() => { quit = forced = true; foreach (var o in OwnedForms) o.Close(); Close(); }); }) { IsBackground = true }; th.Start();
         double ms = 0; try { using (var me = Process.GetCurrentProcess()) ms = (DateTime.Now - me.StartTime).TotalMilliseconds; } catch { } Perf.Begin(ms);
@@ -95,7 +95,7 @@ partial class Main_ : Form
         if (GameMode.Active) Bg(() => GameMode.Stop(), ok => { GameUi(); Balon(4000, AppInfo.Name, Tr("Mode Game dari sesi sebelumnya sudah dimatikan dan dikembalikan."), ToolTipIcon.Info); });
         GameUi(); LoadSteam(); LoadDrives(); AutoUpdate();
         // Mesin Dynamic Island ikut diperbarui, dan PixelPerch dari versi lama digantikan
-        if (!Edisi.Toko && Config.Cur.IslandAsked && PixelPerch.Supported && PixelPerch.Installed && Sys.OtherLoginUser() == null) { islBusy = true; islStep = Tr("Menyiapkan..."); Bg(() => { PixelPerch.Ensure(); PixelPerch.SyncLang(); return 0; }, _ => { islBusy = false; IslandUi(); }, x => { islBusy = false; IslandUi(); Log.Write("Dynamic Island: " + x); }); }
+        if (Config.Cur.IslandAsked && PixelPerch.Supported && PixelPerch.Installed && Sys.OtherLoginUser() == null) { islBusy = true; islStep = Tr("Menyiapkan..."); Bg(() => { PixelPerch.Ensure(); PixelPerch.SyncLang(); return 0; }, _ => { islBusy = false; IslandUi(); }, x => { islBusy = false; IslandUi(); Log.Write("Dynamic Island: " + x); }); }
     }
     protected override void SetVisibleCore(bool v) { if (hidden) { v = false; } base.SetVisibleCore(v); }
     void ShowMe() { hidden = false; Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
@@ -241,7 +241,7 @@ partial class Main_ : Form
     static Color Tint(Health h) { return h == Health.Good ? Ui.Good : h == Health.Watch ? Ui.Warn : h == Health.Bad ? Ui.Bad : Ui.Muted; }
     void LoadDrives()
     {
-        if (dBusy || Edisi.Toko) return; dBusy = true; dCheck.Enabled = false; dInfo.Text = Tr("Membaca drive...");
+        if (dBusy) return; dBusy = true; dCheck.Enabled = false; dInfo.Text = Tr("Membaca drive...");
         Bg(() => { var l = Perf.Time("baca_drive", Disks.All); return new KeyValuePair<List<Drive>, List<string>>(l, Disks.Compare(l)); }, r =>
         {
             dBusy = false; dCheck.Enabled = true; Config.Cur.LastDrive = DateTime.Today.ToString("yyyy-MM-dd"); Config.Save(); lastDrives = r.Key; ShowDrives(r.Key); if (r.Value.Count > 0) Balon(8000, Tr("Kesehatan drive"), string.Join("\n", r.Value), ToolTipIcon.Warning);
@@ -254,13 +254,27 @@ partial class Main_ : Form
         driveInfo.ForeColor = worst >= Health.Watch ? Tint(worst) : Ui.Text; driveBad = l.Count(x => x.Status == Health.Watch || x.Status == Health.Bad); driveInfo.Text = (worst == Health.Watch || worst == Health.Bad ? Jml(l.Count(x => x.Status >= Health.Watch), " perlu perhatian") : Disks.StatusText(worst)) + (l.Any(x => x.Percent != null) ? " (" + l.Min(x => x.Percent ?? 100) + "%)" : "");
         foreach (var d in l)
         {
+            if (d.Percent == null && Edisi.Toko)
+            {
+                // Tanpa data rinci: hanya penilaian Windows, tanpa angka persen yang tidak ada dasarnya
+                var r = Ui.CardAt(dList, 0, y, 760, 126); Ui.Lbl(r, d.Model == "" ? "Drive " + d.Number : d.Model, 24, 18, 480, 28, 13, true).AutoEllipsis = true; Ui.Lbl(r, Disks.StatusText(d.Status), 532, 18, 204, 28, 13, true, Tint(d.Status)).TextAlign = ContentAlignment.TopRight;
+                Ui.Lbl(r, d.Kind + (d.Bus != "" && !d.Nvme ? " " + d.Bus : "") + ", " + Disks.Big(d.Size) + (d.Letters == "" ? "" : ", " + d.Letters), 24, 46, 712, 20, 9.5, false, Ui.Muted); Ui.Lbl(r, string.Join(" ", d.Reasons.Concat(d.Infos)), 24, 72, 712, 42, 10).AutoEllipsis = true; y += 138; continue;
+            }
             var dd = d; var st = Disks.Stats(d).Take(8).ToList(); int rows = (st.Count + 3) / 4, h = 158 + rows * 50 + 56; var c = Ui.CardAt(dList, 0, y, 760, h);
             var m = Ui.Lbl(c, d.Model == "" ? "Drive " + d.Number : d.Model, 24, 18, 480, 28, 13, true); m.AutoEllipsis = true; var s = Ui.Lbl(c, Disks.StatusText(d.Status), 532, 18, 204, 28, 13, true, Tint(d.Status)); s.TextAlign = ContentAlignment.TopRight;
             Ui.Lbl(c, d.Kind + (d.Bus != "" && !d.Nvme ? " " + d.Bus : "") + ", " + Disks.Big(d.Size) + (d.Letters == "" ? "" : ", " + d.Letters), 24, 46, 712, 20, 9.5, false, Ui.Muted); Ui.Lbl(c, string.Join(" ", d.Reasons.Concat(d.Infos)), 24, 70, 712, 38, 10).AutoEllipsis = true;
             Ui.Lbl(c, d.Percent == null ? "-" : d.Percent + "%", 24, 110, 84, 34, 18, true, Tint(d.Status)); c.Controls.Add(Ui.At(new HealthBar(d.Percent, d.Status), 112, 116, 624, 12)); Ui.Lbl(c, d.HealthFrom, 111, 132, 612, 20, 9, false, Ui.Muted).AutoEllipsis = true;
             for (int i = 0; i < st.Count; i++) { int x = 24 + i % 4 * 178, yy = 164 + i / 4 * 50; Ui.Lbl(c, st[i][0], x, yy, 172, 18, 9, false, Ui.Muted); Ui.Lbl(c, st[i][1], x, yy + 18, 172, 24, 11, true); }
-            int by = h - 50; Ui.Button(c, Tr("Rincian"), 24, by, 100, () => { using (var f = new NotesForm(dd.Model, Disks.Report(dd))) f.ShowDialog(this); }, false, 34); var res = Ui.Lbl(c, "", 250, by + 1, 476, 36, 9, false, Ui.Muted); Btn t = null; t = Ui.Button(c, Tr("Uji baca"), 134, by, 100, () => TestDrive(dd, t, res), false, 34); y += h + 12;
+            int by = h - 50; Ui.Button(c, Tr("Rincian"), 24, by, 100, () => { using (var f = new NotesForm(dd.Model, Disks.Report(dd))) f.ShowDialog(this); }, false, 34); var res = Ui.Lbl(c, "", 250, by + 1, 476, 36, 9, false, Ui.Muted); Btn t = null; if (!Edisi.Toko) t = Ui.Button(c, Tr("Uji baca"), 134, by, 100, () => TestDrive(dd, t, res), false, 34); y += h + 12;
         }
+    }
+    // Edisi Store tidak mengubah setelan Windows sendiri, tetapi mengantar ke alat bawaannya
+    void AlatPage(Panel p)
+    {
+        Ui.Lbl(p, Tr("Alat bawaan Windows yang berguna untuk PC dan game. Perubahannya dilakukan di Windows."), 33, 76, 740, 22, 10, false, Ui.Muted); var g = Ui.Group(p, 32, 112, 760); int y = 0;
+        var isi = new[] { Tr("Aplikasi saat startup"), Tr("Matikan yang tidak perlu supaya Windows lebih cepat siap."), "ms-settings:startupapps", Tr("Optimalkan drive"), Tr("Defragment hard disk dan TRIM SSD. Windows meminta izin administrator."), Path.Combine(Environment.SystemDirectory, "dfrgui.exe"), Tr("Mode Game Windows"), Tr("Bawaan Windows, bisa menyala bersama Mode Game aplikasi ini."), "ms-settings:gaming-gamemode",
+            Tr("Rekaman Xbox Game Bar"), Tr("Matikan perekaman di latar bila FPS turun."), "ms-settings:gaming-gamedvr", Tr("Setelan grafis"), Tr("Pilih kartu grafis untuk tiap game, dan penjadwalan GPU."), "ms-settings:display-advancedgraphics", Tr("Penyimpanan"), Tr("Lihat isi drive dan nyalakan Storage Sense."), "ms-settings:storagesense", Tr("Efek visual"), Tr("Matikan animasi dan transparansi agar terasa lebih ringan."), PixelPerch.Old ? "ms-settings:easeofaccess-display" : "ms-settings:easeofaccess-visualeffects", "Windows Update", Tr("Pastikan Windows dan driver terbaru."), "ms-settings:windowsupdate" };
+        for (int i = 0; i < isi.Length; i += 3) { var tuju = isi[i + 2]; int at = y; Ui.Row(g, ref y, 62, isi[i], isi[i + 1], 140); Ui.Button(g, Tr("Buka"), 636, at + 13, 100, () => Diagnosa.Buka(tuju), false, 36).AccessibleName = Tr("Buka") + " " + isi[i]; }
     }
     void TestDrive(Drive d, Btn b, Label res)
     {
@@ -440,7 +454,7 @@ partial class Main_ : Form
         var k = Config.Cur; Ui.Lbl(p, Tr("Tampilan"), 34, 92, 400, 26, 11.5, true); var a = Ui.Group(p, 32, 122, 760); int y = 0; Ui.Row(a, ref y, 54, Tr("Tema"), Tr("Ikuti Windows menyesuaikan sendiri saat Windows berganti tema."), 330);
         var th = new[] { "ikut", "terang", "gelap" }; Ui.Choice(a, 740, 9, new[] { Tr("Ikuti Windows"), Tr("Terang"), Tr("Gelap") }, Math.Max(0, Array.IndexOf(th, k.Theme)), i => { k.Theme = th[i]; Config.Save(); Ui.Retheme(this, Ui.WantDark()); });
         // Nama bahasa selalu ditulis dalam bahasanya sendiri, supaya tetap bisa ditemukan
-        int by = y; Ui.Row(a, ref y, 54, Bahasa.English ? "Language / Bahasa" : "Bahasa / Language", Edisi.Toko ? Tr("Aplikasi dibuka ulang sebentar.") : Tr("Bahasa aplikasi dan Dynamic Island. Aplikasi dibuka ulang sebentar."), 330); Ui.Choice(a, 740, by + 9, new[] { "Indonesia", "English" }, k.Lang == "en" ? 1 : 0, i => SetLang(i == 1 ? "en" : "id"));
+        int by = y; Ui.Row(a, ref y, 54, Bahasa.English ? "Language / Bahasa" : "Bahasa / Language", Tr("Bahasa aplikasi dan Dynamic Island. Aplikasi dibuka ulang sebentar."), 330); Ui.Choice(a, 740, by + 9, new[] { "Indonesia", "English" }, k.Lang == "en" ? 1 : 0, i => SetLang(i == 1 ? "en" : "id"));
         Ui.Lbl(p, Tr("Perilaku"), 34, 244, 400, 26, 11.5, true); var b = Ui.Group(p, 32, 272, 760); y = 0; Toggle self = null;
         if (Edisi.Toko)
         {

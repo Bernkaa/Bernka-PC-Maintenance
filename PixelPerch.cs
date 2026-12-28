@@ -25,7 +25,7 @@ static class PixelPerch
 
     public static bool Old { get { return Environment.OSVersion.Version.Build < 22000; } }   // Windows 10
     // Mesin Dynamic Island dibuat dari kode PixelPerch (dynamic-island/ubah.py), tersimpan di dalam .exe ini, dan memakai identitas Bernka PC
-    static string Home { get { return Path.Combine(Sys.Local, @"Programs\Bernka Dynamic Island"); } }
+    static string Home { get { return Edisi.Toko ? AppDomain.CurrentDomain.BaseDirectory : Path.Combine(Sys.Local, @"Programs\Bernka Dynamic Island"); } }
     public static string Exe { get { return Path.Combine(Home, "BernkaIsland.exe"); } }
     // Salinan PixelPerch asli yang dipasang versi 1.4.0 sampai 1.8.0, atau null
     static string OldExe
@@ -39,7 +39,8 @@ static class PixelPerch
     }
     const string OldKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\PixelPerch", RunName = "Bernka Dynamic Island";
     static bool FromStore { get { return Directory.Exists(Path.Combine(Sys.Local, "Packages", Family)); } }
-    public static bool Installed { get { return File.Exists(Exe) || OldExe != null || FromStore; } }
+    // Di edisi Store mesinnya selalu ada di paket, jadi yang dihitung adalah pengguna sudah pernah mengaktifkannya
+    public static bool Installed { get { return Edisi.Toko ? File.Exists(Exe) && File.Exists(Path.Combine(DataDir, "config.toml")) : File.Exists(Exe) || OldExe != null || FromStore; } }
 
     static readonly object gate = new object(); static byte[] engine;
     static byte[] Engine
@@ -62,6 +63,7 @@ static class PixelPerch
     // Memasang atau memperbarui mesinnya, dan memindahkan pengaturan dari PixelPerch asli. Yang sedang menyala dinyalakan lagi.
     public static void Ensure()
     {
+        if (Edisi.Toko) { if (!File.Exists(Exe)) throw new Exception(Tr("Mesin Dynamic Island tidak ada di versi ini.")); return; }
         lock (gate)
         {
             bool punya = File.Exists(Exe); var lama = OldExe; bool toko = !punya && FromStore; if (Current && lama == null && !toko) return; var isi = Engine; if (isi == null) throw new Exception(Tr("Mesin Dynamic Island tidak ada di versi ini.")); bool nyala = Running, masuk = nyala || AtSignIn; Close();
@@ -113,13 +115,16 @@ static class PixelPerch
     static IntPtr Window(out int pid)
     {
         pid = 0; var w = FindWindow("PixelPerchOverlay", null); if (w == IntPtr.Zero) return w; GetWindowThreadProcessId(w, out pid);
-        try { using (var p = Process.GetProcessById(pid)) if (p.ProcessName.Equals("pixelperch", StringComparison.OrdinalIgnoreCase) || p.ProcessName.Equals("BernkaIsland", StringComparison.OrdinalIgnoreCase)) return w; } catch { } return IntPtr.Zero;
+        try { using (var p = Process.GetProcessById(pid)) if (p.ProcessName.Equals("pixelperch", StringComparison.OrdinalIgnoreCase) || p.ProcessName.Equals("BernkaIsland", StringComparison.OrdinalIgnoreCase)) return !Edisi.Toko || p.MainModule.FileName.Equals(Exe, StringComparison.OrdinalIgnoreCase) ? w : IntPtr.Zero; } catch { } return IntPtr.Zero;
     }
     public static bool Running { get { int p; return Window(out p) != IntPtr.Zero; } }
 
     // Dibuka lewat Explorer supaya berjalan dengan hak biasa. Bernka PC berjalan sebagai Administrator, dan hak itu tidak boleh ikut ke aplikasi lain.
     static void Open(string what) { using (Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + what + "\"") { UseShellExecute = false })) { } }
-    static void Launch() { if (!File.Exists(Exe)) throw new Exception(Tr("Dynamic Island belum terpasang.")); Open(Exe); }
+    static void Launch() { if (!File.Exists(Exe)) throw new Exception(Tr("Dynamic Island belum terpasang."));
+        // Edisi Store sudah berhak biasa. Dibuka langsung supaya mesinnya mendapat identitas dan folder data paket yang sama.
+        if (Edisi.Toko) using (Process.Start(new ProcessStartInfo(Exe) { UseShellExecute = false })) { } else Open(Exe);
+    }
     public static void OpenSettings() { Launch(); }   // dibuka saat sudah berjalan berarti menampilkan pengaturannya
 
     public const string Version = "1.4.1";   // versi PixelPerch yang menjadi dasarnya, lihat dynamic-island/VERSI
@@ -127,6 +132,7 @@ static class PixelPerch
     // Nyala atau mati sekarang, dan juga saat masuk Windows berikutnya
     public static bool Set(bool on)
     {
+        if (on && Edisi.Toko && !Running && FindWindow("PixelPerchOverlay", null) != IntPtr.Zero) throw new Exception(Tr("Pulau dari aplikasi lain sedang berjalan. Tutup dulu, lalu coba lagi."));
         if (on) { Ensure(); SyncLang(); SignIn(true); if (!Running) Launch(); if (!Wait(true, 20)) throw new Exception(Tr("Dynamic Island tidak mau terbuka. Coba mulai ulang PC.")); }
         else { SignIn(false); Close(); }
         Log.Write("Dynamic Island " + (on ? "dinyalakan" : "dimatikan")); return on;
@@ -137,7 +143,7 @@ static class PixelPerch
         w = Window(out pid); if (w != IntPtr.Zero) PostMessage(w, EndSession, (IntPtr)1, (IntPtr)1); if (!Wait(false, 8)) throw new Exception(Tr("Dynamic Island tidak mau tertutup. Tutup lewat Task Manager, lalu coba lagi."));
     }
     // ---------- Dock pengganti taskbar: satu baris di file pengaturan PixelPerch, yang dibacanya lagi begitu berubah
-    static string DataDir { get { if (File.Exists(Exe)) return Path.Combine(Home, "data"); var e = OldExe; return e != null ? Path.Combine(Path.GetDirectoryName(e), "data") : FromStore ? Path.Combine(Sys.Local, "Packages", Family, "LocalState") : null; } }
+    static string DataDir { get { if (Edisi.Toko) return Edisi.Folder(); if (File.Exists(Exe)) return Path.Combine(Home, "data"); var e = OldExe; return e != null ? Path.Combine(Path.GetDirectoryName(e), "data") : FromStore ? Path.Combine(Sys.Local, "Packages", Family, "LocalState") : null; } }
     static readonly Regex head = new Regex(@"^\s*\[\s*(?:""([^""]*)""|'([^']*)'|([^\]""'\[]*?))\s*\]\s*(#.*)?$"), entry = new Regex(@"^(\s*(?:enabled|""enabled""|'enabled')\s*=\s*)(true|false)\b");
     // Nomor baris judul [taskbar] dan baris enabled di bawahnya, atau -1
     static void Find(string[] l, out int title, out int line)
@@ -182,6 +188,7 @@ static class PixelPerch
             {
                 using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64))
                 {
+                    if (Edisi.Toko) using (var k = r.OpenSubKey(TaskKey.Replace(Family + @"\PixelPerch", Path.GetFileName(Path.GetDirectoryName(Edisi.Folder())) + @"\" + Tugas))) { var s = k == null ? null : k.GetValue("State"); return s is int && ((int)s == 2 || (int)s == 4); }
                     foreach (var nama in new[] { RunName, "PixelPerch" }) using (var k = r.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) if (k != null && k.GetValue(nama) != null) return new StartupItem { Key = nama, Approved = "Run" }.Enabled;
                     using (var k = r.OpenSubKey(TaskKey)) { var s = k == null ? null : k.GetValue("State"); return s is int && ((int)s == 2 || (int)s == 4); }
                 }
@@ -192,12 +199,22 @@ static class PixelPerch
     // Catatan yang sama dengan halaman Startup di Task Manager
     static void SignIn(bool on)
     {
+        // Saat dinyalakan, mesinnya sendiri yang mendaftar ke Windows
+        if (Edisi.Toko) { if (!on) try { TugasMati(); } catch (Exception e) { Log.Write("Startup Island: " + e.Message); } return; }
         try
         {
             foreach (var nama in new[] { RunName, "PixelPerch" }) using (var a = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var b = a.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) if (b != null && b.GetValue(nama) != null) new StartupItem { Name = nama, Key = nama, Approved = "Run" }.Enabled = on;
             using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var k = r.OpenSubKey(TaskKey, true)) if (k != null && k.GetValue("State") is int) k.SetValue("State", 1, RegistryValueKind.DWord);   // salinan dari Store tidak ikut terbuka, karena hanya satu yang bisa berjalan
         }
         catch (Exception e) { Log.Write("Startup Dynamic Island: " + e.Message); }
+    }
+    // StartupTask milik Windows, dipanggil lewat refleksi karena kompilernya tidak mengenal WinRT. Isi registri paket tidak dibaca Windows, jadi harus lewat sini.
+    const string Tugas = "BernkaIsland";
+    static void TugasMati()
+    {
+        var t = Type.GetType("Windows.ApplicationModel.StartupTask, Windows.ApplicationModel, ContentType=WindowsRuntime", true); var get = t.GetMethod("GetAsync"); var op = get.Invoke(null, new object[] { Tugas });
+        var st = Type.GetType("Windows.Foundation.IAsyncInfo, Windows.Foundation, ContentType=WindowsRuntime", true).GetProperty("Status"); for (int i = 0; i < 100 && Convert.ToInt32(st.GetValue(op, null)) == 0; i++) Thread.Sleep(50);
+        t.GetMethod("Disable").Invoke(get.ReturnType.GetMethod("GetResults").Invoke(op, null), null);
     }
     static void StoreOff() { try { using (var r = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) using (var k = r.OpenSubKey(TaskKey, true)) if (k != null && k.GetValue("State") is int) k.SetValue("State", 1, RegistryValueKind.DWord); } catch (Exception e) { Log.Write(e.Message); } }
 }

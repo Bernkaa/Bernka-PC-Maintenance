@@ -133,6 +133,8 @@ static class Smart
         // SSD nyata pasti pernah dinyalakan. Log yang isinya nol semua berasal dari drive virtual atau kontroler yang tidak melapor.
         else if (d.Nvme && d.Cycles == 0 && d.Hours == 0 && d.Written == 0) { d.Status = Health.Unknown; d.UsedPercent = null; d.Reasons.Add(Tr("Drive ini hanya melaporkan angka nol, jadi kondisinya tidak bisa dinilai.")); }
         else if (d.HasSmart) { d.Status = Health.Good; d.Reasons.Add(Tr("Tidak ada tanda kerusakan di data yang dilaporkan drive.")); }
+        else if (Edisi.Toko && d.BusType != 7 && d.BusType != 14 && d.BusType != 15 && (d.WindowsHealth == 0 || d.SelfFail == false)) { d.Status = Health.Good; d.Reasons.Add(Tr("Windows tidak melihat tanda kerusakan. Ini penilaian ringkas dari Windows, bukan pemeriksaan SMART lengkap.")); }
+        else if (Edisi.Toko && d.BusType != 14 && d.BusType != 15) { d.Status = Health.Unknown; d.Reasons.Add(Tr("Windows tidak memberikan penilaian untuk drive ini.")); }
         else { d.Status = Health.Unknown; d.Reasons.Add(d.BusType == 7 ? Tr("Kotak USB ini tidak meneruskan data SMART. Sambungkan drive langsung ke PC untuk memeriksanya.") : d.BusType == 14 || d.BusType == 15 ? Tr("Ini drive virtual, jadi tidak punya data kesehatan fisik.") : Tr("Drive atau drivernya tidak memberikan data SMART.")); }
     }
     static Dictionary<int, string> names { get { return new Dictionary<int, string> { { 1, Tr("tingkat error baca") }, { 3, Tr("waktu berputar") }, { 4, Tr("jumlah start/stop") }, { 5, Tr("sektor dialihkan") }, { 7, Tr("tingkat error cari") }, { 9, Tr("jam menyala") }, { 10, Tr("gagal berputar") }, { 12, Tr("jumlah dinyalakan") }, { 177, Tr("keausan sel") }, { 184, Tr("error ujung ke ujung") }, { 187, Tr("error tidak terkoreksi") }, { 188, Tr("perintah kehabisan waktu") }, { 190, Tr("suhu aliran udara") }, { 192, Tr("mati mendadak") }, { 193, Tr("siklus parkir head") }, { 194, Tr("suhu") }, { 196, Tr("kejadian pengalihan") }, { 197, Tr("sektor menunggu") }, { 198, Tr("sektor tidak terbaca") }, { 199, Tr("error kabel (CRC)") }, { 200, Tr("error tulis") }, { 241, Tr("total ditulis") }, { 242, Tr("total dibaca") } }; } }
@@ -219,6 +221,13 @@ static class Disks
         catch { }
         return m;
     }
+    // Yang bisa ditanyakan ke Windows tanpa hak administrator: ukuran, jenis, dan peringatan akan rusak dari drivernya
+    static void Ringkas(Drive d, IntPtr h)
+    {
+        int r; var g = new byte[256]; if (DeviceIoControl(h, 0x700A0, null, 0, g, 256, out r, IntPtr.Zero) && r >= 32) d.Size = BitConverter.ToInt64(g, 24);
+        var q = Query(h, 7, 16); if (q != null) d.Ssd = q[8] == 0;
+        var p = new byte[516]; if (DeviceIoControl(h, 0x2D1100, null, 0, p, 516, out r, IntPtr.Zero) && r >= 4) d.SelfFail = I(p, 0) != 0;
+    }
     static Dictionary<int, int[]> WindowsView()
     {
         var m = new Dictionary<int, int[]>();
@@ -232,17 +241,17 @@ static class Disks
         var list = new List<Drive>(); var letters = LetterMap(); var win = WindowsView();
         for (int n = 0; n < 32; n++)
         {
-            var h = Open(n, RW); if (h == IntPtr.Zero) h = Open(n, R); if (h == IntPtr.Zero) continue;
+            var h = Edisi.Toko ? Open(n, 0) : Open(n, RW); if (h == IntPtr.Zero && !Edisi.Toko) h = Open(n, R); if (h == IntPtr.Zero) continue;
             try
             {
                 var d = new Drive { Number = n }; letters.TryGetValue(n, out d.Letters); d.Letters = d.Letters ?? "";
                 var q = Query(h, 0, 1024); if (q != null) { d.Model = (Str(q, I(q, 12)) + " " + Str(q, I(q, 16))).Trim(); d.Firmware = Str(q, I(q, 20)); d.Serial = Str(q, I(q, 24)); d.BusType = I(q, 28); d.Removable = q[10] != 0; }
-                var sz = new byte[8]; int r; if (DeviceIoControl(h, 0x7405C, null, 0, sz, 8, out r, IntPtr.Zero)) d.Size = BitConverter.ToInt64(sz, 0); if (d.Size == 0) continue;   // pembaca kartu kosong
+                var sz = new byte[8]; int r; if (DeviceIoControl(h, 0x7405C, null, 0, sz, 8, out r, IntPtr.Zero)) d.Size = BitConverter.ToInt64(sz, 0); if (Edisi.Toko) Ringkas(d, h); if (d.Size == 0) continue;   // pembaca kartu kosong
                 int[] w; if (win.TryGetValue(n, out w)) { d.WindowsHealth = w[0]; if (w[1] == 4) d.Ssd = true; if (w[1] == 3) d.Ssd = false; }
                 try
                 {
                     byte[] nv = d.BusType == 17 || d.BusType == 8 ? NvmeHealth(h) : null;
-                    if (nv == null || !Smart.Nvme(d, nv)) { bool ata = d.BusType == 3 || d.BusType == 11 || d.BusType == 8; if (ata && ReadAta(d, h, false)) { } else if (ata || d.BusType == 7 && !d.Removable) ReadAta(d, h, true); }
+                    if ((nv == null || !Smart.Nvme(d, nv)) && !Edisi.Toko) { bool ata = d.BusType == 3 || d.BusType == 11 || d.BusType == 8; if (ata && ReadAta(d, h, false)) { } else if (ata || d.BusType == 7 && !d.Removable) ReadAta(d, h, true); }
                 }
                 catch (Exception e) { Log.Write("SMART drive " + n + ": " + e); }
                 Smart.Judge(d); list.Add(d);

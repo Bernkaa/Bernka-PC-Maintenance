@@ -79,14 +79,14 @@ class Meter : Control
 // Pengenalan sekali saja, sekaligus persetujuan sebelum aplikasi pihak lain dipasang
 class IslandForm : Form
 {
-    public bool WantDock = true;
+    public bool WantDock = !Edisi.Toko;   // di edisi Store pengganti taskbar hanya menyala bila dipilih
     public IslandForm()
     {
         Text = AppInfo.Name; BackColor = Ui.Bg; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.FixedDialog; MinimizeBox = MaximizeBox = false; StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false; ClientSize = new Size(Ui.S(540), Ui.S(572)); Ui.DarkTitle(this);
-        var art = Ui.At(new IslandArt { Dock_ = true }, 24, 24, 492, 176); Controls.Add(art); Shown += (s, e) => art.On = true;
+        var art = Ui.At(new IslandArt { Dock_ = WantDock }, 24, 24, 492, 176); Controls.Add(art); Shown += (s, e) => art.On = true;
         Ui.Lbl(this, Tr("Kenalan dengan Dynamic Island Mode"), 24, 214, 492, 34, 16, true);
         Ui.Lbl(this, Tr("Pulau kecil di atas layar untuk musik, pencarian, catatan, dan papan klip, ditambah dock di bawah untuk membuka aplikasi."), 24, 252, 492, 44, 10.5, false, Ui.Muted);
-        var t = Ui.At(new Toggle { Checked = true, AccessibleName = Tr("Ganti taskbar Windows dengan dock") }, 24, 306, 50, 30); t.CheckedChanged += (s, e) => WantDock = art.Dock_ = t.Checked; Controls.Add(t);
+        var t = Ui.At(new Toggle { Checked = WantDock, AccessibleName = Tr("Ganti taskbar Windows dengan dock") }, 24, 306, 50, 30); t.CheckedChanged += (s, e) => WantDock = art.Dock_ = t.Checked; Controls.Add(t);
         Ui.Lbl(this, Tr("Ganti taskbar Windows dengan dock"), 82, 310, 430, 22, 10.5, true); Ui.Lbl(this, PixelPerch.Old ? Tr("Bisa dikembalikan kapan saja. Di Windows 10, dock ini masih baru.") : Tr("Taskbar Windows bisa dikembalikan kapan saja."), 82, 332, 430, 20, 9, false, Ui.Muted);
         var c = Ui.CardAt(this, 24, 368, 492, 128); Ui.Lbl(c, Tr("Yang perlu diketahui"), 18, 12, 400, 22, 10, true);
         Ui.Lbl(c, Tr("Sudah termasuk di aplikasi ini, jadi tidak ada yang diunduh. Ikut terbuka saat masuk Windows. Riwayat papan klip dan waktu pemakaian aplikasi disimpan di PC ini saja. Bisa dimatikan kapan saja dari Beranda.\nBerdasarkan PixelPerch ") + PixelPerch.Version + Tr(" buatan Rover1218 (lisensi MIT)."), 18, 36, 456, 88, 9.5, false, Ui.Muted);
@@ -126,9 +126,9 @@ partial class Main_
         if (lama)
         {
             // Windows 10 tidak punya kaca, huruf, dan ikon yang dipakai dock di Windows 11
-            Ui.Switch(d, ref y, 56, Tr("Kaca buram seperti Windows 11"), Tr("Latar di belakang dock diburamkan selama Bernka PC berjalan."), Config.Cur.DockGlass, v => { Config.Cur.DockGlass = v; Config.Save(); Kaca.Want(v); });
+            if (!Edisi.Toko) Ui.Switch(d, ref y, 56, Tr("Kaca buram seperti Windows 11"), Tr("Latar di belakang dock diburamkan selama Bernka PC berjalan."), Config.Cur.DockGlass, v => { Config.Cur.DockGlass = v; Config.Save(); Kaca.Want(v); });
             bool ada; using (var f = new System.Drawing.Text.InstalledFontCollection()) ada = f.Families.Any(x => x.Name == "Segoe Fluent Icons"); int at = y; Ui.Row(d, ref y, 56, Tr("Huruf dan ikon Windows 11"), ada ? Tr("Sudah terpasang dan dipakai dock.") : Tr("Unduh Segoe Fluent Icons dan Segoe UI Variable di situs Microsoft, pasang, lalu mulai ulang PC."), 170);
-            if (!ada) Ui.Button(d, Tr("Buka situs"), 616, at + 10, 120, () => Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"https://learn.microsoft.com/windows/apps/design/downloads/#fonts\"")), false, 36); top += 112; jml = 4;
+            if (!ada) Ui.Button(d, Tr("Buka situs"), 616, at + 10, 120, () => Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"https://learn.microsoft.com/windows/apps/design/downloads/#fonts\"")), false, 36); top += Edisi.Toko ? 56 : 112; jml = 4;
         }
         Ui.Lbl(p, Tr("Yang bisa dilakukan"), 34, top, 600, 26, 11.5, true); int bar = lama ? 66 : 78; var g = Ui.CardAt(p, 32, top + 30, 760, jml / 2 * bar); for (int i = bar; i < jml / 2 * bar; i += bar) g.Lines.Add(i);
         var isi = new[] { "\uE8D6", Tr("Musik"), Tr("Lihat dan atur lagu yang diputar"), "\uE721", Tr("Pencarian"), Tr("Alt + Spasi"), "\uE70B", Tr("Catatan"), Tr("Tulis cepat dan pasang pengingat"), "\uE77F", Tr("Papan klip"), Tr("Temukan lagi yang pernah disalin"), "\uE722", Tr("Tangkapan layar"), "Ctrl + Print Screen", "\uE71D", "Dock", Tr("Win + 1 sampai 9 membuka aplikasi") };
@@ -140,11 +140,11 @@ partial class Main_
     void SetDock(bool on, Action done = null) { if (dockBusy) return; dockBusy = true; dockT.Enabled = false; Bg(() => { PixelPerch.SetDock(on); return on; }, v => { dockBusy = false; dockOn = v; DockUi(); if (done != null) done(); }, x => { dockBusy = false; DockRead(); Ui.Info(this, x.Message); }); }
     void IslandUi()
     {
-        if (Edisi.Toko) return; DockRead();
+        DockRead();
         bool sup = PixelPerch.Supported, inst = sup && PixelPerch.Installed, run = inst && PixelPerch.Running, login = inst && PixelPerch.AtSignIn; var key = sup + "|" + inst + "|" + run + "|" + login + "|" + islBusy + islStep; if (key == islShown) return; islShown = key;
         foreach (var v in isl)
         {
-            bool home = v == isl[0]; v.State.Text = home ? "Dynamic Island Mode" : islBusy ? Tr("Menyiapkan") : !sup ? Tr("Belum didukung di PC ini") : run ? Tr("Menyala") : Tr("Mati"); v.State.ForeColor = !home && run ? Ui.Good : Ui.Text;
+            bool home = v == isl[0]; v.State.Text = home ? Sebutan("Dynamic Island Mode") : islBusy ? Tr("Menyiapkan") : !sup ? Tr("Belum didukung di PC ini") : run ? Tr("Menyala") : Tr("Mati"); v.State.ForeColor = !home && run ? Ui.Good : Ui.Text;
             v.Note.Text = islBusy ? islStep : !sup ? Tr("Butuh Windows 11, atau Windows 10 versi 2004 ke atas.") : run ? (home ? Tr("Menyala. ") : login ? Tr("Ikut terbuka saat masuk Windows. ") : Tr("Tidak ikut terbuka saat masuk Windows. ")) + Tr("Arahkan kursor ke pulau di atas layar.") : Tr("Musik, pencarian, catatan, dan papan klip dalam satu pulau kecil di atas layar.");
             v.Main.Text = islBusy ? Tr("Tunggu...") : run ? Tr("Matikan") : Tr("Aktifkan"); v.Main.Primary = !run; v.Main.Enabled = sup && !islBusy; v.Main.Invalidate(); v.Set.Text = run || !home ? Tr("Pengaturan") : Tr("Selengkapnya"); v.Set.Visible = !islBusy && (home || run); v.Art.On = run || sup && !inst;
         }
@@ -186,18 +186,14 @@ partial class Main_
         // Urutan baca: keadaan PC, satu tindakan utama, lalu fitur
         hello = Ui.Lbl(p, "", 30, 24, 540, 44, 23, true); helloSub = Ui.Lbl(p, "", 33, 70, 530, 22, 10.5, false, Ui.Muted); tuneInfo = Ui.Lbl(p, "", 33, 94, 530, 22, 9.5, false, Ui.Muted);
         bTune = Ui.Button(p, Tr("Rapikan PC"), 612, 30, 180, Tune, true, 48); bTune.Font = Ui.F(11.5, true); bFix = Ui.Button(p, Tr("Lihat drive"), 612, 84, 180, () => Go(2)); bFix.Visible = false;
-        int naik = 0; if (Edisi.Toko) naik = 212; else IslandCard(p, 132, true);
+        IslandCard(p, 132, true);
 
-        var g = Ui.CardAt(p, 32, 344 - naik, 372, 158); Ui.Lbl(g, Tr("Mode Game"), 24, 20, 200, 30, 14, true); gameState = Ui.Lbl(g, "", 228, 24, 120, 22, 10, true, Ui.Muted); gameState.TextAlign = ContentAlignment.TopRight; gameInfo = Ui.Lbl(g, "", 25, 52, 324, 42, 9.5, false, Ui.Muted); bGame = Ui.Button(g, Tr("Nyalakan"), 24, 102, 130, ToggleGame, false, 38); Ui.Button(g, Tr("Atur"), 164, 102, 80, () => Go(3), false, 38);
-        var c = Ui.CardAt(p, 420, 344 - naik, 372, 158); ring = Ui.At(new Ring(), 22, 26, 106, 106); c.Controls.Add(ring); ramBig = Ui.Lbl(c, "", 146, 20, 210, 28, 13, true); ramSub = Ui.Lbl(c, "", 147, 48, 210, 20, 9.5, false, Ui.Muted); ramResult = Ui.Lbl(c, "", 147, 68, 212, 32, 8.5, false, Ui.Good); bRam = Ui.Button(c, Tr("Bersihkan RAM"), 146, 102, 146, () => CleanRam(false), false, 38);
+        var g = Ui.CardAt(p, 32, 344, 372, 158); Ui.Lbl(g, Tr("Mode Game"), 24, 20, 200, 30, 14, true); gameState = Ui.Lbl(g, "", 228, 24, 120, 22, 10, true, Ui.Muted); gameState.TextAlign = ContentAlignment.TopRight; gameInfo = Ui.Lbl(g, "", 25, 52, 324, 42, 9.5, false, Ui.Muted); bGame = Ui.Button(g, Tr("Nyalakan"), 24, 102, 130, ToggleGame, false, 38); Ui.Button(g, Tr("Atur"), 164, 102, 80, () => Go(3), false, 38);
+        var c = Ui.CardAt(p, 420, 344, 372, 158); ring = Ui.At(new Ring(), 22, 26, 106, 106); c.Controls.Add(ring); ramBig = Ui.Lbl(c, "", 146, 20, 210, 28, 13, true); ramSub = Ui.Lbl(c, "", 147, 48, 210, 20, 9.5, false, Ui.Muted); ramResult = Ui.Lbl(c, "", 147, 68, 212, 32, 8.5, false, Ui.Good); bRam = Ui.Button(c, Tr("Bersihkan RAM"), 146, 102, 146, () => CleanRam(false), false, 38);
 
-        var m = Ui.CardAt(p, 32, 518 - naik, 760, 104); Ui.Lbl(m, Tr("Prosesor"), 24, 18, 90, 20, 9.5, false, Ui.Muted); cpu = Ui.Lbl(m, "", 114, 16, 106, 24, 11, true); cpu.TextAlign = ContentAlignment.TopRight; cpuM = Ui.At(new Meter { Hot = true }, 24, 48, 196, 8); m.Controls.Add(cpuM);
+        var m = Ui.CardAt(p, 32, 518, 760, 104); Ui.Lbl(m, Tr("Prosesor"), 24, 18, 90, 20, 9.5, false, Ui.Muted); cpu = Ui.Lbl(m, "", 114, 16, 106, 24, 11, true); cpu.TextAlign = ContentAlignment.TopRight; cpuM = Ui.At(new Meter { Hot = true }, 24, 48, 196, 8); m.Controls.Add(cpuM);
         Ui.Lbl(m, "Drive " + Sys.WinDir.Substring(0, 2), 272, 18, 60, 20, 9.5, false, Ui.Muted); disk = Ui.Lbl(m, "", 332, 16, 136, 24, 11, true); disk.TextAlign = ContentAlignment.TopRight; diskM = Ui.At(new Meter { Hot = true }, 272, 48, 196, 8); m.Controls.Add(diskM);
-        if (Edisi.Toko)
-        {
-            var b = Ui.CardAt(p, 32, 426, 760, 104); Ui.Lbl(b, Tr("Ringankan grafis game"), 24, 20, 520, 30, 14, true); Ui.Lbl(b, Tr("Turunkan bayangan dan efek game Unreal Engine untuk FPS yang lebih tinggi, dan temukan penahan FPS di PC ini."), 25, 52, 540, 42, 9.5, false, Ui.Muted); Ui.Button(b, Tr("Naikkan FPS"), 596, 32, 140, () => Go(12), false, 42);
-        }
-        else Ui.Lbl(m, Tr("Kesehatan drive"), 520, 18, 200, 20, 9.5, false, Ui.Muted); driveInfo = Ui.Lbl(m, "", 519, 38, 220, 24, 12, true); ramTop = Ui.Lbl(m, "", 24, 72, 712, 20, 9, false, Ui.Muted); ramTop.AutoEllipsis = true;
+        Ui.Lbl(m, Tr("Kesehatan drive"), 520, 18, 200, 20, 9.5, false, Ui.Muted); driveInfo = Ui.Lbl(m, "", 519, 38, 220, 24, 12, true); ramTop = Ui.Lbl(m, "", 24, 72, 712, 20, 9, false, Ui.Muted); ramTop.AutoEllipsis = true;
         var other = Sys.OtherLoginUser(); if (Edisi.Toko) warnText = ""; else if (!Sys.IsAdmin) warnText = Tr("Berjalan tanpa hak Administrator, sebagian fungsi tidak akan bekerja."); else if (other != null) warnText = Tr("Berjalan sebagai ") + Environment.UserName + Tr(", bukan ") + other + ".";
         TuneUi();
     }
