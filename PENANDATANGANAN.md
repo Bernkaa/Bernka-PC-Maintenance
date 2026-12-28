@@ -8,7 +8,7 @@
 
 ## Privasi
 
-Aplikasi tidak mengumpulkan atau mengirim data pribadi. Log performa disimpan di PC pengguna saja dan hanya terkirim bila pengguna menempelkannya sendiri di GitHub ([rinciannya](MASUKAN.md)). Satu-satunya sambungan internet dari aplikasi sendiri adalah ke GitHub untuk memeriksa dan mengunduh pembaruan. Pemeriksaan otomatis bisa dimatikan di menu Pengaturan. DISM, bila Anda menjalankannya, mengunduh file perbaikan dari Microsoft.
+Aplikasi tidak mengumpulkan atau mengirim data pribadi. Log performa disimpan di PC pengguna saja dan hanya terkirim bila pengguna menempelkannya sendiri di GitHub ([rinciannya](MASUKAN.md)). Aplikasi utamanya hanya tersambung ke GitHub, untuk memeriksa dan mengunduh pembaruan. Dynamic Island punya sambungan sendiri, misalnya untuk cuaca. Rincian lengkapnya ada di [kebijakan privasi](PRIVASI.md). Pemeriksaan otomatis bisa dimatikan di menu Pengaturan. DISM, bila Anda menjalankannya, mengunduh file perbaikan dari Microsoft.
 
 ## Bukti asal-usul build
 
@@ -52,4 +52,4 @@ Bila SignPath sudah aktif, SignPath yang dipakai dan sertifikat sendiri dilewati
 - **Committers and reviewers:** [Bernkaa](https://github.com/Bernkaa)
 - **Approver:** [Bernkaa](https://github.com/Bernkaa). Every release is approved manually.
 
-**Privacy policy:** this program does not collect or transfer personal data. Performance logs stay on the PC and are shared only when the user pastes a report into a GitHub issue. The app itself connects only to GitHub, to check for and download updates. The automatic check can be turned off in Settings (Pengaturan). If you choose to run DISM, Windows downloads repair files from Microsoft.
+**Privacy policy:** this program does not collect or transfer personal data. Performance logs stay on the PC and are shared only when the user pastes a report into a GitHub issue. The app itself connects only to GitHub, to check for and download updates. Dynamic Island makes its own connections, for example for the weather. See the full [privacy policy](PRIVASI.md#privacy-policy). The automatic check can be turned off in Settings (Pengaturan). If you choose to run DISM, Windows downloads repair files from Microsoft.
