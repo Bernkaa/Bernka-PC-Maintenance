@@ -5,7 +5,7 @@
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap10 desktop rescap">
-  <Identity Name="@NAME@" Publisher="@PUBLISHER@" Version="@VERSION@.0" ProcessorArchitecture="neutral" />
+  <Identity Name="@NAME@" Publisher="@PUBLISHER@" Version="@VERSION@.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>@DISPLAY@</DisplayName>
     <PublisherDisplayName>@PUBLISHERDISPLAY@</PublisherDisplayName>
@@ -19,9 +19,12 @@
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
-  <!-- Satu-satunya izin khusus: aplikasi desktop biasa. Tidak meminta hak administrator. -->
+  <!-- Izin khusus hanya untuk aplikasi desktop biasa. Tidak meminta hak administrator. -->
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
+    <!-- Tombol Wi-Fi dan Bluetooth di Island Mode -->
+    <DeviceCapability Name="radios" />
+    <DeviceCapability Name="wiFiControl" />
   </Capabilities>
   <Applications>
     <Application Id="BernkaPC" Executable="BernkaPC.exe" EntryPoint="Windows.FullTrustApplication">
@@ -32,6 +35,10 @@
         <!-- Mati sampai pengguna menyalakannya di setelan Windows -->
         <desktop:Extension Category="windows.startupTask" Executable="BernkaPC.exe" EntryPoint="Windows.FullTrustApplication" uap10:Parameters="--tray">
           <desktop:StartupTask TaskId="BernkaPC" Enabled="false" DisplayName="@DISPLAY@" />
+        </desktop:Extension>
+        <!-- Dinyalakan oleh Island Mode, setelah pengguna mengaktifkannya -->
+        <desktop:Extension Category="windows.startupTask" Executable="BernkaIsland.exe" EntryPoint="Windows.FullTrustApplication" uap10:Parameters="--startup">
+          <desktop:StartupTask TaskId="BernkaIsland" Enabled="false" DisplayName="Bernka Island Mode" />
         </desktop:Extension>
       </Extensions>
     </Application>

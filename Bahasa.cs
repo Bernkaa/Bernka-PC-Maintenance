@@ -11,7 +11,9 @@ static class Bahasa
     public static bool English { get { if (en == null) en = Config.Cur.Lang == "en"; return en.Value; } }
     public static void Pakai(bool english) { en = english; }
     public static CultureInfo Budaya { get { return English ? en_ : id_; } }
-    public static string Tr(string s) { string r; return English && map.TryGetValue(s, out r) ? r : s; }
+    public static string Tr(string s) { string r; return Sebutan(English && map.TryGetValue(s, out r) ? r : s); }
+    // Dynamic Island merek dagang Apple, jadi di Microsoft Store namanya Island Mode
+    public static string Sebutan(string s) { return Edisi.Toko ? s.Replace("Dynamic Island Mode", "Island Mode").Replace("Dynamic Island", "Island Mode") : s; }
     // Bentuk tunggal bahasa Inggris: 1 drive needs, 2 drives need
     public static string Jml(object n, string s) { string r; return n + (English && n.ToString() == "1" && satu.TryGetValue(s, out r) ? r : Tr(s)); }
     static readonly Dictionary<string, string> satu = new Dictionary<string, string>
@@ -90,11 +92,29 @@ static class Bahasa
         { "Buka setelan", "Open settings" },
         { "Pilih tingkat, lalu bandingkan FPS di dalam game sebelum dan sesudahnya.", "Pick a level, then compare the in-game FPS before and after." },
         { "Tingkat ini aktif. Pilih Asli untuk mengembalikannya.", "This level is active. Pick Original to restore it." },
-        { "Turunkan bayangan dan efek game Unreal Engine untuk FPS yang lebih tinggi, dan temukan penahan FPS di PC ini.", "Lower shadows and effects in Unreal Engine games for higher FPS, and find what limits FPS on this PC." },
-        { "Aplikasi dibuka ulang sebentar.", "The app reopens briefly." },
         { "Nyalakan di setelan Windows, supaya Mode Game selalu siap.", "Turn it on in Windows settings so Game Mode is always ready." },
         { "Pembaruan datang dari Microsoft Store.", "Updates come from the Microsoft Store." },
         { "Kebijakan privasi", "Privacy policy" },
+        { "Pulau dari aplikasi lain sedang berjalan. Tutup dulu, lalu coba lagi.", "An island from another app is running. Close it first, then try again." },
+        { "Windows tidak melihat tanda kerusakan. Ini penilaian ringkas dari Windows, bukan pemeriksaan SMART lengkap.", "Windows sees no sign of failure. This is Windows' own short verdict, not a full SMART check." },
+        { "Windows tidak memberikan penilaian untuk drive ini.", "Windows gives no verdict for this drive." },
+        { "Alat bawaan Windows yang berguna untuk PC dan game. Perubahannya dilakukan di Windows.", "Windows' own tools that help your PC and games. Changes are made in Windows." },
+        { "Aplikasi saat startup", "Startup apps" },
+        { "Matikan yang tidak perlu supaya Windows lebih cepat siap.", "Turn off what you don't need so Windows is ready sooner." },
+        { "Optimalkan drive", "Optimize drives" },
+        { "Defragment hard disk dan TRIM SSD. Windows meminta izin administrator.", "Defragment hard disks and TRIM SSDs. Windows asks for administrator approval." },
+        { "Mode Game Windows", "Windows Game Mode" },
+        { "Bawaan Windows, bisa menyala bersama Mode Game aplikasi ini.", "Built into Windows. It can be on together with this app's Game Mode." },
+        { "Rekaman Xbox Game Bar", "Xbox Game Bar captures" },
+        { "Matikan perekaman di latar bila FPS turun.", "Turn off background recording if FPS drops." },
+        { "Setelan grafis", "Graphics settings" },
+        { "Pilih kartu grafis untuk tiap game, dan penjadwalan GPU.", "Choose the graphics card for each game, and GPU scheduling." },
+        { "Penyimpanan", "Storage" },
+        { "Lihat isi drive dan nyalakan Storage Sense.", "See what fills your drives and turn on Storage Sense." },
+        { "Efek visual", "Visual effects" },
+        { "Matikan animasi dan transparansi agar terasa lebih ringan.", "Turn off animations and transparency for a lighter feel." },
+        { "Pastikan Windows dan driver terbaru.", "Keep Windows and drivers up to date." },
+        { "Buka", "Open" },
         { "Terjadi kesalahan: ", "Something went wrong: " },
         { "\n\nRinciannya dicatat di ", "\n\nDetails are logged in " },
         { "Rapikan PC", "Clean up PC" },
