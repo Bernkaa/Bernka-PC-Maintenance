@@ -12,7 +12,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-static class SelfTest
+static partial class SelfTest
 {
     [System.Runtime.InteropServices.DllImport("user32", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
     [System.Runtime.InteropServices.DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);

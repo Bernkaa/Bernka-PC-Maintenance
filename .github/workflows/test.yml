@@ -44,6 +44,8 @@ jobs:
           python3 tests/uji_unduhan.py
           ./build.sh TEST && mkdir out && mv build/BernkaPC.exe out/BernkaPC-uji.exe
           ./build.sh && cp build/Bernka-PC-Utility-Setup.exe out/
+          ./build.sh STORE TEST && mv build/BernkaPC.exe out/BernkaPC-toko-uji.exe
+          ./build.sh STORE && mv build/BernkaPC.exe out/BernkaPC-toko.exe
       - uses: actions/upload-artifact@v4
         with: { name: uji, path: out }
   windows:
@@ -118,6 +120,48 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "hasil-${{ matrix.os }}", path: hasil }
+  # Edisi Microsoft Store: diuji sebagai pengguna biasa, dikemas, dipasang, dibuka, lalu dihapus
+  toko:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2025, windows-11-arm] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: uji, path: uji }
+      - name: Uji fungsi tanpa hak administrator
+        shell: pwsh
+        run: |
+          $d = 'C:\tokouji'; New-Item -ItemType Directory $d | Out-Null; Copy-Item uji\BernkaPC-toko-uji.exe $d; icacls $d /grant '*S-1-5-32-545:(OI)(CI)F' | Out-Null
+          powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e
+          $s = 'Uji-' + [guid]::NewGuid(); $k = ConvertTo-SecureString $s -AsPlainText -Force; New-LocalUser ujibiasa -Password $k | Out-Null; Add-LocalGroupMember -SID S-1-5-32-545 -Member ujibiasa
+          $p = Start-Process "$d\BernkaPC-toko-uji.exe" -ArgumentList '--selftest', "$d\hasil" -WorkingDirectory $d -LoadUserProfile -PassThru -Credential (New-Object PSCredential('ujibiasa', $k)); $null = $p.Handle
+          if (-not $p.WaitForExit(420000)) { Stop-Process -Id $p.Id -Force; Write-Host 'Macet' }
+          New-Item -ItemType Directory paket | Out-Null; Copy-Item $d\hasil paket\hasil -Recurse -ErrorAction SilentlyContinue; Get-Content $d\hasil\hasil.txt -Encoding utf8; if ($p.ExitCode -ne 0) { exit 1 }
+      - name: Kemas, pasang, buka, dan hapus
+        if: "!cancelled()"
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'; trap { Write-Host "::error title=Paket Store::$_"; exit 1 }
+          $v = [regex]::Match((Get-Content Update.cs -Raw), 'Version = "([\d.]+)"').Groups[1].Value; New-Item -ItemType Directory paket -Force | Out-Null
+          .\toko\paket.ps1 -Exe uji\BernkaPC-toko.exe -Versi $v -Keluar "$pwd\paket\Bernka-PC-Utility-$v.msix"
+          # Salinan untuk uji ditandatangani dengan sertifikat sekali pakai. Yang diunggah tetap tanpa tanda tangan.
+          $i = Get-Content toko\identitas.json -Raw | ConvertFrom-Json; $c = New-SelfSignedCertificate -Type Custom -KeyUsage DigitalSignature -Subject $i.publisher -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
+          Export-Certificate -Cert $c -FilePath uji.cer | Out-Null; Import-Certificate uji.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null; Copy-Item "paket\*.msix" uji.msix
+          $st = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Select-Object -Last 1; & $st.FullName sign /fd SHA256 /sha1 $c.Thumbprint uji.msix; if ($LASTEXITCODE) { throw 'signtool' }
+          Add-AppxPackage uji.msix; $p = Get-AppxPackage $i.name; if (-not $p) { throw 'Tidak terpasang' }
+          explorer.exe "shell:AppsFolder\$($p.PackageFamilyName)!BernkaPC"; $w = 0; do { Start-Sleep 2; $w += 2; $q = @(Get-Process BernkaPC -ErrorAction SilentlyContinue) } until ($q.Count -or $w -ge 40); if ($q.Count -ne 1) { throw 'Tidak terbuka' }
+          Start-Sleep 10; $q[0].Refresh(); if ($q[0].HasExited) { throw 'Tertutup sendiri' }; if (-not $q[0].MainWindowHandle) { throw 'Jendelanya tidak muncul' }; if ($q[0].Path -notlike '*WindowsApps*') { throw $q[0].Path }
+          $data = "$env:LOCALAPPDATA\Packages\$($p.PackageFamilyName)\LocalState"; if (-not (Test-Path "$data\config.json")) { throw 'Pengaturan tidak tersimpan di folder paket' }; if (Test-Path "$env:APPDATA\Bernka PC*") { throw 'Menulis di luar folder paket' }
+          $m = Get-AppxPackageManifest $p; if (($m.Package.Capabilities.ChildNodes | ForEach-Object Name) -join ',' -ne 'runFullTrust') { throw 'Izin paket berubah' }
+          Get-Content "$data\catatan.log" -ErrorAction SilentlyContinue; Stop-Process $q[0].Id -Force; Start-Sleep 2; Remove-AppxPackage $p.PackageFullName; if (Get-AppxPackage $i.name) { throw 'Tidak terhapus' }; if (Test-Path $data) { throw 'Data tersisa' }
+          Write-Host "::notice title=Paket Store::Dikemas, dipasang, dibuka, dan dihapus: LULUS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "toko-${{ matrix.os }}", path: paket }
   # Uji sertifikat buatan sendiri dengan sertifikat sekali pakai: dibuat di Windows, dipakai di Ubuntu, diperiksa di Windows
   sertifikat:
     needs: build
@@ -166,7 +210,7 @@ jobs:
           Write-Host "::notice title=Tanda tangan::Belum dipercaya: $($a.Status). Dipercaya: $($b.Status), $($b.SignerCertificate.Subject), cap waktu: $([bool]$b.TimeStamperCertificate). Terpasang: $($t.Status). Diubah: $($c.Status). LULUS"
   tampilan:
     # Screenshot tiap halaman disimpan di branch "tampilan"
-    needs: windows
+    needs: [windows, toko]
     if: always() && github.event_name == 'push' && (needs.windows.result == 'success' || needs.windows.result == 'failure')
     runs-on: ubuntu-24.04
     permissions:
@@ -177,6 +221,8 @@ jobs:
         with: { name: hasil-windows-2025, path: /tmp/hasil }
       - uses: actions/download-artifact@v4
         with: { pattern: "hasil-*", path: /tmp/semua }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "toko-*", path: /tmp/toko }
       - run: |
-          git checkout --orphan tampilan && git rm -rfq . && cp /tmp/hasil/*.png . && cp -n /tmp/semua/*/kaca-*.png . ; git add *.png
+          git checkout --orphan tampilan && git rm -rfq . && cp /tmp/hasil/*.png . && { find /tmp/toko -name 'toko-*.png' -exec cp -f {} . \; ; } && cp -n /tmp/semua/*/kaca-*.png . ; git add *.png
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screenshot dari ${GITHUB_SHA::7}" && git push -f origin tampilan

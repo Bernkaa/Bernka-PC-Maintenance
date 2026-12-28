@@ -12,6 +12,30 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
+// Edisi Microsoft Store berjalan tanpa hak administrator di dalam paket MSIX. Yang membutuhkan hak itu, memakai fungsi Windows yang tidak
+// didokumentasikan, atau mengubah tampilan Windows tidak disertakan. Pembaruannya dibawa oleh Store.
+static class Edisi
+{
+#if STORE
+    public static readonly bool Toko = true;
+#else
+    public static readonly bool Toko = false;
+#endif
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern int GetCurrentPackageFamilyName(ref int n, StringBuilder s);
+    static string Keluarga() { try { int n = 256; var s = new StringBuilder(n); return GetCurrentPackageFamilyName(ref n, s) == 0 ? s.ToString() : null; } catch (EntryPointNotFoundException) { return null; } }
+    // Folder data milik paket. Alamat ini juga terbaca program lain, misalnya Notepad saat membuka catatan.
+    public static string Folder()
+    {
+        var k = Toko ? Keluarga() : null; if (k != null) return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", k, "LocalState");
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Toko ? "Bernka PC Store" : "Bernka PC Maintenance");
+    }
+    public static void Atur(Config c, bool baru)
+    {
+        if (!Toko) return; c.GameServices = c.GameRam = c.Preload = c.AutoMeasure = c.AutoUpdate = c.AutoInstall = c.AutoRam = c.DockGlass = false; c.IslandAsked = c.DockAsked = true;
+        if (baru) c.Lang = System.Globalization.CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "id" || System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "id" ? "id" : "en";
+    }
+}
+
 // Pengaturan dan catatan perubahan, disimpan di %APPDATA%\Bernka PC Maintenance\config.json.
 // File ini bisa ditulis tanpa hak admin, jadi isinya hanya kunci dan nilai:
 // path registry, nama layanan, dan alamat pembaruan selalu berasal dari kode.
@@ -37,7 +61,7 @@ class Config
     public bool GameActive = false; public string OldPlan = ""; public List<string> StoppedServices = new List<string>(), Lowered = new List<string>();
 
     static readonly object gate = new object();
-    public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Bernka PC Maintenance");
+    public static string Dir = Edisi.Folder();
     static string FilePath { get { return Path.Combine(Dir, "config.json"); } }
     static volatile Config cur;
     public static Config Cur
@@ -50,9 +74,9 @@ class Config
                 if (cur != null) return cur;
                 // Versi 1.0.0 bernama RinganPC: bawa pengaturan dan catatan nilai aslinya
                 var old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"RinganPC\config.json");
-                try { if (!File.Exists(FilePath) && File.Exists(old)) { Directory.CreateDirectory(Dir); File.Copy(old, FilePath); } } catch { }
+                try { if (!Edisi.Toko && !File.Exists(FilePath) && File.Exists(old)) { Directory.CreateDirectory(Dir); File.Copy(old, FilePath); } } catch { }
                 Config c = null; try { c = new JavaScriptSerializer().Deserialize<Config>(File.ReadAllText(FilePath)); } catch { }
-                if (c == null) c = new Config();
+                bool baru = c == null; if (baru) c = new Config(); Edisi.Atur(c, baru);
                 c.Games = c.Games ?? new List<string>(); c.SteamOff = c.SteamOff ?? new List<string>(); c.CloseApps = c.CloseApps ?? new List<string>();
                 c.Clean = c.Clean ?? new Dictionary<string, bool>(); c.Backup = c.Backup ?? new Dictionary<string, List<string>>();
                 c.Drives = c.Drives ?? new Dictionary<string, string>(); c.StoppedServices = c.StoppedServices ?? new List<string>(); c.Defrags = c.Defrags ?? new Dictionary<string, string>(); c.Lowered = c.Lowered ?? new List<string>(); c.Grafis = c.Grafis ?? new Dictionary<string, List<string>>(); c.GrafisSejak = c.GrafisSejak ?? new Dictionary<string, string>(); c.RecentGames = c.RecentGames ?? new List<string>(); c.Ringan = c.Ringan ?? new List<string>();
@@ -197,7 +221,11 @@ static class Ram
 {
     [StructLayout(LayoutKind.Sequential)] class MSX { public int len = 64; public int load; public ulong total, avail, tp, ap, tv, av, ex; }
     [DllImport("kernel32", SetLastError = true)] static extern bool GlobalMemoryStatusEx([In, Out] MSX m);
+#if STORE
+    static int NtSetSystemInformation(int cls, ref int cmd, int len) { return -1; }
+#else
     [DllImport("ntdll")] static extern int NtSetSystemInformation(int cls, ref int cmd, int len);
+#endif
     [DllImport("ntdll")] static extern int NtQuerySystemInformation(int cls, IntPtr buf, int len, out int ret);
     [DllImport("psapi")] static extern bool EmptyWorkingSet(IntPtr h);
     [DllImport("kernel32")] static extern IntPtr OpenProcess(int a, bool i, int pid);
@@ -209,7 +237,7 @@ static class Ram
 
     const int ListInfo = 80, PurgeStandby = 4, PurgeLow = 5;
     static bool priv;
-    static void Priv() { if (priv) return; Sys.Privilege("SeProfileSingleProcessPrivilege"); Sys.Privilege("SeDebugPrivilege"); priv = true; }
+    static void Priv() { if (priv || Edisi.Toko) return; Sys.Privilege("SeProfileSingleProcessPrivilege"); Sys.Privilege("SeDebugPrivilege"); priv = true; }
 
     public static MemInfo Read()
     {
@@ -237,7 +265,7 @@ static class Ram
             long u = UsedBefore - UsedAfter, c = CacheBefore - CacheAfter;
             if (Ringan) return c > 1 << 20 ? Sys.Size(c) + Tr(" cache lama dilepas.") : Tr("Tidak ada cache lama yang perlu dilepas.");
             var s = u > 1 << 20 ? Sys.Size(u) + Tr(" RAM dilepas dari aplikasi latar") : Tr("Tidak ada RAM aplikasi yang perlu dilepas");
-            if (!CacheOk) return s + Tr(". Cache tidak bisa dikosongkan di PC ini.");
+            if (Edisi.Toko) return s + "."; if (!CacheOk) return s + Tr(". Cache tidak bisa dikosongkan di PC ini.");
             return s + (c > 1 << 20 ? ", " + Sys.Size(c) + Tr(" cache dikosongkan.") : "."); } } }
 
     // Pembersihan penuh, untuk tombol Bersihkan RAM dan tune up. Cache dikosongkan DULU, baru memori aplikasi latar dilepas.

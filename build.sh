@@ -1,10 +1,12 @@
 #!/bin/bash
-# ./build.sh -> build/BernkaPC.exe dan build/Bernka-PC-Utility-Setup.exe     ./build.sh TEST -> build uji (dengan --selftest)
+# ./build.sh -> build/BernkaPC.exe dan build/Bernka-PC-Utility-Setup.exe     ./build.sh TEST -> build uji (dengan --selftest)     ./build.sh STORE -> edisi Microsoft Store
 set -e; cd "$(dirname "$0")"; mkdir -p build; rm -f build/*.exe
-V=$(grep -oP 'Version = "\K[0-9.]+' Update.cs); D=; X=; [ "$1" = TEST ] && { D=-define:TEST; X="tests/SelfTest.cs tests/Dx.cs"; }
+V=$(grep -oP 'Version = "\K[0-9.]+' Update.cs); D=; X=; M=app.manifest; for a in "$@"; do case $a in TEST) D="$D -define:TEST"; X="tests/SelfTest.cs tests/Toko.cs tests/Dx.cs";; STORE) D="$D -define:STORE"; TOKO=1;; esac; done
+# Edisi Store berjalan dengan hak biasa
+[ -z "$TOKO" ] || { sed 's/requireAdministrator/asInvoker/' app.manifest > build/toko.manifest; grep -q asInvoker build/toko.manifest; M=build/toko.manifest; }
 cat > build/app.rc <<R
 1 ICON "app.ico"
-1 24 "app.manifest"
+1 24 "$M"
 1 VERSIONINFO
 FILEVERSION ${V//./,},0
 PRODUCTVERSION ${V//./,},0
@@ -27,8 +29,8 @@ END
 END
 R
 # Mesin Dynamic Island dari dynamic-island/ (dibangun di Windows). Tanpa file ini aplikasi tetap jadi, tetapi Dynamic Island tidak tersedia.
-R=; if [ -f pulau/BernkaIsland.exe ]; then gzip -9nc pulau/BernkaIsland.exe > build/pulau.gz; R=-resource:build/pulau.gz,pulau.gz; elif [ -n "$WAJIB_PULAU" ]; then echo "::error::pulau/BernkaIsland.exe tidak ada"; exit 1; fi
+R=; if [ -n "$TOKO" ]; then :; elif [ -f pulau/BernkaIsland.exe ]; then gzip -9nc pulau/BernkaIsland.exe > build/pulau.gz; R=-resource:build/pulau.gz,pulau.gz; elif [ -n "$WAJIB_PULAU" ]; then echo "::error::pulau/BernkaIsland.exe tidak ada"; exit 1; fi
 x86_64-w64-mingw32-windres --preprocessor=gcc --preprocessor-arg=-E --preprocessor-arg=-xc-header --preprocessor-arg=-DRC_INVOKED -O res build/app.rc build/app.res
 mcs -nologo -warnaserror -nowarn:0649 -target:winexe -platform:anycpu -optimize+ -sdk:4.5 $D $R -win32res:build/app.res -out:build/BernkaPC.exe \
   -r:System.Windows.Forms,System.Drawing,System.Web.Extensions,System.Core,System.ServiceProcess,System.Management,System.IO.Compression Bahasa.cs Core.cs Clean.cs Steam.cs Game.cs Tweaks.cs Update.cs Disk.cs Setup.cs Ui.cs Frames.cs Perf.cs Banding.cs Muat.cs Tenang.cs Unreal.cs Diagnosa.cs Naikkan.cs Defrag.cs Kaca.cs PixelPerch.cs Island.cs Masukan.cs App.cs $X
-cp build/BernkaPC.exe build/Bernka-PC-Utility-Setup.exe   # file yang sama; nama berisi "Setup" membuka layar pemasangan
+[ -n "$TOKO" ] || cp build/BernkaPC.exe build/Bernka-PC-Utility-Setup.exe   # file yang sama; nama berisi "Setup" membuka layar pemasangan

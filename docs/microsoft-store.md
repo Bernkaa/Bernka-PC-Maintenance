@@ -1,37 +1,40 @@
 # Menerbitkan di Microsoft Store
 
-Status 28 Desember 2026: **belum diajukan**. Penghalangnya sertifikat, lihat langkah 1.
+Status 28 Desember 2026: **belum diajukan**. Paketnya sudah bisa dibuat, tinggal diisi identitas dari Partner Center.
 
-Jalurnya "EXE atau MSI app". Jalur MSIX punya tanda tangan gratis, tetapi aplikasi ini selalu berjalan sebagai administrator, dan izin untuk itu (`allowElevation`) jarang disetujui.
+Jalurnya MSIX, jadi tidak perlu membeli sertifikat: Microsoft menandatanganinya setelah lolos pemeriksaan. Sebagai gantinya, edisi Store berjalan **tanpa hak administrator**, karena izin untuk itu (`allowElevation`) jarang disetujui.
+
+## Isi edisi Store
+
+| Ada | Hanya di edisi GitHub |
+| --- | --- |
+| Rapikan PC: file sementara, laporan error, cache browser, Recycle Bin | Pembersihan folder sistem, DNS, Windows Update, DISM, dan SFC |
+| Lepas memori aplikasi latar | Pengosongan cache RAM Windows |
+| Mode Game: paket daya, aplikasi latar mengalah, prioritas game | Jeda layanan Windows, menyiapkan file game di RAM |
+| Naikkan FPS: setelan Unreal Engine dan penahan di PC | Pengukuran FPS |
+| Tema, dua bahasa, laporan masukan | Kesehatan drive, Defragment, Setelan Windows, Startup |
+| | Dynamic Island dan dock |
+
+Dynamic Island tidak disertakan di pengajuan pertama. Namanya merek dagang Apple, dan dock-nya mengganti taskbar, yang diatur ketat oleh aturan 10.2.8.
 
 ## Langkah
 
-- [ ] 1. Beli sertifikat yang dipercaya Windows, misalnya Certum Open Source Code Signing in the Cloud. Sertifikat buatan sendiri ditolak Store.
-- [ ] 2. Buat akun Individual developer di https://storedeveloper.microsoft.com, dengan akun Microsoft pribadi, KTP, dan swafoto.
-- [ ] 3. Pesan nama aplikasi di Partner Center: `Bernka - PC Utility`.
-- [ ] 4. Sesuaikan aplikasi (bagian di bawah), lalu terbitkan versinya di GitHub dengan sertifikat baru.
-- [ ] 5. Isi pengajuan dengan bahan di bawah, lalu kirim.
+- [x] 1. Buat akun Individual developer.
+- [ ] 2. Di Partner Center: Apps and games, New product, **MSIX or PWA app**, pesan nama `Bernka - PC Utility`.
+- [ ] 3. Buka Product management, **Product identity**, lalu isi `toko/identitas.json` dengan Package/Identity/Name, Package/Identity/Publisher, dan PublisherDisplayName. Harus sama persis.
+- [ ] 4. Ambil file `.msix` dari artifact `toko-windows-2025` di GitHub Actions, lalu unggah di halaman Packages.
+- [ ] 5. Isi bahan di bawah, lalu kirim.
 
-## Penyesuaian aplikasi sebelum diajukan
-
-- Dynamic Island dan dock pengganti taskbar harus ditawarkan dulu, tidak langsung menyala. Store mewajibkan persetujuan sebelum tampilan Windows diubah (10.2.8).
-- Installer yang alamatnya didaftarkan ke Store tidak boleh berubah atau hilang. `alat/bersihkan-rilis.sh` harus melewatinya.
-- Pembaruan otomatis hanya menerima penanda tangan yang sama. Sebelum pindah sertifikat, satu versi dengan sertifikat lama harus sudah mengenal sertifikat baru.
-- Mesin Dynamic Island di dalam installer ikut ditandatangani dengan sertifikat yang sama (10.2.9).
-
-Risiko yang tetap ada: pembersihan cache RAM dan kaca buram dock di Windows 10 memakai fungsi Windows yang tidak didokumentasikan. Aturan 10.2.8 melarang cara seperti itu untuk mengubah pengalaman Windows, jadi peninjau bisa memintanya dilepas.
+Membuat paketnya sendiri di Windows: `./build.sh STORE` di Ubuntu, lalu `toko\paket.ps1 -Exe BernkaPC.exe -Versi <versi> -Keluar Bernka.msix`.
 
 ## Isian Partner Center
 
 | Isian | Nilai |
 | --- | --- |
-| Package URL | `https://github.com/Bernkaa/Bernka-PC-Maintenance/releases/download/v<versi>/Bernka-PC-Utility-Setup.exe` |
-| App type | EXE |
-| Installer parameters | `--pasang --diam` |
-| Architecture | x64 (pastikan lagi saat mengisi) |
-| Languages | Indonesian, English |
 | Category | Utilities & tools |
 | Price | Free |
+| Device family | Windows 10/11 Desktop |
+| Languages | English, Indonesian |
 | Privacy policy URL | `https://github.com/Bernkaa/Bernka-PC-Maintenance/blob/main/PRIVASI.md` |
 | Support | `https://github.com/Bernkaa/Bernka-PC-Maintenance/issues` |
 
@@ -40,29 +43,29 @@ Risiko yang tetap ada: pembersihan cache RAM dan kaca buram dock di Windows 10 m
 Bernka - PC Utility membantu merawat PC Windows 10 dan 11 dari satu aplikasi yang gratis dan kodenya terbuka.
 
 - Merapikan file sementara, cache browser, dan laporan error dengan satu klik
-- Melihat pemakaian RAM dan melepas memori yang tidak dipakai
-- Memeriksa kesehatan hard disk dan SSD dari data SMART dan NVMe
-- Defrag untuk hard disk dan TRIM untuk SSD
+- Melihat pemakaian RAM dan melepas memori aplikasi latar
 - Mode Game: menenangkan aplikasi latar saat bermain, lalu mengembalikan semuanya
-- Mengukur FPS dengan dan tanpa Mode Game, supaya pengaruhnya terlihat apa adanya
 - Meringankan setelan grafis game Unreal Engine, dan mengembalikannya kapan saja
+- Menemukan penahan FPS di PC, seperti RAM yang berjalan lambat atau game di hard disk
 
-Aplikasi berjalan sebagai administrator, karena membaca data drive dan mengubah setelan Windows membutuhkannya. Pengaruh Mode Game berbeda di setiap PC dan game, dan tidak dijamin menaikkan FPS.
+Aplikasi berjalan tanpa hak administrator. Pengaruhnya berbeda di setiap PC dan game, dan kenaikan FPS tidak dijamin. Kesehatan drive, defragment, dan pengukuran FPS tidak ada di edisi Microsoft Store.
 
 ### Description (English)
 
 Bernka - PC Utility looks after Windows 10 and 11 PCs from one free, open-source app.
 
 - Clears temporary files, browser cache, and error reports in one click
-- Shows memory use and releases memory that is not in use
-- Checks hard disk and SSD health from SMART and NVMe data
-- Defragments hard disks and runs TRIM on SSDs
+- Shows memory use and releases memory held by background apps
 - Game Mode: quiets background apps while you play, then puts everything back
-- Measures FPS with and without Game Mode, so you see its real effect
 - Lightens graphics settings in Unreal Engine games, and restores them anytime
+- Finds what limits FPS on the PC, such as slow RAM settings or a game on a hard disk
 
-The app runs as administrator, which reading drive data and changing Windows settings requires. The effect of Game Mode differs by PC and game, and higher FPS is not guaranteed.
+The app runs without administrator rights. Its effect differs by PC and game, and higher FPS is not guaranteed. Drive health, defragmenting, and FPS measuring are not part of the Microsoft Store edition.
+
+### Alasan izin runFullTrust (restricted capability)
+
+This is a classic .NET Framework 4.8 desktop app packaged as MSIX, so it needs runFullTrust to run at all. It uses it to delete temporary files the user chooses, change the active power plan and process priorities during Game Mode, and edit the user's own game settings files on request. It does not request elevation.
 
 ### Notes for certification
 
-The app requires elevation to read SMART/NVMe data, run the Windows defragmenter, pause Windows services during games, and change power plans. Game Mode is started by the user, or automatically when a listed game opens (this can be turned off). Its changes are restored when Game Mode stops or the app is uninstalled. It installs no drivers and no services. Dynamic Island is an optional component built by us from the MIT-licensed PixelPerch source and runs without elevation. Silent install: `--pasang --diam`. Silent uninstall: `--hapus --diam`. Source: https://github.com/Bernkaa/Bernka-PC-Maintenance
+No account or sign-in is needed. The app runs without elevation and installs no drivers or services. Game Mode starts when the user turns it on, or automatically when a listed game opens (this can be turned off). It switches the power plan and lowers the priority of background apps, and restores both when it stops or the app closes. To test: open Clean up PC, click Calculate, then Clean up now; then turn Game Mode on and off from Home. Source: https://github.com/Bernkaa/Bernka-PC-Maintenance

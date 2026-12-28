@@ -44,7 +44,7 @@ static class Diagnosa
     }
     public static int RamNow { get { var l = Rams(); return l.Count == 0 ? 0 : l.Min(x => x.Now); } }
     static bool Integrity() { try { using (var s = new ManagementObjectSearcher(@"root\Microsoft\Windows\DeviceGuard", "SELECT * FROM Win32_DeviceGuard")) foreach (ManagementObject o in s.Get()) using (o) { var a = o["SecurityServicesRunning"] as Array; if (a != null) foreach (var x in a) if (Convert.ToInt32(x) == 2) return true; } } catch { } return false; }
-    static void Buka(string what) { Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + what + "\"") { UseShellExecute = false }); }
+    public static void Buka(string what) { Process.Start(new ProcessStartInfo(Path.Combine(Sys.WinDir, "explorer.exe"), "\"" + what + "\"") { UseShellExecute = false }); }
 
     public static List<Temuan> Semua()
     {
@@ -67,10 +67,10 @@ static class Diagnosa
             }
         }
         catch (Exception e) { Log.Write("Periksa drive game: " + e.Message); }
-        var dvr = Tweaks.All().FirstOrDefault(t => t.Id == "dvr"); if (dvr != null && dvr.Available && !dvr.On && Recording()) r.Add(new Temuan { Id = "dvr", Judul = Tr("Xbox Game Bar merekam di latar"), Isi = Tr("Perekaman terus-menerus memakai kartu grafis dan prosesor selama Anda bermain."), Tombol = Tr("Matikan"), Aksi = dvr.Apply });
+        var dvr = Tweaks.All().FirstOrDefault(t => t.Id == "dvr"); if (dvr != null && dvr.Available && !dvr.On && Recording()) r.Add(new Temuan { Id = "dvr", Judul = Tr("Xbox Game Bar merekam di latar"), Isi = Tr("Perekaman terus-menerus memakai kartu grafis dan prosesor selama Anda bermain."), Tombol = Edisi.Toko ? Tr("Buka setelan") : Tr("Matikan"), Aksi = Edisi.Toko ? (Action)(() => Buka("ms-settings:gaming-gamedvr")) : dvr.Apply });
         foreach (var b in Hogs().Take(3)) { var n = b.Key; r.Add(new Temuan { Id = "beban", Judul = n + Tr(" memakai prosesor saat Anda bermain"), Isi = Tr("Rata-rata ") + b.Value.ToString("0", Bahasa.Budaya) + Tr("% dari seluruh prosesor selama game berjalan. Mode Game bisa memintanya menutup saat game dibuka."), Tombol = Tr("Tutup saat bermain"), Aksi = () => { if (!Config.Cur.CloseApps.Contains(n, StringComparer.OrdinalIgnoreCase)) { Config.Cur.CloseApps.Add(n); Config.Save(); } } }); }
         // Pengaman Windows: hanya diberitahukan beserta risikonya, tidak pernah diubah dari sini
-        if (Integrity()) r.Add(new Temuan { Id = "hvci", Judul = Tr("Integritas memori Windows menyala"), Isi = Tr("Pengaman ini bisa menurunkan FPS, terutama di prosesor sebelum Ryzen 3000 dan Intel generasi 7. Mematikannya membuat PC lebih rentan, jadi keputusannya di tangan Anda."), Tombol = Tr("Buka Keamanan Windows"), Aksi = () => Buka("windowsdefender://coreisolation") }); return r;
+        if (!Edisi.Toko && Integrity()) r.Add(new Temuan { Id = "hvci", Judul = Tr("Integritas memori Windows menyala"), Isi = Tr("Pengaman ini bisa menurunkan FPS, terutama di prosesor sebelum Ryzen 3000 dan Intel generasi 7. Mematikannya membuat PC lebih rentan, jadi keputusannya di tangan Anda."), Tombol = Tr("Buka Keamanan Windows"), Aksi = () => Buka("windowsdefender://coreisolation") }); return r;
     }
     static bool Recording() { try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\GameDVR")) { var v = k == null ? null : k.GetValue("HistoricalCaptureEnabled"); return v is int && (int)v == 1; } } catch { return false; } }
     // Aplikasi latar yang tercatat memakai prosesor saat bermain, dari sesi 14 hari terakhir

@@ -108,7 +108,7 @@ static class Cleaner
     {
         var w = Sys.WinDir; var l = Sys.Local; var pd = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData); var ssd = IsSsd();
         var L = new List<CleanTask>();
-        L.Add(Files("temp", Tr("File sementara"), Tr("Folder Temp Windows dan aplikasi. File yang berumur kurang dari 24 jam tidak disentuh, begitu juga cache shader game."), true, 24, () => new[] { Path.Combine(l, "Temp"), Path.Combine(w, "Temp") }));
+        L.Add(Files("temp", Tr("File sementara"), Tr("Folder Temp Windows dan aplikasi. File yang berumur kurang dari 24 jam tidak disentuh, begitu juga cache shader game."), true, 24, () => Edisi.Toko ? new[] { Path.Combine(l, "Temp") } : new[] { Path.Combine(l, "Temp"), Path.Combine(w, "Temp") }));
         L.Add(Files("wer", Tr("Laporan error lama"), Tr("Sisa laporan saat aplikasi atau Windows pernah berhenti mendadak."), true, 24, () => new[] { Path.Combine(l, "CrashDumps"), Path.Combine(l, @"Microsoft\Windows\WER"), Path.Combine(pd, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(pd, @"Microsoft\Windows\WER\ReportQueue"), Path.Combine(w, "Minidump") }));
         var br = Files("browser", Tr("Cache browser"), Tr("Chrome, Edge, Brave, Firefox. Kata sandi, riwayat, dan login tidak ikut terhapus. Browser yang terbuka dilewati."), true, 0, () => BrowserDirs(true));
         var run0 = br.Run; br.Run = c => { var open = Browsers.Where(b => Directory.Exists(Path.Combine(l, b.Root)) && Running(b.Proc)).Select(b => b.Name).ToArray(); return run0(c) + (open.Length > 0 ? ". " + string.Join(", ", open) + Tr(" sedang terbuka, dilewati") : ""); };
@@ -127,6 +127,7 @@ static class Cleaner
         L.Add(new CleanTask { Id = "sfc", Title = Tr("Perbaiki file sistem Windows"), Note = Tr("Menjalankan DISM lalu SFC bawaan Windows. Biasanya 10 sampai 30 menit dan butuh internet."), Default = false,
             Run = c => { int d = Sys.Run("dism.exe", "/Online /Cleanup-Image /RestoreHealth", 3600 * 1000); if (c()) return Tr("DISM selesai (kode ") + d + Tr("), SFC dibatalkan"); int s = Sys.Run("sfc.exe", "/scannow", 3600 * 1000);
                 return d == 0 && s == 0 ? Tr("File sistem sudah diperiksa dan baik") : Tr("Ada yang belum bisa diperbaiki (DISM ") + d + ", SFC " + s + Tr("). Rinciannya di C:\\Windows\\Logs\\CBS\\CBS.log"); } });
+        if (Edisi.Toko) { L.RemoveAll(x => new[] { "dns", "disk", "wu", "sfc" }.Contains(x.Id)); L.First(x => x.Id == "ram").Note = Tr("Melepas memori aplikasi latar."); L.First(x => x.Id == "temp").Note = Tr("Folder Temp Anda. File yang berumur kurang dari 24 jam tidak disentuh, begitu juga cache shader game."); }
         return L;
     }
     static long BinSize() { try { var r = new RB { cb = Marshal.SizeOf(typeof(RB)) }; return SHQueryRecycleBin(null, ref r) == 0 ? r.size : 0; } catch { return 0; } }

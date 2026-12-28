@@ -140,7 +140,7 @@ partial class Main_
     void SetDock(bool on, Action done = null) { if (dockBusy) return; dockBusy = true; dockT.Enabled = false; Bg(() => { PixelPerch.SetDock(on); return on; }, v => { dockBusy = false; dockOn = v; DockUi(); if (done != null) done(); }, x => { dockBusy = false; DockRead(); Ui.Info(this, x.Message); }); }
     void IslandUi()
     {
-        DockRead();
+        if (Edisi.Toko) return; DockRead();
         bool sup = PixelPerch.Supported, inst = sup && PixelPerch.Installed, run = inst && PixelPerch.Running, login = inst && PixelPerch.AtSignIn; var key = sup + "|" + inst + "|" + run + "|" + login + "|" + islBusy + islStep; if (key == islShown) return; islShown = key;
         foreach (var v in isl)
         {
@@ -186,15 +186,19 @@ partial class Main_
         // Urutan baca: keadaan PC, satu tindakan utama, lalu fitur
         hello = Ui.Lbl(p, "", 30, 24, 540, 44, 23, true); helloSub = Ui.Lbl(p, "", 33, 70, 530, 22, 10.5, false, Ui.Muted); tuneInfo = Ui.Lbl(p, "", 33, 94, 530, 22, 9.5, false, Ui.Muted);
         bTune = Ui.Button(p, Tr("Rapikan PC"), 612, 30, 180, Tune, true, 48); bTune.Font = Ui.F(11.5, true); bFix = Ui.Button(p, Tr("Lihat drive"), 612, 84, 180, () => Go(2)); bFix.Visible = false;
-        IslandCard(p, 132, true);
+        int naik = 0; if (Edisi.Toko) naik = 212; else IslandCard(p, 132, true);
 
-        var g = Ui.CardAt(p, 32, 344, 372, 158); Ui.Lbl(g, Tr("Mode Game"), 24, 20, 200, 30, 14, true); gameState = Ui.Lbl(g, "", 228, 24, 120, 22, 10, true, Ui.Muted); gameState.TextAlign = ContentAlignment.TopRight; gameInfo = Ui.Lbl(g, "", 25, 52, 324, 42, 9.5, false, Ui.Muted); bGame = Ui.Button(g, Tr("Nyalakan"), 24, 102, 130, ToggleGame, false, 38); Ui.Button(g, Tr("Atur"), 164, 102, 80, () => Go(3), false, 38);
-        var c = Ui.CardAt(p, 420, 344, 372, 158); ring = Ui.At(new Ring(), 22, 26, 106, 106); c.Controls.Add(ring); ramBig = Ui.Lbl(c, "", 146, 20, 210, 28, 13, true); ramSub = Ui.Lbl(c, "", 147, 48, 210, 20, 9.5, false, Ui.Muted); ramResult = Ui.Lbl(c, "", 147, 68, 212, 32, 8.5, false, Ui.Good); bRam = Ui.Button(c, Tr("Bersihkan RAM"), 146, 102, 146, () => CleanRam(false), false, 38);
+        var g = Ui.CardAt(p, 32, 344 - naik, 372, 158); Ui.Lbl(g, Tr("Mode Game"), 24, 20, 200, 30, 14, true); gameState = Ui.Lbl(g, "", 228, 24, 120, 22, 10, true, Ui.Muted); gameState.TextAlign = ContentAlignment.TopRight; gameInfo = Ui.Lbl(g, "", 25, 52, 324, 42, 9.5, false, Ui.Muted); bGame = Ui.Button(g, Tr("Nyalakan"), 24, 102, 130, ToggleGame, false, 38); Ui.Button(g, Tr("Atur"), 164, 102, 80, () => Go(3), false, 38);
+        var c = Ui.CardAt(p, 420, 344 - naik, 372, 158); ring = Ui.At(new Ring(), 22, 26, 106, 106); c.Controls.Add(ring); ramBig = Ui.Lbl(c, "", 146, 20, 210, 28, 13, true); ramSub = Ui.Lbl(c, "", 147, 48, 210, 20, 9.5, false, Ui.Muted); ramResult = Ui.Lbl(c, "", 147, 68, 212, 32, 8.5, false, Ui.Good); bRam = Ui.Button(c, Tr("Bersihkan RAM"), 146, 102, 146, () => CleanRam(false), false, 38);
 
-        var m = Ui.CardAt(p, 32, 518, 760, 104); Ui.Lbl(m, Tr("Prosesor"), 24, 18, 90, 20, 9.5, false, Ui.Muted); cpu = Ui.Lbl(m, "", 114, 16, 106, 24, 11, true); cpu.TextAlign = ContentAlignment.TopRight; cpuM = Ui.At(new Meter { Hot = true }, 24, 48, 196, 8); m.Controls.Add(cpuM);
-        Ui.Lbl(m, "Drive " + Sys.WinDir.Substring(0, 2), 272, 18, 76, 20, 9.5, false, Ui.Muted); disk = Ui.Lbl(m, "", 350, 16, 118, 24, 11, true); disk.TextAlign = ContentAlignment.TopRight; diskM = Ui.At(new Meter { Hot = true }, 272, 48, 196, 8); m.Controls.Add(diskM);
-        Ui.Lbl(m, Tr("Kesehatan drive"), 520, 18, 200, 20, 9.5, false, Ui.Muted); driveInfo = Ui.Lbl(m, "", 519, 38, 220, 24, 12, true); ramTop = Ui.Lbl(m, "", 24, 72, 712, 20, 9, false, Ui.Muted); ramTop.AutoEllipsis = true;
-        var other = Sys.OtherLoginUser(); if (!Sys.IsAdmin) warnText = Tr("Berjalan tanpa hak Administrator, sebagian fungsi tidak akan bekerja."); else if (other != null) warnText = Tr("Berjalan sebagai ") + Environment.UserName + Tr(", bukan ") + other + ".";
+        var m = Ui.CardAt(p, 32, 518 - naik, 760, 104); Ui.Lbl(m, Tr("Prosesor"), 24, 18, 90, 20, 9.5, false, Ui.Muted); cpu = Ui.Lbl(m, "", 114, 16, 106, 24, 11, true); cpu.TextAlign = ContentAlignment.TopRight; cpuM = Ui.At(new Meter { Hot = true }, 24, 48, 196, 8); m.Controls.Add(cpuM);
+        Ui.Lbl(m, "Drive " + Sys.WinDir.Substring(0, 2), 272, 18, 60, 20, 9.5, false, Ui.Muted); disk = Ui.Lbl(m, "", 332, 16, 136, 24, 11, true); disk.TextAlign = ContentAlignment.TopRight; diskM = Ui.At(new Meter { Hot = true }, 272, 48, 196, 8); m.Controls.Add(diskM);
+        if (Edisi.Toko)
+        {
+            var b = Ui.CardAt(p, 32, 426, 760, 104); Ui.Lbl(b, Tr("Ringankan grafis game"), 24, 20, 520, 30, 14, true); Ui.Lbl(b, Tr("Turunkan bayangan dan efek game Unreal Engine untuk FPS yang lebih tinggi, dan temukan penahan FPS di PC ini."), 25, 52, 540, 42, 9.5, false, Ui.Muted); Ui.Button(b, Tr("Naikkan FPS"), 596, 32, 140, () => Go(12), false, 42);
+        }
+        else Ui.Lbl(m, Tr("Kesehatan drive"), 520, 18, 200, 20, 9.5, false, Ui.Muted); driveInfo = Ui.Lbl(m, "", 519, 38, 220, 24, 12, true); ramTop = Ui.Lbl(m, "", 24, 72, 712, 20, 9, false, Ui.Muted); ramTop.AutoEllipsis = true;
+        var other = Sys.OtherLoginUser(); if (Edisi.Toko) warnText = ""; else if (!Sys.IsAdmin) warnText = Tr("Berjalan tanpa hak Administrator, sebagian fungsi tidak akan bekerja."); else if (other != null) warnText = Tr("Berjalan sebagai ") + Environment.UserName + Tr(", bukan ") + other + ".";
         TuneUi();
     }
     // Satu kalimat yang menjawab: apakah PC saya baik-baik saja?

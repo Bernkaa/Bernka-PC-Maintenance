@@ -21,7 +21,8 @@ partial class Main_
             var log = Perf.Read(60); var g = Unreal.All().Select(u =>
             {
                 double gpu, vram; Perf.LastUse(log, u.G.Name, out gpu, out vram); var a = Perf.ByLevel(log, u.G.Name, ""); var b = Perf.ByLevel(log, u.G.Name, u.Level); var x = new GameGrafis { U = u, GpuFull = gpu >= 92, VramFull = vram >= 92, Ditolak = Unreal.Rejected(u) };
-                x.Hasil = x.Ditolak ? Tr("Game ini mengembalikan setelannya sendiri. Turunkan Shadow, Effects, dan Post Processing dari menu grafis di dalam game.")
+                if (Edisi.Toko && !x.Ditolak) x.Hasil = u.Level == "" ? Tr("Pilih tingkat, lalu bandingkan FPS di dalam game sebelum dan sesudahnya.") : Tr("Tingkat ini aktif. Pilih Asli untuk mengembalikannya.");
+                else x.Hasil = x.Ditolak ? Tr("Game ini mengembalikan setelannya sendiri. Turunkan Shadow, Effects, dan Post Processing dari menu grafis di dalam game.")
                     : u.Level == "" ? (a.Sessions > 0 ? Tr("Sekarang rata-rata ") + Fmt(a.Fps) + " FPS. " : "") + Tr("Pilih tingkat, lalu mainkan seperti biasa. Hasilnya dibandingkan otomatis.")
                     : b.Sessions == 0 ? (a.Sessions > 0 ? Tr("Sebelumnya ") + Fmt(a.Fps) + " FPS. " : "") + Tr("Mainkan sekitar 7 menit untuk melihat hasilnya.")
                     : a.Sessions == 0 ? Tr("Sekarang rata-rata ") + Fmt(b.Fps) + Tr(" FPS. Setelan asli belum pernah diukur.") : Tr("Setelan asli ") + Fmt(a.Fps) + Tr(" FPS, sekarang ") + Fmt(b.Fps) + " FPS (" + (b.Fps >= a.Fps ? "+" : "") + Fmt((b.Fps / a.Fps - 1) * 100) + "%)."; return x;

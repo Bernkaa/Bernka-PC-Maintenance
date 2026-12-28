@@ -15,6 +15,8 @@ Berlaku untuk **Bernka - PC Utility**, buatan Alvian William Yudhistira. Terakhi
 
 Semuanya ada di `%APPDATA%\Bernka PC Maintenance`.
 
+**Edisi Microsoft Store** menyimpannya di folder paketnya sendiri, dan Windows menghapusnya saat aplikasi dihapus. Edisi ini tidak memuat Dynamic Island, tidak mencatat FPS atau file game, dan tidak memeriksa pembaruan ke GitHub. Pembaruannya datang dari Microsoft Store, yang punya [kebijakan privasinya sendiri](https://privacy.microsoft.com/privacystatement).
+
 **Dynamic Island** adalah fitur terpisah yang bisa dimatikan. Selama menyala, ia menyimpan di PC Anda: riwayat papan klip, catatan dan pengingat, waktu pemakaian aplikasi, serta tautan kalender yang Anda tambahkan. Notifikasi hanya ditampilkan bila Anda memberinya izin di Windows, dan tidak disimpan. Riwayat papan klip bisa memuat hal rahasia yang Anda salin, dan bisa dimatikan di pengaturannya. Rinciannya ada di [kebijakan privasi PixelPerch](https://github.com/Rover1218/PixelPerch/blob/main/PRIVACY.md), yang menjadi dasar fitur ini.
 
 ## Yang tersambung ke internet
@@ -61,6 +63,8 @@ For **Bernka - PC Utility** by Alvian William Yudhistira. Last changed: 28 Decem
 | Backup of game graphics settings you changed | Restoring them | Until you delete it |
 
 All of it is in `%APPDATA%\Bernka PC Maintenance`.
+
+**The Microsoft Store edition** keeps it in its own package folder, and Windows deletes it when the app is removed. That edition has no Dynamic Island, does not record FPS or game files, and does not check GitHub for updates. Updates come from the Microsoft Store, which has [its own privacy statement](https://privacy.microsoft.com/privacystatement).
 
 **Dynamic Island** is a separate feature you can turn off. While it is on, it keeps on your PC: clipboard history, notes and reminders, app usage time, and the calendar links you add. It shows notifications only if you allow it in Windows, and does not save them. Clipboard history can contain secrets you copied, and can be turned off in its settings. Details are in the [PixelPerch privacy policy](https://github.com/Rover1218/PixelPerch/blob/main/PRIVACY.md), on which this feature is based.
 

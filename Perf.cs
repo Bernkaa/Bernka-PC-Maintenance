@@ -248,7 +248,7 @@ static class Tracker
         if (abCpu.Count > 0) d["cpu"] = Math.Round(Perf.Med(abCpu), 0); if (gp != null && gp.Use.Count > 3 && Perf.Med(gp.Use) >= 3) d["gpu"] = Math.Round(Perf.Med(gp.Use), 0); long tot = GpuMeter.TotalMemory(); if (gp != null && gp.Mem.Count > 3 && tot > 0) d["vram"] = Math.Round(Perf.Med(gp.Mem) * 100 / tot, 0); Perf.Write("uji_mode", d);
         var i = Perf.Impacts(Perf.Read(30)).FirstOrDefault(x => x.Game == game); if (i != null && i.Verdict == "lebih_buruk" && !Config.Cur.Ringan.Contains(game)) { Config.Cur.Ringan.Add(game); Config.Save(); } if (i != null && i.Runs > 0) result = game + "\n" + Perf.Describe(i);
     }
-    static void Open(string g, bool m, int[] pids) { abAsked = false; game = g; latar = new LatarMeter(); mode = m; warm = false; gone = 0; began = Perf.Clock; cpu.Clear(); ram.Clear(); if (meter == null) try { meter = new FrameMeter(); } catch (Exception e) { Perf.Fault("pencatat_frame", e); } if (meter != null) { meter.Pids = pids; meter.Reset(); } }
+    static void Open(string g, bool m, int[] pids) { abAsked = false; game = g; latar = new LatarMeter(); mode = m; warm = false; gone = 0; began = Perf.Clock; cpu.Clear(); ram.Clear(); if (meter == null && !Edisi.Toko) try { meter = new FrameMeter(); } catch (Exception e) { Perf.Fault("pencatat_frame", e); } if (meter != null) { meter.Pids = pids; meter.Reset(); } }
     static void Close()
     {
         if (game == null) return; if (latar != null) { latar.Write(); latar = null; } if (ab != null) { FinishTest(); game = null; return; } double sec = Perf.Clock - began - WarmSeconds; var f = warm && meter != null ? meter.Stats() : null;
