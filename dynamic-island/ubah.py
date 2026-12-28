@@ -63,6 +63,11 @@ ganti('build.rs', ('let rc = if store || arm {', 'let rc = if arm {'))
 ganti('src/store.rs', ('const TASK: &str = "PixelPerch";', 'const TASK: &str = "BernkaIsland";'))
 # Tidak meminta bintang atau ulasan untuk halaman PixelPerch
 ganti('src/rating.rs', ('        let Some(new) = self.kept.used_on(day) else { return false };', '        if crate::store::OURS {\n            return false;\n        }\n        let Some(new) = self.kept.used_on(day) else { return false };'))
+if TOKO:
+    # Taskbar harus kembali walau paketnya dihapus selagi dock menyala
+    shutil.copy(SINI / 'watchdog-toko.rs', A / 'src/taskbar/watchdog.rs'); ganti('src/taskbar/explorer.rs', ('\nfn autohide_on(', '\npub fn autohide_on('))
+    # Hanya hidup bila aplikasinya sudah menulis pengaturan, yaitu setelah pengguna mengaktifkannya. Windows bisa membuka ulang program setelah paket dipasang lagi.
+    ganti('src/main.rs', ("    // The words' language, for the setup window too.\n", "    if store::STORE && !config::config_path().exists() {\n        return Ok(());\n    }\n    // The words' language, for the setup window too.\n"))
 ganti('src/autostart.rs', ('const VALUE: PCWSTR = w!("PixelPerch");', 'const VALUE: PCWSTR = w!("Bernka Dynamic Island");'))
 ganti('src/taskmgr/calc.rs', ('const PROTECTED: [&str; 13]', 'const PROTECTED: [&str; 15]'), ('    "pixelperch.exe",\n', '    "pixelperch.exe",\n    "bernkaisland.exe",\n    "bernkapc.exe",\n'))
 # Ikon di dekat jam mati sejak awal. Menunya tetap ada lewat klik kanan pada pulau atau dock.
