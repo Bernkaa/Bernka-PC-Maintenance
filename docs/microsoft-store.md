@@ -1,6 +1,6 @@
 # Menerbitkan di Microsoft Store
 
-Versi 1.12.1 untuk pengajuan pertama, lalu 1.13.0 sebagai pembaruan setelah yang pertama lolos. Di pembaruan, ganti juga deskripsi, gambar, dan catatan sertifikasinya dengan yang di bawah.
+Sudah terbit sejak 28 Desember 2026: [Bernka PC Utility](https://apps.microsoft.com/detail/9PFG5H3S7SM6), versi 1.12.1. Berikutnya 1.13.0 sebagai pembaruan. Ganti juga deskripsi, gambar, dan catatan sertifikasinya dengan yang di bawah.
 
 Jalurnya MSIX, jadi tidak perlu membeli sertifikat: Microsoft menandatanganinya setelah lolos pemeriksaan. Sebagai gantinya, edisi Store berjalan **tanpa hak administrator**, karena izin untuk itu (`allowElevation`) jarang disetujui.
 
@@ -23,8 +23,9 @@ Di Store, Dynamic Island bernama **Island Mode**, karena Dynamic Island merek da
 - [x] 1. Buat akun Individual developer.
 - [x] 2. Pesan nama di Partner Center: `Bernka PC Utility` (tanpa tanda hubung), Store ID `9PFG5H3S7SM6`.
 - [x] 3. Isi `toko/identitas.json` dari halaman Product identity. Harus sama persis.
-- [ ] 4. Ambil file `.msix` dari artifact `toko-windows-2025` di GitHub Actions, lalu unggah di halaman Packages.
-- [ ] 5. Isi bahan di bawah, lalu kirim.
+- [x] 4. Ambil file `.msix` dari artifact `toko-windows-2025` di GitHub Actions, lalu unggah di halaman Packages.
+- [x] 5. Isi bahan di bawah, lalu kirim.
+- [ ] 6. Kirim pembaruan 1.13.0: Start update, ganti paket, gambar, deskripsi, "Yang baru", dan catatan sertifikasi.
 
 Membuat paketnya sendiri di Windows: `./build.sh STORE` di Ubuntu, lalu `toko\paket.ps1 -Exe BernkaPC.exe -Versi <versi> -Keluar Bernka.msix`.
 

@@ -4,7 +4,9 @@
 
 Pembersih RAM, rapikan PC 1 klik, pemeriksaan kesehatan hard disk dan SSD, dan Mode Game untuk Windows 10 dan 11. Gratis, tanpa iklan, tanpa telemetri, berlisensi MIT.
 
-**[Unduh Bernka-PC-Utility-Setup.exe (versi terbaru)](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases/latest/download/Bernka-PC-Utility-Setup.exe)**
+**[Unduh Bernka-PC-Utility-Setup.exe (versi terbaru)](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases/latest/download/Bernka-PC-Utility-Setup.exe)**, semua fitur
+
+**[Pasang dari Microsoft Store](https://apps.microsoft.com/detail/9PFG5H3S7SM6)**, tanpa peringatan Windows dan tanpa hak administrator, tetapi [fiturnya lebih sedikit](docs/microsoft-store.md#isi-edisi-store)
 
 Kalau muncul "Windows protected your PC", klik **More info** lalu **Run anyway**. Sertifikat penanda tangannya dibuat sendiri, jadi belum dikenal Windows. Hash SHA-256-nya ada di [halaman rilis](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases).
 
@@ -90,6 +92,8 @@ Alat build (tidak ikut dibagikan), di Ubuntu: `apt install mono-complete binutil
 Mulai versi 1.1.2, file rilis ditandatangani dengan sertifikat yang dibuat sendiri. Windows belum mengenal sertifikat ini, jadi peringatan SmartScreen tetap muncul. Pendaftaran pertama ke [SignPath Foundation](https://signpath.org/) belum disetujui karena proyek ini masih baru, dan akan diajukan lagi setelah penggunanya bertambah. Peran tim, privasi, status pendaftaran, dan cara memeriksa keaslian file ada di [PENANDATANGANAN.md](PENANDATANGANAN.md).
 
 ## English
+
+**[Get it from the Microsoft Store](https://apps.microsoft.com/detail/9PFG5H3S7SM6)** (no administrator rights, fewer features) or **[download the full version](https://github.com/Bernkaa/Bernka-PC-Maintenance/releases/latest/download/Bernka-PC-Utility-Setup.exe)**.
 
 **Bernka - PC Utility** is a free, MIT-licensed maintenance tool for Windows 10 and 11. The interface is available in Indonesian (default) and English: choose in Settings > General (Pengaturan > Umum), or while installing.
 
