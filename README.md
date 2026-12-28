@@ -103,7 +103,7 @@ Mulai versi 1.1.2, file rilis ditandatangani dengan sertifikat yang dibuat sendi
 - **Game mode:** temporarily switches the power plan and pauses background services, then restores everything
 - **Windows settings and startup:** each change is opt-in, explained in the app, and reversible
 
-It needs administrator rights for these functions. It does not disable Windows Defender, Windows Update or the page file, contains no third-party code, no ads and no telemetry. Uninstall it from Windows Settings; the uninstaller offers to restore every setting the app changed.
+It needs administrator rights for these functions. It does not disable Windows Defender, Windows Update or the page file, and has no ads and no telemetry. Dynamic Island is based on PixelPerch by Rover1218 (MIT); the rest is original code. Uninstall it from Windows Settings; the uninstaller offers to restore every setting the app changed.
 
 Code signing policy and privacy: see [PENANDATANGANAN.md](PENANDATANGANAN.md#english).
 
