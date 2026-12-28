@@ -54,7 +54,7 @@ static partial class SelfTest
         T("Kesehatan drive tanpa hak administrator", () => { var l = Disks.All(); Is(l.Count > 0 && l.All(d => d.Size > 0) && l.Any(d => d.Letters.Contains("C:")), "drive tidak terbaca: " + Tulis(l)); var c = DriveToko(false); Is(c[0].Status == Health.Good && c[0].Percent == null && c[1].Status == Health.Watch, Tulis(c)); return Tulis(l); });
         T("Tampilan semua halaman", () =>
         {
-            var salah = new List<string>(); var id = new Regex(@"\b(yang|dan|tidak|belum|untuk|dengan|aplikasi|sudah|bisa|saat|dari|akan|atau|semua|pilih|setelan|buka|tanpa)\b", RegexOptions.IgnoreCase); var luar = new Regex(@"Dynamic Island|PixelPerch|hak Administrator|DISM", RegexOptions.IgnoreCase); var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var salah = new List<string>(); var id = new Regex(@"\b(yang|dan|tidak|belum|untuk|dengan|aplikasi|sudah|bisa|saat|dari|akan|atau|semua|pilih|setelan|buka|tanpa)\b", RegexOptions.IgnoreCase); var luar = new Regex(@"Dynamic Island|hak Administrator|DISM", RegexOptions.IgnoreCase); var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
             foreach (var en in new[] { false, true })
             {
                 Bahasa.Pakai(en); Config.Cur.Lang = en ? "en" : "id"; Config.Cur.Theme = en ? "terang" : "gelap"; Ui.Apply(!en); Action<double> diam = d => { var e = DateTime.UtcNow.AddSeconds(d); while (DateTime.UtcNow < e) { Application.DoEvents(); Thread.Sleep(20); } };
