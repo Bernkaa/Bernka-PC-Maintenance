@@ -1,0 +1,34 @@
+name: Coba
+on: { push: { branches: [coba] } }
+permissions: { contents: read, actions: read }
+jobs:
+  coba:
+    strategy: { fail-fast: false, matrix: { os: [windows-2025, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: uji, path: uji, run-id: 52219211899, github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: pulau-toko, path: pulau, run-id: 52219211899, github-token: "${{ github.token }}" }
+      - shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'; trap { Write-Host "::error title=Paket Store::$_"; exit 1 }
+          $v = [regex]::Match((Get-Content Update.cs -Raw), 'Version = "([\d.]+)"').Groups[1].Value; New-Item -ItemType Directory paket -Force | Out-Null
+          # Salinan untuk uji ditandatangani dengan sertifikat sekali pakai. Yang diunggah tetap tanpa tanda tangan.
+          $i = Get-Content toko\identitas.json -Raw | ConvertFrom-Json; $c = New-SelfSignedCertificate -Type Custom -KeyUsage DigitalSignature -Subject $i.publisher -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
+          Export-Certificate -Cert $c -FilePath uji.cer | Out-Null; Import-Certificate uji.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null; $st = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Select-Object -Last 1
+          function Kemas($exe, $ke) { .\toko\paket.ps1 -Exe $exe -Pulau pulau\BernkaIsland.exe -Versi $v -Keluar $ke }; function Tanda($f) { & $st.FullName sign /fd SHA256 /sha1 $c.Thumbprint $f; if ($LASTEXITCODE) { throw 'signtool' } }
+          Add-Type 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32")] public static extern IntPtr FindWindow(string a, string b); [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr w); public static bool Bar { get { var h = FindWindow("Shell_TrayWnd", null); return h != IntPtr.Zero && IsWindowVisible(h); } } }'
+          # Dulu Island Mode dari dalam paket, lalu paketnya dihapus selagi pulau dan dock menyala
+          $awal = [W]::Bar; Kemas uji\BernkaPC-toko-uji.exe "$pwd\uji-pulau.msix"; Tanda uji-pulau.msix; Add-AppxPackage uji-pulau.msix; $p = Get-AppxPackage $i.name; $h = "$pwd\paket\pulau"; $data = "$env:LOCALAPPDATA\Packages\$($p.PackageFamilyName)"
+          Invoke-CommandInDesktopPackage -PackageFamilyName $p.PackageFamilyName -AppId BernkaPC -Command "$($p.InstallLocation)\BernkaPC.exe" -Args "--selftest `"$h`" --paket" -PreventBreakaway; $w = 0; while (-not ((Test-Path "$h\hasil.txt") -and (Select-String -Path "$h\hasil.txt" -Pattern '^(SEMUA LULUS|\d+ GAGAL)$')) -and $w -lt 240) { Start-Sleep 2; $w += 2 }
+          Add-Type 'using System; using System.Text; using System.Runtime.InteropServices; public class K { [DllImport("kernel32", CharSet=CharSet.Unicode)] public static extern int GetPackageFullName(IntPtr h, ref int n, StringBuilder s); }'
+          function Daftar($t) { Write-Host "-- $t bar=$([W]::Bar)"; Get-CimInstance Win32_Process -Filter "Name like 'Bernka%'" | ForEach-Object { $n = 300; $s = New-Object Text.StringBuilder 300; $x = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; $r = -1; if ($x) { $r = [K]::GetPackageFullName($x.Handle, [ref]$n, $s) }; Write-Host "   $($_.ProcessId) induk $($_.ParentProcessId) paket[$r]=$s  $($_.CommandLine)" } }
+          Get-Content "$h\hasil.txt" -Encoding utf8; Daftar 'sebelum'; Get-ChildItem $data\LocalState | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
+          # Percobaan 1: mesin mati mendadak
+          $m = Get-CimInstance Win32_Process -Filter "Name='BernkaIsland.exe'" | Where-Object CommandLine -notlike '*--watchdog*'; Stop-Process $m.ProcessId -Force; foreach ($n in 1..4) { Start-Sleep 1; Daftar "mati mendadak +$n" }
+          Invoke-CommandInDesktopPackage -PackageFamilyName $p.PackageFamilyName -AppId BernkaPC -Command "$($p.InstallLocation)\BernkaIsland.exe" -PreventBreakaway; Start-Sleep 6; Daftar 'nyala lagi'
+          $job = Start-Job { param($n) Remove-AppxPackage $n } -ArgumentList $p.PackageFullName; foreach ($n in 1..12) { Start-Sleep -Milliseconds 700; Daftar "hapus $n" }; Receive-Job $job -Wait
+          Daftar 'akhir'; Get-ChildItem $data -Recurse -ErrorAction SilentlyContinue | ForEach-Object FullName; $tr = [W]::FindWindow('Shell_TrayWnd', $null); Write-Host "tray $tr explorer $((Get-Process explorer -ErrorAction SilentlyContinue).Id -join ',')"
