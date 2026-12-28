@@ -2,8 +2,12 @@
 // SPDX-License-Identifier: MIT
 //! The watchdog of the copy in a Store package. Uninstalling ends every
 //! process of the package at once, a usual watchdog too, and Windows' taskbar
-//! would stay hidden. This one runs outside the package, so it outlives it
-//! for the moment it needs, and it gets by without the package's files.
+//! would stay hidden. This one runs outside the package, so it outlives it for
+//! the moment it needs. Windows counts every program in the package's folder
+//! as a part of it, so it runs from a copy in the app's data folder, which
+//! Windows removes with the app.
+
+use std::path::{Path, PathBuf};
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::Threading::{
@@ -40,22 +44,33 @@ impl Drop for Watchdog {
     }
 }
 
+/// The copy it runs from, written again when the app has a new version.
+fn copy_of(exe: &Path) -> std::io::Result<PathBuf> {
+    let to = crate::config::data_dir().join("BernkaTaskbar.exe");
+    let same = std::fs::metadata(&to).is_ok_and(|t| std::fs::metadata(exe).is_ok_and(|e| e.len() == t.len()));
+    if !same || std::fs::read(&to)? != std::fs::read(exe)? {
+        std::fs::write(&to, std::fs::read(exe)?)?;
+    }
+    Ok(to)
+}
+
 /// Starts a watchdog for this process, outside the package if Windows lets it.
 pub fn spawn() -> Result<Watchdog, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let autohide = explorer::read_marker().map_or_else(|| explorer::explorer_main_tray().is_some_and(explorer::autohide_on), |m| m.autohide_was);
-    let line = format!("\"{}\" --watchdog {} {}", exe.display(), std::process::id(), u8::from(autohide));
-    start(&exe.display().to_string(), &line, true)
+    let args = format!("--watchdog {} {}", std::process::id(), u8::from(autohide));
+    let outside = copy_of(&exe).map_err(|e| e.to_string()).and_then(|c| start(&c, &args, true).map_err(|e| e.to_string()));
+    outside
         .or_else(|e| {
             log::debug(&format!("watchdog: not outside the package: {e}"));
-            start(&exe.display().to_string(), &line, false)
+            start(&exe, &args, false).map_err(|e| e.to_string())
         })
         .map(Watchdog)
         .map_err(|e| format!("watchdog failed to start: {e}"))
 }
 
-fn start(exe: &str, line: &str, outside: bool) -> windows::core::Result<HANDLE> {
-    let mut line: Vec<u16> = line.encode_utf16().chain([0]).collect();
+fn start(exe: &Path, args: &str, outside: bool) -> windows::core::Result<HANDLE> {
+    let mut line: Vec<u16> = format!("\"{}\" {args}", exe.display()).encode_utf16().chain([0]).collect();
     unsafe {
         let mut size = 0usize;
         let _ = InitializeProcThreadAttributeList(None, 1, None, &mut size);
@@ -72,14 +87,15 @@ fn start(exe: &str, line: &str, outside: bool) -> windows::core::Result<HANDLE> 
         let mut made = PROCESS_INFORMATION::default();
         if done.is_ok() {
             done = CreateProcessW(
-                &HSTRING::from(exe),
+                &HSTRING::from(exe.as_os_str()),
                 Some(PWSTR(line.as_mut_ptr())),
                 None,
                 None,
                 false,
                 EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW,
                 None,
-                None,
+                // Not the package's folder, which would be held open.
+                &HSTRING::from(std::env::temp_dir().as_os_str()),
                 (&raw const how).cast(),
                 &mut made,
             );
